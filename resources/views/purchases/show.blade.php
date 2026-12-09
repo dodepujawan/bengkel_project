@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pembelian {{ $purchase->number }} | Bengkel Karsa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root{--ink:#172522;--muted:#75817c;--line:#e4e9e5;--paper:#f5f7f3;--white:#fff;--green:#176d52;--green-soft:#e4f2e9;--red:#b8453d}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px 'DM Sans',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.actions{max-width:900px;margin:26px auto 12px;display:flex;justify-content:space-between;gap:8px}.btn{border:1px solid var(--line);background:#fff;color:var(--ink);height:38px;padding:0 13px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:600}.btn-primary{background:var(--green);border-color:var(--green);color:#fff}.invoice{max-width:900px;margin:0 auto 36px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:32px 38px}.invoice-head{display:flex;justify-content:space-between;gap:20px;padding-bottom:20px;border-bottom:2px solid var(--ink)}.brand{font:700 21px 'Space Grotesk',sans-serif}.brand small{display:block;font:500 10px 'DM Sans',sans-serif;color:var(--muted);margin-top:4px}.meta{text-align:right;font-size:11px;color:var(--muted);line-height:1.8}.meta strong{display:block;color:var(--ink);font:600 15px 'Space Grotesk',sans-serif}.supplier{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding:19px 0;border-bottom:1px solid var(--line)}.label{font-size:9px;text-transform:uppercase;color:var(--muted);font-weight:700}.value{font-size:12px;font-weight:600;margin-top:5px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:540px;margin:16px 0}th{text-align:left;color:var(--muted);font-size:9px;padding:9px 8px;border-bottom:1px solid var(--line)}td{font-size:11px;padding:10px 8px;border-bottom:1px solid #edf0ed}.right{text-align:right}.totals{width:min(330px,100%);margin:0 0 0 auto}.total-row{display:flex;justify-content:space-between;padding:6px 0;color:var(--muted);font-size:11px}.total-row.grand{border-top:1px solid var(--line);margin-top:6px;padding-top:12px;color:var(--ink);font-weight:700;font-size:13px}.payments{margin-top:22px;border-top:1px solid var(--line);padding-top:17px}.payments h2{font:600 15px 'Space Grotesk',sans-serif;margin:0 0 12px}.payment-form{background:#f7f9f6;border:1px solid var(--line);border-radius:6px;padding:14px;margin-top:14px}.form-grid{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:end;gap:9px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:10px;font-weight:700}.field input,.field select{height:36px;border:1px solid var(--line);border-radius:5px;padding:6px 8px;background:#fff;font-size:11px}.notice{padding:10px 12px;border-radius:5px;margin:0 0 12px;font-size:11px}.notice.success{background:var(--green-soft);color:#205d43}.notice.error{background:#fff0e5;color:#8f4e29}.notes{border-top:1px solid var(--line);margin-top:18px;padding-top:14px;font-size:11px;color:var(--muted)}@media(max-width:600px){.invoice{margin:0 10px 20px;padding:22px 16px}.actions{margin:14px 10px}.invoice-head{flex-direction:column}.meta{text-align:left}.form-grid{grid-template-columns:1fr 1fr}.form-grid .field:last-of-type{grid-column:1/-1}.supplier{grid-template-columns:1fr 1fr}}@media print{body{background:#fff}.actions,.payment-form,.notice{display:none}.invoice{border:0;margin:0 auto;padding:10mm;max-width:none}@page{margin:12mm}}
+    </style>
+</head>
+<body>
+<div class="actions"><a class="btn" href="{{ route('purchases.index') }}">Kembali ke pembelian</a><button class="btn btn-primary" type="button" onclick="window.print()">Cetak invoice</button></div>
+<main class="invoice">
+    @if (session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
+    @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
+    <header class="invoice-head"><div class="brand">KARSA<small>BUKTI PEMBELIAN BARANG</small></div><div class="meta"><strong>{{ $purchase->number }}</strong>{{ $purchase->posted_at->format('d/m/Y H:i') }}<br>Petugas: {{ $purchase->user?->name ?? 'Pengguna dihapus' }}</div></header>
+    <section class="supplier">
+        <div><div class="label">Supplier</div><div class="value">{{ $purchase->supplier?->name ?? 'Supplier dihapus' }}</div><div class="value" style="font-weight:400;color:var(--muted)">{{ $purchase->supplier?->phone ?: '—' }}</div></div>
+        <div><div class="label">Faktur supplier</div><div class="value">{{ $purchase->supplier_invoice_number ?: '—' }}</div><div class="value" style="font-weight:400;color:var(--muted)">Metode: {{ strtoupper($purchase->payment_method) }}</div></div>
+    </section>
+    <div class="table-wrap"><table><thead><tr><th>SKU / BARANG</th><th class="right">QTY</th><th class="right">HARGA BELI</th><th class="right">DISKON</th><th class="right">SUBTOTAL</th></tr></thead><tbody>
+        @foreach ($purchase->items as $item)<tr><td><strong>{{ $item->name }}</strong><div style="font-size:9px;color:var(--muted);margin-top:3px">{{ $item->sku }}</div></td><td class="right">{{ $item->quantity }}</td><td class="right">Rp {{ number_format((float) $item->unit_cost, 0, ',', '.') }}</td><td class="right">{{ number_format((float) $item->discount_percent, 2, ',', '.') }}%<br>Rp {{ number_format((float) $item->discount_amount, 0, ',', '.') }}</td><td class="right">Rp {{ number_format((float) $item->subtotal, 0, ',', '.') }}</td></tr>@endforeach
+    </tbody></table></div>
+    <section class="totals">
+        <div class="total-row"><span>Subtotal sebelum diskon</span><strong>Rp {{ number_format((float) $purchase->total + (float) $discountTotal, 0, ',', '.') }}</strong></div>
+        <div class="total-row"><span>Diskon item</span><span>− Rp {{ number_format((float) $discountTotal, 0, ',', '.') }}</span></div>
+        <div class="total-row grand"><span>Total pembelian</span><strong>Rp {{ number_format((float) $purchase->total, 0, ',', '.') }}</strong></div>
+        <div class="total-row"><span>Total dibayar</span><span>Rp {{ number_format((float) $purchase->paid, 0, ',', '.') }}</span></div>
+        @if ($purchase->change > 0)<div class="total-row"><span>Kembalian</span><span>Rp {{ number_format((float) $purchase->change, 0, ',', '.') }}</span></div>@endif
+        <div class="total-row"><strong>Sisa utang supplier</strong><strong>Rp {{ number_format((float) $purchase->remaining, 0, ',', '.') }}</strong></div>
+    </section>
+    <section class="payments"><h2>Riwayat pembayaran</h2>
+        <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>METODE</th><th>CATATAN</th><th class="right">JUMLAH</th></tr></thead><tbody>
+            @forelse ($purchase->payments as $payment)<tr><td>{{ $payment->paid_at->format('d/m/Y H:i') }}</td><td>{{ strtoupper($payment->method) }}</td><td>{{ $payment->notes ?: '—' }}</td><td class="right">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td></tr>
+            @empty<tr><td colspan="4">Belum ada pembayaran.</td></tr>@endforelse
+        </tbody></table></div>
+        @if ((float) $purchase->remaining > 0)
+            <form class="payment-form" method="POST" action="{{ route('purchases.payments.store', $purchase) }}">@csrf
+                <div class="form-grid">
+                    <div class="field"><label for="method">Metode pembayaran</label><select id="method" name="method" required><option value="cash">Cash / Tunai</option><option value="transfer">Transfer</option></select></div>
+                    <div class="field"><label for="amount">Jumlah bayar (maks Rp {{ number_format((float) $purchase->remaining, 0, ',', '.') }})</label><input id="amount" type="number" name="amount" min="1" max="{{ (float) $purchase->remaining }}" step="1" required></div>
+                    <div class="field"><label for="paymentNotes">Catatan</label><input id="paymentNotes" name="notes" maxlength="1000"></div>
+                    <button class="btn btn-primary" type="submit">Catat bayar</button>
+                </div>
+            </form>
+        @else
+            <div class="notice success">Pembelian ini sudah lunas.</div>
+        @endif
+    </section>
+    @if ($purchase->notes)<div class="notes"><strong>Catatan pembelian</strong><br>{{ $purchase->notes }}</div>@endif
+</main>
+</body>
+</html>

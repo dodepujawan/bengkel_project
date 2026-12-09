@@ -1,1 +1,120 @@
-# Bengkel
+# FinLedger Workshop
+
+Aplikasi manajemen bengkel berbasis **Laravel 12** untuk mengelola persediaan spare part, penjualan, pembelian, hutang/piutang, dan pembukuan (akuntansi) dalam satu tempat.
+
+## Daftar Isi
+
+- [Fitur](#fitur)
+- [Persyaratan](#persyaratan)
+- [Instalasi](#instalasi)
+- [Akun awal](#akun-awal)
+- [Alur penggunaan](#alur-penggunaan)
+- [Struktur proyek](#struktur-proyek)
+- [Pengujian](#pengujian)
+- [Lisensi](#lisensi)
+
+## Fitur
+
+### Inventori (Spare Part)
+
+- Dashboard ringkasan: jumlah barang, total unit, nilai persediaan, dan peringatan stok minimum.
+- CRUD spare part dengan SKU, kategori, merek, pemasok, kecocokan kendaraan, lokasi, harga beli & jual, serta gambar produk.
+- Satuan penjualan tambahan per spare part dengan konversi isi (mis. 1 box = 12 pcs).
+- Pencatatan barang masuk, barang keluar, dan penyesuaian stok (opname) beserta riwayat mutasi.
+- Validasi agar stok tidak dapat menjadi negatif.
+- Pencarian dan filter berdasarkan kategori atau stok menipis.
+- Halaman **Stok Opname** yang ramah tablet/HP untuk input saldo awal bertahap sambil berkeliling gudang: scan/ketik SKU, tambah master baru + komponen (kategori, merek, satuan, pemasok) langsung dari halaman, lalu simpan sebagai saldo awal (FIFO + jurnal).
+
+### Penjualan (POS)
+
+- Nomor invoice urut tahunan dengan awalan `JL`.
+- Transaksi gabungan jasa + spare part, draft otomatis, dan diskon per baris.
+- Pembayaran tunai/transfer/kredit; piutang dapat dibayar bertahap.
+- Rekap dan kartu piutang per customer.
+- Pemotongan stok berbasis FIFO; transaksi masuk antrean pending bila saldo belum cukup.
+- Retur penjualan parsial dari invoice.
+
+### Pembelian & Hutang
+
+- Pembelian dari supplier dengan nomor urut tahunan, pencarian SKU/nama via modal, navigasi item dengan Enter, diskon per item, dan draft.
+- Pembayaran tunai/transfer/kredit; stok diterima saat posting; invoice.
+- Menu Hutang: rekap periode, kartu hutang per supplier, dan pembayaran hutang (draft, posting bukti, alokasi faktur, jurnal).
+- Retur pembelian parsial.
+
+### Akuntansi
+
+- Chart of Account (COA) hierarkis: akun induk + akun detail dengan kode numerik 8 digit.
+- Jurnal otomatis untuk penjualan, HPP FIFO, pembelian, hutang/piutang, PPN, dan retur.
+- Laporan: neraca, laba-rugi, buku besar per akun, dan neraca saldo.
+- Setup saldo awal (kas/bank/piutang/utang/HPP persediaan).
+
+### Master Data Lainnya
+
+- Kategori, merek, pemasok (supplier), customer, daftar harga (price list), dan jasa (service).
+- Login pengguna untuk melindungi dashboard dan perubahan data.
+
+## Persyaratan
+
+- PHP 8.2+
+- Composer
+- Ekstensi SQLite untuk PHP (bawaan sebagian besar instalasi PHP)
+
+## Instalasi
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate --seed
+php artisan serve
+```
+
+Buka `http://127.0.0.1:8000`. Data contoh dapat ditambahkan lagi secara aman dengan `php artisan db:seed`.
+
+> Tips: untuk pengembangan, jalankan `composer dev` agar server, antrean, log, dan Vite berjalan bersamaan. Untuk produksi, bangun aset dengan `npm install && npm run build` (atau `composer setup`).
+
+## Akun awal
+
+Seeder membuat akun lokal berikut:
+
+| Email                | Kata sandi |
+|----------------------|------------|
+| `admin@bengkel.test` | `password` |
+
+Ubah kredensial ini sebelum aplikasi dipublikasikan. Anda dapat menimpa nilainya lewat `BENGKEL_ADMIN_EMAIL` dan `BENGKEL_ADMIN_PASSWORD` di `.env` sebelum menjalankan seeder.
+
+## Alur penggunaan
+
+1. **Login** menggunakan akun di atas.
+2. **Atur saldo awal** — buka *Keuangan / COA → Atur saldo awal*. Masukkan tanggal mulai, saldo kas/bank/piutang/utang, dan harga pokok aktual untuk tiap barang yang sudah memiliki stok. Transaksi sebelum tanggal mulai tidak dibuatkan jurnal otomatis; retur hanya tersedia untuk transaksi yang diposting setelah akuntansi dimulai.
+3. **Input stok opname** — gunakan *Transaksi → Stok opname* untuk mencatat jumlah fisik tiap barang sambil berkeliling gudang. Jika barang belum ada di master, tambahkan master + komponennya langsung dari halaman tersebut; semua entri dicatat sebagai saldo awal (layer FIFO + jurnal). Invoice pending yang memenuhi FIFO direkonsiliasi berurutan; nilai persediaan dijurnal ke debit 12000000 dan kredit 39000000.
+4. **Mulai transaksi** — catat penjualan, pembelian, mutasi stok, dan pembayaran.
+5. **Pantau laporan** — buka menu *Akuntansi* untuk neraca, laba-rugi, buku besar, dan neraca saldo.
+
+Menu laporan tetap dapat dibuka sebelum saldo awal diatur, tetapi akan menampilkan peringatan dan hanya memakai jurnal yang tersedia. Lengkapi setup saldo awal agar pencatatan transaksi aktif dan laporan mencerminkan saldo pembukuan.
+
+## Struktur proyek
+
+```
+app/
+  Http/Controllers/   # Kontroler tiap modul (Inventori, Penjualan, Pembelian, Akuntansi, ...)
+  Models/             # Model Eloquent (SparePart, Sale, Purchase, JournalEntry, ...)
+  Services/           # Logika bisnis (akuntansi, FIFO, rekonsiliasi stok pending)
+database/
+  migrations/         # Skema database
+  seeders/            # Data contoh & akun admin
+resources/views/      # Tampilan Blade (inventory, sales, purchases, accounting, ...)
+routes/web.php        # Seluruh rute aplikasi (dilindungi middleware auth)
+tests/                # Pengujian fitur
+```
+
+## Pengujian
+
+```bash
+php artisan test
+```
+
+## Lisensi
+
+Proyek ini menggunakan lisensi [MIT](https://opensource.org/licenses/MIT).
