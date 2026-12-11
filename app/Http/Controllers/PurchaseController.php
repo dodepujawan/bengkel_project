@@ -3,8 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Purchase;
+use App\Models\PurchaseReturn;
+use App\Models\JournalEntry;
+use App\Models\AccountingSetting;
 use App\Models\SparePart;
 use App\Models\Supplier;
+use App\Services\AccountingService;
+use App\Services\FifoInventoryService;
+use App\Services\PendingSaleReconciliationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,33 +21,12 @@ use Illuminate\View\View;
 
 class PurchaseController extends Controller
 {
+    private const PPN_RATE = 11;
+
     public function index(): View
     {
         return view('purchases.index', [
             'purchases' => Purchase::query()->with('supplier')->withCount('items')->latest()->paginate(15),
-        ]);
-    }
-
-    public function debts(): View
-    {
-        $postedPurchases = Purchase::query()->where('status', 'posted');
-
-        return view('purchases.debts', [
-            'debts' => (clone $postedPurchases)
-                ->with('supplier')
-                ->whereColumn('paid', '<', 'total')
-                ->latest('posted_at')
-                ->paginate(10, ['*'], 'debts_page'),
-            'report' => (clone $postedPurchases)
-                ->with('supplier')
-                ->latest('posted_at')
-                ->paginate(15, ['*'], 'report_page'),
-            'debtTotal' => (clone $postedPurchases)
-                ->whereColumn('paid', '<', 'total')
-                ->sum(DB::raw('total - paid')),
-            'debtCount' => (clone $postedPurchases)
-                ->whereColumn('paid', '<', 'total')
-                ->count(),
         ]);
     }
 
@@ -52,6 +37,7 @@ class PurchaseController extends Controller
             'suppliers' => Supplier::query()->orderBy('name')->get(),
             'parts' => SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'stock', 'purchase_price']),
             'initialItems' => [['spare_part_id' => '', 'quantity' => 1, 'unit_cost' => 0]],
+            'accountingEnabled' => AccountingSetting::query()->exists(),
         ]);
     }
 
@@ -71,6 +57,7 @@ class PurchaseController extends Controller
                 'unit_cost' => (float) $item->unit_cost,
                 'discount_percent' => (float) $item->discount_percent,
             ])->all(),
+            'accountingEnabled' => AccountingSetting::query()->exists(),
         ]);
     }
 
@@ -124,6 +111,9 @@ class PurchaseController extends Controller
             if ($purchase->status !== 'draft') {
                 throw ValidationException::withMessages(['purchase' => 'Pembelian ini sudah diposting.']);
             }
+            if (! AccountingSetting::query()->exists()) {
+                throw ValidationException::withMessages(['accounting' => 'Atur saldo awal dan biaya persediaan FIFO sebelum memposting transaksi.']);
+            }
             if (! $purchase->supplier_id || ! Supplier::query()->whereKey($purchase->supplier_id)->exists()) {
                 throw ValidationException::withMessages(['supplier_id' => 'Pilih supplier yang masih aktif sebelum posting.']);
             }
@@ -156,7 +146,21 @@ class PurchaseController extends Controller
                 throw ValidationException::withMessages(['items' => 'Ada barang yang sudah dihapus. Periksa kembali Draft pembelian.']);
             }
 
-            foreach ($purchase->items as $item) {
+            $fifo = app(FifoInventoryService::class);
+            $inventoryValueCents = $fifo->cents($purchase->subtotal);
+            $lineValues = $purchase->items->map(fn ($item) => $fifo->cents($item->subtotal));
+            $lineValuesTotal = $lineValues->sum();
+            $allocatedValueCents = 0;
+
+            foreach ($purchase->items as $index => $item) {
+                $lineValueCents = $index === $purchase->items->count() - 1
+                    ? $inventoryValueCents - $allocatedValueCents
+                    : ($lineValuesTotal > 0
+                        ? (int) round($inventoryValueCents * $lineValues[$index] / $lineValuesTotal)
+                        : 0);
+                $allocatedValueCents += $lineValueCents;
+                $fifo->receive($item->spare_part_id, 'purchase', $item->id, $item->quantity, $lineValueCents);
+
                 $part = $parts->get($item->spare_part_id);
                 $before = $part->stock;
                 $after = $before + $item->quantity;
@@ -192,8 +196,21 @@ class PurchaseController extends Controller
                 ]);
             }
 
+            $purchase->load('items');
+            if ($totalCents > 0) {
+                $accounting = app(AccountingService::class);
+                $purchase->loadMissing('items');
+                $accounting->recordPurchase($purchase, $request->user()->id, $inventoryValueCents, [
+                    ['account' => $payment['payment_method'] === 'credit' ? '11000000' : $accounting->cashAccount($payment['payment_method']), 'credit' => $paidCents],
+                    ['account' => '21000000', 'credit' => $totalCents - $paidCents],
+                ]);
+            }
             return $purchase;
         });
+
+        foreach ($purchase->items->pluck('spare_part_id')->unique() as $partId) {
+            app(PendingSaleReconciliationService::class)->reconcilePendingForPart((int) $partId, $request->user()->id);
+        }
 
         if ($request->expectsJson()) {
             return response()->json(['redirect' => route('purchases.show', $purchase)]);
@@ -208,11 +225,14 @@ class PurchaseController extends Controller
             return redirect()->route('purchases.edit', $purchase);
         }
 
-        $purchase->load(['supplier', 'items', 'payments.user', 'user']);
+        $purchase->load(['supplier', 'items', 'payments.user', 'user', 'returns.items.purchaseItem']);
 
         return view('purchases.show', [
             'purchase' => $purchase,
             'discountTotal' => $purchase->items->sum(fn ($item) => (float) $item->discount_amount),
+            'itemsSubtotal' => $purchase->items->sum(fn ($item) => (float) $item->subtotal),
+            'priceTotal' => $purchase->items->sum(fn ($item) => (float) $item->unit_cost * $item->quantity),
+            'returnable' => JournalEntry::query()->where('source_type', 'purchase')->where('source_id', $purchase->id)->exists(),
         ]);
     }
 
@@ -236,11 +256,16 @@ class PurchaseController extends Controller
             }
             $paidCents = (int) round((float) $lockedPurchase->paid * 100);
             $totalCents = (int) round((float) $lockedPurchase->total * 100);
-            if ($amountCents > $totalCents - $paidCents) {
+            $creditedReturns = PurchaseReturn::query()
+                ->where('purchase_id', $lockedPurchase->id)
+                ->where('settlement_method', 'supplier_credit')
+                ->get()
+                ->sum(fn (PurchaseReturn $return) => (int) round((float) $return->total * 100));
+            if ($amountCents > $totalCents - $paidCents - $creditedReturns) {
                 throw ValidationException::withMessages(['amount' => 'Pembayaran melebihi sisa utang supplier.']);
             }
 
-            $lockedPurchase->payments()->create([
+            $payment = $lockedPurchase->payments()->create([
                 'method' => $data['method'],
                 'amount' => $this->money($amountCents),
                 'notes' => $data['notes'] ?? null,
@@ -248,11 +273,25 @@ class PurchaseController extends Controller
                 'paid_at' => now(),
             ]);
             $lockedPurchase->update(['paid' => $this->money($paidCents + $amountCents)]);
+            app(AccountingService::class)->post(
+                $payment->paid_at->toDateString(),
+                'BAYAR-'.$payment->id,
+                'Pembayaran utang pembelian '.$lockedPurchase->number,
+                'purchase_payment',
+                $payment->id,
+                $request->user()->id,
+                [
+                    ['account' => '21000000', 'debit' => $amountCents],
+                    ['account' => app(AccountingService::class)->cashAccount($data['method']), 'credit' => $amountCents],
+                ],
+            );
         });
 
         $destination = $request->routeIs('debts.payments.store') ? 'debts.index' : 'purchases.show';
 
-        return redirect()->route($destination, $destination === 'debts.index' ? [] : ['purchase' => $purchase])
+        return redirect()->route($destination, $destination === 'debts.index' && $purchase->supplier_id
+            ? ['supplier_id' => $purchase->supplier_id]
+            : ($destination === 'debts.index' ? [] : ['purchase' => $purchase]))
             ->with('success', 'Pembayaran utang supplier berhasil dicatat.');
     }
 
@@ -262,6 +301,7 @@ class PurchaseController extends Controller
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
             'supplier_invoice_number' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'tax_mode' => ['sometimes', 'required', Rule::in(['exclude', 'include', 'non_ppn'])],
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.spare_part_id' => ['required', 'integer', 'exists:spare_parts,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999999'],
@@ -286,7 +326,7 @@ class PurchaseController extends Controller
                 throw ValidationException::withMessages(['items' => 'Ada barang yang tidak tersedia. Muat ulang form pembelian.']);
             }
 
-            $totalCents = 0;
+            $lineSubtotalCents = 0;
             $maxCents = 99999999999999;
             $lines = [];
             foreach ($data['items'] as $line) {
@@ -299,10 +339,10 @@ class PurchaseController extends Controller
                 $discountPercent = (float) $line['discount_percent'];
                 $discountCents = (int) round($grossCents * $discountPercent / 100);
                 $subtotalCents = $grossCents - $discountCents;
-                if ($totalCents > $maxCents - $subtotalCents) {
+                if ($lineSubtotalCents > $maxCents - $subtotalCents) {
                     throw ValidationException::withMessages(['items' => 'Total pembelian melebihi batas nilai transaksi.']);
                 }
-                $totalCents += $subtotalCents;
+                $lineSubtotalCents += $subtotalCents;
                 $lines[] = [
                     'part' => $part,
                     'quantity' => $line['quantity'],
@@ -311,6 +351,20 @@ class PurchaseController extends Controller
                     'discount_amount' => $this->money($discountCents),
                     'subtotal' => $this->money($subtotalCents),
                 ];
+            }
+
+            $taxMode = $data['tax_mode'] ?? 'exclude';
+            $subtotalCents = $taxMode === 'include'
+                ? intdiv($lineSubtotalCents * 100 + intdiv(100 + self::PPN_RATE, 2), 100 + self::PPN_RATE)
+                : $lineSubtotalCents;
+            $taxCents = match ($taxMode) {
+                'exclude' => intdiv($subtotalCents * self::PPN_RATE + 50, 100),
+                'include' => $lineSubtotalCents - $subtotalCents,
+                default => 0,
+            };
+            $totalCents = $taxMode === 'exclude' ? $subtotalCents + $taxCents : $lineSubtotalCents;
+            if ($totalCents > $maxCents) {
+                throw ValidationException::withMessages(['items' => 'Total pembelian termasuk PPN melebihi batas nilai transaksi.']);
             }
 
             $draft ??= new Purchase([
@@ -322,6 +376,10 @@ class PurchaseController extends Controller
                 'supplier_id' => $data['supplier_id'],
                 'supplier_invoice_number' => $data['supplier_invoice_number'] ?? null,
                 'notes' => $data['notes'] ?? null,
+                'tax_mode' => $taxMode,
+                'tax_rate' => number_format(self::PPN_RATE, 2, '.', ''),
+                'subtotal' => $this->money($subtotalCents),
+                'tax_amount' => $this->money($taxCents),
                 'total' => $this->money($totalCents),
             ]);
             $draft->save();
@@ -357,9 +415,12 @@ class PurchaseController extends Controller
             'last_number' => 0,
         ]);
         $sequence = DB::table('purchase_number_sequences')->where('year', $year)->lockForUpdate()->first();
+        if ($sequence->last_number >= 9999999) {
+            throw ValidationException::withMessages(['number' => 'Nomor pembelian tahun ini sudah mencapai batas.']);
+        }
         $nextNumber = $sequence->last_number + 1;
         DB::table('purchase_number_sequences')->where('year', $year)->update(['last_number' => $nextNumber]);
 
-        return sprintf('PB-%04d-%06d', $year, $nextNumber);
+        return 'PB'.now()->format('y').str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
     }
 }

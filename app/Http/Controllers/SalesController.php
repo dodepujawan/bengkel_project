@@ -3,15 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Models\Sale;
+use App\Models\SalePayment;
+use App\Models\SalesReturn;
+use App\Models\ReceivableReceipt;
+use App\Models\JournalEntry;
+use App\Models\AccountingSetting;
 use App\Models\Customer;
 use App\Models\Service;
 use App\Models\SparePart;
+use App\Models\PriceListItem;
+use App\Models\SaleItem;
+use App\Services\AccountingService;
+use App\Services\FifoInventoryService;
+use App\Services\PendingSaleReconciliationService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -22,7 +32,739 @@ class SalesController extends Controller
     {
         return view('sales.index', [
             'sales' => Sale::query()->with('user')->withCount('items')->latest()->paginate(12),
+            'pendingStockCount' => Sale::query()->where('status', 'finished')->where('stock_status', 'PENDING')->count(),
         ]);
+    }
+
+    public function receivables(Request $request): View
+    {
+        [$start, $end] = $this->receivablePeriod($request);
+        $customers = $this->receivableSummaries($start, $end);
+        $totals = [
+            'opening' => $customers->sum('opening_balance_cents'),
+            'receivables' => $customers->sum('receivables_cents'),
+            'payments' => $customers->sum('payments_cents'),
+            'returns' => $customers->sum('returns_cents'),
+            'ending' => $customers->sum('ending_balance_cents'),
+        ];
+
+        return view('sales.receivable-summary', compact('customers', 'start', 'end', 'totals'));
+    }
+
+    public function receivableReceipts(): View
+    {
+        return view('sales.receivables', [
+            'receipts' => ReceivableReceipt::query()
+                ->with('customer')
+                ->withCount('items')
+                ->latest('paid_at')
+                ->paginate(20),
+            'isList' => true,
+        ]);
+    }
+
+    public function receivableCustomerCard(Request $request, Customer $customer): View
+    {
+        [$start, $end] = $this->receivablePeriod($request);
+        $summary = $this->receivableSummaries($start, $end)->firstWhere('id', $customer->id);
+        $accounting = app(AccountingService::class);
+        $openingBalanceCents = (int) ($summary?->opening_balance_cents ?? 0);
+        $transactions = collect();
+        $periodRange = [$start->toDateTimeString(), $end->toDateTimeString()];
+
+        Sale::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', 'finished')
+            ->whereBetween('finished_at', $periodRange)
+            ->get(['id', 'number', 'finished_at', 'total'])
+            ->each(function (Sale $sale) use ($transactions, $accounting): void {
+                $transactions->push([
+                    'sort_at' => $sale->finished_at->format('Y-m-d H:i:s'),
+                    'sort_order' => 0,
+                    'id' => $sale->id,
+                    'date' => $sale->finished_at,
+                    'number' => $sale->number,
+                    'description' => 'Penjualan',
+                    'receivable_cents' => $accounting->cents($sale->total),
+                    'payment_cents' => 0,
+                    'return_cents' => 0,
+                ]);
+            });
+
+        SalePayment::query()
+            ->whereHas('sale', fn (Builder $query) => $query
+                ->where('customer_id', $customer->id)
+                ->where('status', 'finished'))
+            ->whereBetween('paid_at', $periodRange)
+            ->with(['sale', 'receivableReceipt'])
+            ->get()
+            ->each(function (SalePayment $payment) use ($transactions, $accounting): void {
+                $transactions->push([
+                    'sort_at' => $payment->paid_at->format('Y-m-d H:i:s'),
+                    'sort_order' => 2,
+                    'id' => $payment->id,
+                    'date' => $payment->paid_at,
+                    'number' => $payment->receivableReceipt?->number ?? 'PBYR-'.$payment->id,
+                    'description' => 'Pembayaran '.$payment->sale->number.' · '.$payment->method,
+                    'receivable_cents' => 0,
+                    'payment_cents' => $accounting->cents($payment->amount),
+                    'return_cents' => 0,
+                ]);
+            });
+
+        SalesReturn::query()
+            ->whereHas('sale', fn (Builder $query) => $query
+                ->where('customer_id', $customer->id)
+                ->where('status', 'finished'))
+            ->where('settlement_method', 'receivable')
+            ->whereBetween('return_date', [$start->toDateString(), $end->toDateString()])
+            ->with('sale')
+            ->get()
+            ->each(function (SalesReturn $return) use ($transactions, $accounting): void {
+                $transactions->push([
+                    'sort_at' => $return->return_date->toDateString().' 23:59:59',
+                    'sort_order' => 1,
+                    'id' => $return->id,
+                    'date' => $return->return_date,
+                    'number' => $return->number ?? 'RETUR-'.$return->id,
+                    'description' => 'Potongan retur '.$return->sale->number,
+                    'receivable_cents' => 0,
+                    'payment_cents' => 0,
+                    'return_cents' => $accounting->cents($return->total),
+                ]);
+            });
+
+        $runningBalanceCents = $openingBalanceCents;
+        $rows = collect([[
+            'date' => $start,
+            'number' => 'SALDO AWAL',
+            'description' => 'Saldo sebelum periode',
+            'receivable_cents' => 0,
+            'payment_cents' => 0,
+            'return_cents' => 0,
+            'balance_cents' => $runningBalanceCents,
+        ]]);
+        $transactions->sortBy(fn (array $transaction) => sprintf(
+            '%s-%d-%012d',
+            $transaction['sort_at'],
+            $transaction['sort_order'],
+            $transaction['id'],
+        ))->each(function (array $transaction) use (&$runningBalanceCents, $rows): void {
+            $runningBalanceCents += $transaction['receivable_cents']
+                - $transaction['payment_cents']
+                - $transaction['return_cents'];
+            $rows->push([...$transaction, 'balance_cents' => $runningBalanceCents]);
+        });
+
+        return view('sales.receivable-card', [
+            'customer' => $customer,
+            'start' => $start,
+            'end' => $end,
+            'summary' => [
+                'opening_balance_cents' => $openingBalanceCents,
+                'receivables_cents' => (int) ($summary?->receivables_cents ?? 0),
+                'payments_cents' => (int) ($summary?->payments_cents ?? 0),
+                'returns_cents' => (int) ($summary?->returns_cents ?? 0),
+                'ending_balance_cents' => $runningBalanceCents,
+            ],
+            'rows' => $rows,
+        ]);
+    }
+
+    private function receivablePeriod(Request $request): array
+    {
+        $filters = $request->validate([
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+        ]);
+        $startDate = $filters['start_date'] ?? now()->startOfMonth()->toDateString();
+        $endDate = $filters['end_date'] ?? now()->endOfMonth()->toDateString();
+        $start = CarbonImmutable::parse($startDate)->startOfDay();
+        $end = CarbonImmutable::parse($endDate)->endOfDay();
+        if ($start->greaterThan($end)) {
+            throw ValidationException::withMessages(['start_date' => 'Tanggal awal tidak boleh melewati tanggal akhir.']);
+        }
+
+        return [$start, $end];
+    }
+
+    private function receivableSummaries(CarbonImmutable $start, CarbonImmutable $end)
+    {
+        $accounting = app(AccountingService::class);
+        $startDateTime = $start->toDateTimeString();
+        $endDateTime = $end->toDateTimeString();
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString();
+
+        $openingSales = Sale::query()
+            ->where('status', 'finished')
+            ->whereNotNull('customer_id')
+            ->where('finished_at', '<', $startDateTime)
+            ->selectRaw('customer_id, SUM(total) AS amount')
+            ->groupBy('customer_id')
+            ->pluck('amount', 'customer_id');
+        $openingPayments = DB::table('sale_payments')
+            ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
+            ->where('sales.status', 'finished')
+            ->whereNotNull('sales.customer_id')
+            ->where('sale_payments.paid_at', '<', $startDateTime)
+            ->selectRaw('sales.customer_id AS customer_id, SUM(sale_payments.amount) AS amount')
+            ->groupBy('sales.customer_id')
+            ->pluck('amount', 'customer_id');
+        $openingReturns = DB::table('sales_returns')
+            ->join('sales', 'sales.id', '=', 'sales_returns.sale_id')
+            ->where('sales.status', 'finished')
+            ->whereNotNull('sales.customer_id')
+            ->where('sales_returns.settlement_method', 'receivable')
+            ->where('sales_returns.return_date', '<', $startDate)
+            ->selectRaw('sales.customer_id AS customer_id, SUM(sales_returns.total) AS amount')
+            ->groupBy('sales.customer_id')
+            ->pluck('amount', 'customer_id');
+
+        $periodSales = Sale::query()
+            ->where('status', 'finished')
+            ->whereNotNull('customer_id')
+            ->whereBetween('finished_at', [$startDateTime, $endDateTime])
+            ->selectRaw('customer_id, SUM(total) AS amount')
+            ->groupBy('customer_id')
+            ->pluck('amount', 'customer_id');
+        $periodPayments = DB::table('sale_payments')
+            ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
+            ->where('sales.status', 'finished')
+            ->whereNotNull('sales.customer_id')
+            ->whereBetween('sale_payments.paid_at', [$startDateTime, $endDateTime])
+            ->selectRaw('sales.customer_id AS customer_id, SUM(sale_payments.amount) AS amount')
+            ->groupBy('sales.customer_id')
+            ->pluck('amount', 'customer_id');
+        $periodReturns = DB::table('sales_returns')
+            ->join('sales', 'sales.id', '=', 'sales_returns.sale_id')
+            ->where('sales.status', 'finished')
+            ->whereNotNull('sales.customer_id')
+            ->where('sales_returns.settlement_method', 'receivable')
+            ->whereBetween('sales_returns.return_date', [$startDate, $endDate])
+            ->selectRaw('sales.customer_id AS customer_id, SUM(sales_returns.total) AS amount')
+            ->groupBy('sales.customer_id')
+            ->pluck('amount', 'customer_id');
+
+        return Customer::query()
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'phone'])
+            ->each(function (Customer $customer) use (
+                $accounting,
+                $openingSales,
+                $openingPayments,
+                $openingReturns,
+                $periodSales,
+                $periodPayments,
+                $periodReturns,
+            ): void {
+                $openingCents = $accounting->cents($openingSales->get($customer->id, 0))
+                    - $accounting->cents($openingPayments->get($customer->id, 0))
+                    - $accounting->cents($openingReturns->get($customer->id, 0));
+                $receivableCents = $accounting->cents($periodSales->get($customer->id, 0));
+                $paymentCents = $accounting->cents($periodPayments->get($customer->id, 0));
+                $returnCents = $accounting->cents($periodReturns->get($customer->id, 0));
+                $endingCents = $openingCents + $receivableCents - $paymentCents - $returnCents;
+                $customer->setAttribute('opening_balance_cents', $openingCents);
+                $customer->setAttribute('receivables_cents', $receivableCents);
+                $customer->setAttribute('payments_cents', $paymentCents);
+                $customer->setAttribute('returns_cents', $returnCents);
+                $customer->setAttribute('ending_balance_cents', $endingCents);
+            })
+            ->filter(fn (Customer $customer) => $customer->opening_balance_cents !== 0
+                || $customer->receivables_cents !== 0
+                || $customer->payments_cents !== 0
+                || $customer->returns_cents !== 0)
+            ->values();
+    }
+
+    public function createReceivableReceipt(Request $request): View
+    {
+        $filters = $request->validate([
+            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+        ]);
+
+        return $this->receivableReceiptForm(isset($filters['customer_id']) ? (int) $filters['customer_id'] : null, null);
+    }
+
+    public function editReceivableReceipt(ReceivableReceipt $receipt): View
+    {
+        return $this->receivableReceiptForm($receipt->customer_id, $receipt->load(['items', 'payments']));
+    }
+
+    private function receivableReceiptForm(
+        ?int $customerId,
+        ?ReceivableReceipt $editingReceipt,
+    ): View {
+        $balanceSql = 'total - paid - COALESCE((SELECT SUM(sales_returns.total) FROM sales_returns WHERE sales_returns.sale_id = sales.id AND sales_returns.settlement_method = ?), 0)';
+        $customerSummaries = Sale::query()
+            ->where('status', 'finished')
+            ->whereNotNull('customer_id')
+            ->whereRaw($balanceSql.' > 0', ['receivable'])
+            ->select('customer_id')
+            ->selectRaw('COUNT(*) AS receivable_count')
+            ->selectRaw('SUM('.$balanceSql.') AS receivable_total', ['receivable'])
+            ->groupBy('customer_id')
+            ->get()
+            ->keyBy('customer_id');
+        $customers = Customer::query()
+            ->whereIn('id', $customerSummaries->keys())
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'phone']);
+        if ($customerId && ! $customers->contains('id', $customerId)) {
+            $selectedCustomerForEdit = Customer::query()->find($customerId);
+            if ($selectedCustomerForEdit) {
+                $customers->push($selectedCustomerForEdit);
+            }
+        }
+        $customers->each(function (Customer $customer) use ($customerSummaries): void {
+            $summary = $customerSummaries->get($customer->id);
+            $customer->setAttribute('receivable_count', (int) ($summary->receivable_count ?? 0));
+            $customer->setAttribute('receivable_total', $summary->receivable_total ?? '0.00');
+        });
+
+        $receivables = Sale::query()
+            ->where('status', 'finished')
+            ->where('customer_id', $customerId ?? 0)
+            ->with(['customer', 'returns'])
+            ->withCount('items')
+            ->where(function (Builder $query) use ($editingReceipt): void {
+                $query->whereRaw(
+                    'total - paid - COALESCE((SELECT SUM(sales_returns.total) FROM sales_returns WHERE sales_returns.sale_id = sales.id AND sales_returns.settlement_method = ?), 0) > 0',
+                    ['receivable'],
+                );
+                if ($editingReceipt) {
+                    $query->orWhereHas('payments', fn (Builder $payments) => $payments
+                        ->where('receivable_receipt_id', $editingReceipt->id));
+                    $query->orWhereHas('receivableReceiptItems', fn (Builder $items) => $items
+                        ->where('receivable_receipt_id', $editingReceipt->id));
+                }
+            })
+            ->latest('finished_at')
+            ->get();
+        $accounting = app(AccountingService::class);
+        $receiptItems = $editingReceipt?->items->keyBy('sale_id') ?? collect();
+        $receiptPayments = $editingReceipt?->payments->keyBy('sale_id') ?? collect();
+        foreach ($receivables as $sale) {
+            $receiptItem = $receiptItems->get($sale->id);
+            $receiptPayment = $receiptPayments->get($sale->id);
+            $currentPostedAmountCents = $receiptPayment ? $accounting->cents($receiptPayment->amount) : 0;
+            $sale->setAttribute('receipt_allocation', $receiptItem?->amount ?? $receiptPayment?->amount ?? '');
+            $sale->setAttribute(
+                'editable_remaining',
+                $accounting->money($accounting->cents($sale->remaining) + $currentPostedAmountCents),
+            );
+            $sale->setAttribute(
+                'receivable_return_credit',
+                $sale->returns->where('settlement_method', 'receivable')->sum('total'),
+            );
+        }
+
+        return view('sales.receivables', [
+            'isList' => false,
+            'customers' => $customers,
+            'selectedCustomerId' => $customerId,
+            'selectedCustomer' => $customerId ? Customer::query()->find($customerId) : null,
+            'receivables' => $receivables,
+            'editingReceipt' => $editingReceipt,
+            'receipts' => collect(),
+        ]);
+    }
+
+    public function storeReceivablePayment(Request $request, Sale $sale): RedirectResponse
+    {
+        $data = $request->validate([
+            'method' => ['required', Rule::in(['cash', 'transfer'])],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $customerId = null;
+
+        DB::transaction(function () use ($request, $sale, $data, &$customerId): void {
+            $lockedSale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if ($lockedSale->status !== 'finished' || $lockedSale->customer_id === null) {
+                throw ValidationException::withMessages(['sale' => 'Pembayaran hanya dapat dicatat untuk nota customer yang sudah selesai.']);
+            }
+
+            $accounting = app(AccountingService::class);
+            $amountCents = $accounting->cents($data['amount']);
+            if ($amountCents < 1) {
+                throw ValidationException::withMessages(['amount' => 'Jumlah pembayaran minimal Rp 0,01.']);
+            }
+
+            $paidCents = $accounting->cents($lockedSale->paid);
+            $totalCents = $accounting->cents($lockedSale->total);
+            $creditedReturnsCents = SalesReturn::query()
+                ->where('sale_id', $lockedSale->id)
+                ->where('settlement_method', 'receivable')
+                ->get()
+                ->sum(fn (SalesReturn $return) => $accounting->cents($return->total));
+            $remainingCents = max(0, $totalCents - $paidCents - $creditedReturnsCents);
+            if ($remainingCents < 1) {
+                throw ValidationException::withMessages(['sale' => 'Nota ini sudah lunas.']);
+            }
+            if ($amountCents > $remainingCents) {
+                throw ValidationException::withMessages(['amount' => 'Pembayaran melebihi sisa piutang nota.']);
+            }
+
+            $payment = $lockedSale->payments()->create([
+                'method' => $data['method'],
+                'amount' => $accounting->money($amountCents),
+                'notes' => $data['notes'] ?? null,
+                'user_id' => $request->user()->id,
+                'paid_at' => now(),
+            ]);
+            $newPaidCents = $paidCents + $amountCents;
+            $newRemainingCents = max(0, $totalCents - $newPaidCents - $creditedReturnsCents);
+            $lockedSale->update([
+                'paid' => $accounting->money($newPaidCents),
+                'payment_status' => $newRemainingCents === 0 ? 'PAID' : 'PARTIAL',
+            ]);
+            $accounting->recordSalePayment($payment, $lockedSale, $request->user()->id);
+            $customerId = $lockedSale->customer_id;
+        });
+
+        return redirect()->route('receivables.index', ['customer_id' => $customerId])
+            ->with('success', 'Pembayaran piutang berhasil dicatat.');
+    }
+
+    public function storeReceivableReceipt(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'customer_id' => ['required', 'integer', 'exists:customers,id'],
+        ]);
+
+        return $this->saveReceivableReceipt($request, Customer::query()->findOrFail($validated['customer_id']), null);
+    }
+
+    public function updateReceivableReceipt(Request $request, ReceivableReceipt $receipt): RedirectResponse
+    {
+        return $this->saveReceivableReceipt($request, $receipt->customer, $receipt);
+    }
+
+    public function destroyReceivableReceipt(ReceivableReceipt $receipt): RedirectResponse
+    {
+        $number = $receipt->number;
+        $accounting = app(AccountingService::class);
+        DB::transaction(function () use ($receipt, $accounting): void {
+            $lockedReceipt = ReceivableReceipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $payments = SalePayment::query()
+                ->where('receivable_receipt_id', $lockedReceipt->id)
+                ->lockForUpdate()
+                ->get();
+            $sales = Sale::query()
+                ->whereIn('id', $payments->pluck('sale_id')->unique())
+                ->with('returns')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($payments as $payment) {
+                $sale = $sales->get($payment->sale_id);
+                if (! $sale) {
+                    throw ValidationException::withMessages(['receipt' => 'Nota pada bukti AR tidak ditemukan; penghapusan dibatalkan.']);
+                }
+
+                $newPaidCents = max(0, $accounting->cents($sale->paid) - $accounting->cents($payment->amount));
+                $returnsCents = $sale->returns
+                    ->where('settlement_method', 'receivable')
+                    ->sum(fn (SalesReturn $return) => $accounting->cents($return->total));
+                $remainingCents = max(0, $accounting->cents($sale->total) - $newPaidCents - $returnsCents);
+                $sale->update([
+                    'paid' => $accounting->money($newPaidCents),
+                    'payment_status' => $remainingCents === 0
+                        ? 'PAID'
+                        : ($newPaidCents > 0 ? 'PARTIAL' : 'UNPAID'),
+                ]);
+                $payment->delete();
+            }
+
+            JournalEntry::query()
+                ->where('source_type', 'receivable_receipt')
+                ->where('source_id', $lockedReceipt->id)
+                ->first()
+                ?->delete();
+            $lockedReceipt->delete();
+        }, 3);
+
+        return redirect()->route('receivables.receipts.index')->with('success', 'Bukti '.$number.' berhasil dihapus.');
+    }
+
+    private function saveReceivableReceipt(
+        Request $request,
+        Customer $customer,
+        ?ReceivableReceipt $receipt,
+    ): RedirectResponse {
+        $setting = AccountingSetting::query()->first();
+        $requestedIntent = $request->input('intent');
+        if ($requestedIntent === 'post' && ! $setting) {
+            throw ValidationException::withMessages([
+                'accounting' => 'Mulai pembukuan dan atur saldo awal kas/bank sebelum memposting transaksi.',
+            ]);
+        }
+
+        $dateRules = ['required', 'date', 'before_or_equal:today'];
+        if ($setting) {
+            $dateRules[] = 'after_or_equal:'.$setting->start_date->toDateString();
+        }
+        $rules = [
+            'allocations' => ['required', 'array', 'min:1'],
+            'allocations.*' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'method' => ['required', Rule::in(['cash', 'transfer'])],
+            'intent' => ['required', Rule::in(['draft', 'post'])],
+            'bank_account_code' => [
+                'nullable',
+                Rule::requiredIf($request->input('method') === 'transfer'),
+                Rule::in(['11100000']),
+            ],
+            'paid_at' => $dateRules,
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+        if ($receipt) {
+            $rules['number'] = [
+                'required',
+                'string',
+                'max:20',
+                Rule::unique('receivable_receipts', 'number')->ignore($receipt->id),
+            ];
+        }
+        $data = $request->validate($rules);
+
+        $allocationIds = collect(array_keys($data['allocations']))
+            ->map(function (int|string $id): int {
+                if (! ctype_digit((string) $id) || (int) $id < 1) {
+                    throw ValidationException::withMessages(['allocations' => 'Nota yang dipilih tidak valid.']);
+                }
+
+                return (int) $id;
+            });
+        if ($allocationIds->duplicates()->isNotEmpty()) {
+            throw ValidationException::withMessages(['allocations' => 'Nota yang sama tidak boleh dikirim lebih dari sekali.']);
+        }
+        $bankAccountCode = $data['method'] === 'transfer' ? $data['bank_account_code'] : null;
+        $customerId = $customer->id;
+        $savedReceipt = null;
+        $accounting = app(AccountingService::class);
+
+        DB::transaction(function () use (
+            $request,
+            $customerId,
+            $receipt,
+            $allocationIds,
+            $data,
+            $bankAccountCode,
+            $accounting,
+            &$savedReceipt,
+        ): void {
+            Customer::query()->lockForUpdate()->findOrFail($customerId);
+            $lockedReceipt = $receipt
+                ? ReceivableReceipt::query()->lockForUpdate()->findOrFail($receipt->id)
+                : null;
+            if ($lockedReceipt && (int) $lockedReceipt->customer_id !== (int) $customerId) {
+                abort(404);
+            }
+            if ($lockedReceipt?->status === 'posted' && $data['intent'] === 'draft') {
+                throw ValidationException::withMessages(['intent' => 'Bukti AR yang sudah diposting tidak dapat dikembalikan menjadi draft.']);
+            }
+
+            $currentPayments = $lockedReceipt
+                ? SalePayment::query()->where('receivable_receipt_id', $lockedReceipt->id)->lockForUpdate()->get()
+                : collect();
+            $saleIds = $allocationIds->concat($currentPayments->pluck('sale_id'))->unique()->values();
+            if ($saleIds->isEmpty()) {
+                throw ValidationException::withMessages(['allocations' => 'Pilih setidaknya satu nota dan isi jumlah yang dibayar.']);
+            }
+
+            $sales = Sale::query()
+                ->whereIn('id', $saleIds)
+                ->where('customer_id', $customerId)
+                ->where('status', 'finished')
+                ->with('returns')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            if ($sales->count() !== $saleIds->count()) {
+                throw ValidationException::withMessages(['allocations' => 'Satu atau beberapa nota bukan milik customer ini atau tidak dapat dibayar.']);
+            }
+
+            $currentPaymentsBySale = $currentPayments->keyBy('sale_id');
+            $newAmounts = [];
+            $salePaidValues = [];
+            $totalCents = 0;
+            foreach ($sales as $sale) {
+                $oldAmountCents = $currentPaymentsBySale->has($sale->id)
+                    ? $accounting->cents($currentPaymentsBySale->get($sale->id)->amount)
+                    : 0;
+                $inputAmount = $data['allocations'][$sale->id] ?? null;
+                $newAmountCents = $inputAmount === null || $inputAmount === ''
+                    ? 0
+                    : $accounting->cents($inputAmount);
+                $returnsCents = $sale->returns
+                    ->where('settlement_method', 'receivable')
+                    ->sum(fn (SalesReturn $return) => $accounting->cents($return->total));
+                $basePaidCents = max(0, $accounting->cents($sale->paid) - $oldAmountCents);
+                $availableCents = max(
+                    0,
+                    $accounting->cents($sale->total) - $basePaidCents - $returnsCents,
+                );
+                if ($newAmountCents > $availableCents) {
+                    throw ValidationException::withMessages([
+                        'allocations.'.$sale->id => 'Jumlah bayar melebihi saldo nota setelah potongan retur.',
+                    ]);
+                }
+
+                $newAmounts[$sale->id] = $newAmountCents;
+                $salePaidValues[$sale->id] = $basePaidCents + $newAmountCents;
+                $totalCents += $newAmountCents;
+            }
+            if ($data['intent'] === 'post' && $totalCents < 1) {
+                throw ValidationException::withMessages(['allocations' => 'Isi jumlah pembayaran pada setidaknya satu nota.']);
+            }
+            if ($totalCents > $accounting->cents('999999999999.99')) {
+                throw ValidationException::withMessages(['allocations' => 'Total pembayaran melebihi batas maksimum bukti AR.']);
+            }
+
+            $paidAt = $data['paid_at'].' 12:00:00';
+            $receiptData = [
+                'customer_id' => $customerId,
+                'method' => $data['method'],
+                'status' => $data['intent'] === 'post' ? 'posted' : 'draft',
+                'bank_account_code' => $bankAccountCode,
+                'total' => $accounting->money($totalCents),
+                'notes' => $data['notes'] ?? null,
+                'paid_at' => $paidAt,
+            ];
+            if ($lockedReceipt) {
+                $receiptData['number'] = $data['number'];
+                $lockedReceipt->update($receiptData);
+                $savedReceipt = $lockedReceipt;
+            } else {
+                $receiptData['number'] = $this->nextReceivableReceiptNumber();
+                $receiptData['user_id'] = $request->user()->id;
+                $savedReceipt = ReceivableReceipt::query()->create($receiptData);
+            }
+
+            $savedReceipt->items()->delete();
+            foreach ($sales as $sale) {
+                $newAmountCents = $newAmounts[$sale->id] ?? 0;
+                if ($newAmountCents > 0) {
+                    $savedReceipt->items()->create([
+                        'sale_id' => $sale->id,
+                        'amount' => $accounting->money($newAmountCents),
+                    ]);
+                }
+            }
+
+            if ($data['intent'] === 'post') {
+                foreach ($sales as $sale) {
+                    $newAmountCents = $newAmounts[$sale->id] ?? 0;
+                    $currentPayment = $currentPaymentsBySale->get($sale->id);
+                    $newPaidCents = $salePaidValues[$sale->id];
+                    $returnsCents = $sale->returns
+                        ->where('settlement_method', 'receivable')
+                        ->sum(fn (SalesReturn $return) => $accounting->cents($return->total));
+                    $remainingCents = max(0, $accounting->cents($sale->total) - $newPaidCents - $returnsCents);
+                    $sale->update([
+                        'paid' => $accounting->money($newPaidCents),
+                        'payment_status' => $remainingCents === 0
+                            ? 'PAID'
+                            : ($newPaidCents > 0 ? 'PARTIAL' : 'UNPAID'),
+                    ]);
+
+                    if ($newAmountCents === 0) {
+                        $currentPayment?->delete();
+                        continue;
+                    }
+
+                    $paymentData = [
+                        'receivable_receipt_id' => $savedReceipt->id,
+                        'method' => $data['method'],
+                        'amount' => $accounting->money($newAmountCents),
+                        'notes' => $data['notes'] ?? null,
+                        'user_id' => $request->user()->id,
+                        'paid_at' => $paidAt,
+                    ];
+                    if ($currentPayment) {
+                        $currentPayment->update($paymentData);
+                    } else {
+                        $sale->payments()->create($paymentData);
+                    }
+                }
+                $accounting->recordReceivableReceipt($savedReceipt, $request->user()->id);
+            }
+        }, 3);
+
+        return redirect()->route('receivables.edit', $savedReceipt)
+            ->with('success', $data['intent'] === 'post'
+                ? 'Bukti '.$savedReceipt->number.' berhasil diposting.'
+                : 'Draft '.$savedReceipt->number.' berhasil disimpan.');
+    }
+
+    private function nextReceivableReceiptNumber(): string
+    {
+        $year = (int) now()->format('Y');
+        DB::table('receivable_receipt_sequences')->insertOrIgnore([
+            'year' => $year,
+            'last_number' => 0,
+        ]);
+        $sequence = DB::table('receivable_receipt_sequences')->where('year', $year)->lockForUpdate()->first();
+        if ($sequence->last_number >= 9999999) {
+            throw ValidationException::withMessages(['number' => 'Nomor bukti AR tahun ini sudah mencapai batas.']);
+        }
+
+        $nextNumber = $sequence->last_number + 1;
+        DB::table('receivable_receipt_sequences')->where('year', $year)->update(['last_number' => $nextNumber]);
+
+        return 'AR'.now()->format('y').str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
+    }
+
+    public function pendingStock(): View
+    {
+        $sales = Sale::query()
+            ->where('status', 'finished')
+            ->where('stock_status', 'PENDING')
+            ->with(['items.sparePart', 'user'])
+            ->orderBy('finished_at')
+            ->orderBy('id')
+            ->paginate(20);
+        $fifo = app(FifoInventoryService::class);
+        foreach ($sales as $sale) {
+            foreach ($sale->items->where('item_type', 'part') as $item) {
+                $available = $item->sparePart
+                    ? $fifo->availableQuantity($item->spare_part_id, $sale->finished_at)
+                    : 0;
+                $item->setAttribute('fifo_available', $available);
+                $item->setAttribute('stock_shortage', max(0, $item->quantity - min($available, $item->sparePart?->stock ?? 0)));
+            }
+        }
+
+        return view('sales.pending_stock', [
+            'sales' => $sales,
+            'unconfirmedParts' => SparePart::query()
+                ->where(function ($query) {
+                    $query->where('fifo_opening_confirmed', false)
+                        ->orWhereIn('id', SaleItem::query()
+                            ->where('item_type', 'part')
+                            ->whereHas('sale', fn ($query) => $query
+                                ->where('status', 'finished')
+                                ->where('stock_status', 'PENDING'))
+                            ->select('spare_part_id'));
+                })
+                ->withSum(['inventoryCostLayers as fifo_quantity' => fn ($query) => $query->where('quantity_remaining', '>', 0)], 'quantity_remaining')
+                ->orderBy('name')
+                ->get(),
+            'startDate' => AccountingSetting::query()->value('start_date'),
+        ]);
+    }
+
+    public function reconcileStock(Request $request, Sale $sale): RedirectResponse
+    {
+        $posted = app(PendingSaleReconciliationService::class)->reconcile($sale, $request->user()->id);
+        if (! $posted) {
+            return back()->with('error', 'Stok atau layer FIFO belum mencukupi, atau transaksi yang lebih lama untuk barang ini masih menunggu rekonsiliasi.');
+        }
+
+        return back()->with('success', "Stok invoice {$sale->number} berhasil direkonsiliasi dan HPP FIFO dicatat.");
     }
 
     public function create(): View
@@ -30,7 +772,8 @@ class SalesController extends Controller
         return view('sales.create', [
             'draft' => null,
             'initialItems' => [],
-            'customers' => Customer::query()->orderBy('name')->get(['id', 'name', 'phone']),
+            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
+            'accountingEnabled' => AccountingSetting::query()->exists(),
         ]);
     }
 
@@ -44,7 +787,7 @@ class SalesController extends Controller
 
         return view('sales.create', [
             'draft' => $sale,
-            'customers' => Customer::query()->orderBy('name')->get(['id', 'name', 'phone']),
+            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
             'initialItems' => $sale->items->map(fn ($item) => [
                 'type' => $item->item_type,
                 'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
@@ -56,22 +799,26 @@ class SalesController extends Controller
                 'quantity' => $item->quantity,
                 'discount_percent' => (float) $item->discount_percent,
             ])->all(),
+            'accountingEnabled' => AccountingSetting::query()->exists(),
         ]);
     }
 
     public function searchCatalog(Request $request): JsonResponse
     {
         $term = trim((string) $request->query('q'));
+        $type = $request->query('type');
+        $exact = $request->boolean('exact');
+        $customerId = $request->integer('customer_id') ?: null;
 
-        $partsOnly = $request->query('type') === 'part';
-
-        if (mb_strlen($term) < 2 && ! $partsOnly) {
+        if ($exact && $term === '') {
             return response()->json([]);
         }
 
-        $services = $partsOnly ? collect() : Service::query()
+        $services = $type === 'part' ? collect() : Service::query()
             ->where('is_active', true)
-            ->where(fn (Builder $query) => $query->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%"))
+            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $exact
+                ? $query->whereRaw('LOWER(code) = ?', [mb_strtolower($term)])
+                : $query->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%")))
             ->orderBy('name')
             ->limit(8)
             ->get()
@@ -80,14 +827,15 @@ class SalesController extends Controller
                 'id' => $service->id,
                 'code' => $service->code,
                 'name' => $service->name,
-                'price' => (float) $service->price,
+                'price' => $this->catalogPrice('service', $service->id, $customerId, (float) $service->price),
                 'stock' => null,
                 'unit' => 'jasa',
             ]);
 
-        $parts = SparePart::query()
-            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query->where('sku', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%")))
-            ->when($partsOnly, fn (Builder $query) => $query->where('stock', '>', 0))
+        $parts = $type === 'service' ? collect() : SparePart::query()
+            ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $exact
+                ? $query->whereRaw('LOWER(sku) = ?', [mb_strtolower($term)])
+                : $query->where('sku', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%")))
             ->orderBy('name')
             ->limit(8)
             ->get()
@@ -96,7 +844,7 @@ class SalesController extends Controller
                 'id' => $part->id,
                 'code' => $part->sku,
                 'name' => $part->name,
-                'price' => (float) $part->selling_price,
+                'price' => $this->catalogPrice('part', $part->id, $customerId, (float) $part->selling_price),
                 'stock' => $part->stock,
                 'unit' => $part->unit,
             ]);
@@ -148,6 +896,9 @@ class SalesController extends Controller
             if ($sale->status !== 'draft') {
                 throw ValidationException::withMessages(['sale' => 'Transaksi ini sudah selesai.']);
             }
+            if (! AccountingSetting::query()->exists()) {
+                throw ValidationException::withMessages(['accounting' => 'Mulai pembukuan dan atur saldo awal kas/bank sebelum memposting transaksi.']);
+            }
 
             if ($sale->items->isEmpty()) {
                 throw ValidationException::withMessages(['items' => 'Tambahkan minimal satu item sebelum menyelesaikan transaksi.']);
@@ -171,43 +922,10 @@ class SalesController extends Controller
                 throw ValidationException::withMessages(['paid' => 'Pembayaran non-tunai harus sama dengan total transaksi.']);
             }
 
-            $partLines = $sale->items->where('item_type', 'part');
-            $partIds = $partLines->pluck('spare_part_id')->filter()->unique()->sort()->values();
-            $parts = SparePart::query()
-                ->whereIn('id', $partIds)
-                ->orderBy('id')
-                ->lockForUpdate()
-                ->get()
-                ->keyBy('id');
-            $requestedParts = $partLines->groupBy('spare_part_id')->map(fn ($lines) => $lines->sum('quantity'));
-
-            if ($parts->count() !== $requestedParts->count()) {
-                throw ValidationException::withMessages(['items' => 'Ada spare part yang sudah tidak tersedia. Periksa kembali Draft.']);
-            }
-
-            foreach ($requestedParts as $partId => $quantity) {
-                if ($parts->get($partId)->stock < $quantity) {
-                    throw ValidationException::withMessages(['items' => "Stok {$parts->get($partId)->name} tidak mencukupi untuk menyelesaikan transaksi."]);
-                }
-            }
-
-            foreach ($partLines as $line) {
-                $part = $parts->get($line->spare_part_id);
-                $before = $part->stock;
-                $after = $before - $line->quantity;
-                $part->update(['stock' => $after]);
-                $part->movements()->create([
-                    'type' => 'keluar',
-                    'quantity' => $line->quantity,
-                    'stock_before' => $before,
-                    'stock_after' => $after,
-                    'reference' => $sale->number,
-                    'notes' => 'Penjualan '.$sale->number,
-                ]);
-            }
-
             $sale->update([
                 'status' => 'finished',
+                'payment_status' => $paidCents >= $totalCents ? 'PAID' : ($paidCents > 0 ? 'PARTIAL' : 'UNPAID'),
+                'stock_status' => 'PENDING',
                 'payment_method' => $payment['payment_method'],
                 'paid' => $this->money($paidCents),
                 'change' => $this->money($changeCents),
@@ -215,14 +933,33 @@ class SalesController extends Controller
                 'user_id' => $request->user()->id,
             ]);
 
-            return $sale;
+            $receivedCents = $payment['payment_method'] === 'cash' ? $totalCents : $paidCents;
+            if ($receivedCents > 0) {
+                $sale->payments()->create([
+                    'method' => $payment['payment_method'],
+                    'amount' => app(AccountingService::class)->money($receivedCents),
+                    'notes' => 'Pembayaran saat transaksi selesai',
+                    'user_id' => $request->user()->id,
+                    'paid_at' => $sale->finished_at,
+                ]);
+            }
+
+            $sale->load('items');
+            app(AccountingService::class)->recordSale($sale, $request->user()->id);
+            app(PendingSaleReconciliationService::class)->reconcile($sale, $request->user()->id);
+
+            return $sale->fresh();
         });
 
         if ($request->expectsJson()) {
             return response()->json(['redirect' => route('sales.show', $sale)]);
         }
 
-        return redirect()->route('sales.show', $sale)->with('success', 'Transaksi selesai dan nota siap dicetak.');
+        $message = $sale->stock_status === 'POSTED'
+            ? 'Transaksi selesai, stok dan HPP FIFO tercatat, dan nota siap dicetak.'
+            : 'Invoice selesai dan nota siap dicetak. Stok/HPP menunggu rekonsiliasi saldo awal.';
+
+        return redirect()->route('sales.show', $sale)->with('success', $message);
     }
 
     public function show(Sale $sale): View|RedirectResponse
@@ -232,8 +969,10 @@ class SalesController extends Controller
         }
 
         return view('sales.show', [
-            'sale' => $sale->load(['items', 'user']),
+            'sale' => $sale->load(['items', 'user', 'returns.items.saleItem']),
             'discountTotal' => $sale->items()->sum('discount_amount'),
+            'returnable' => $sale->stock_status === 'POSTED'
+                && JournalEntry::query()->where('source_type', 'sale')->where('source_id', $sale->id)->exists(),
         ]);
     }
 
@@ -250,6 +989,7 @@ class SalesController extends Controller
             'vehicle_plate' => ['nullable', 'string', 'max:24'],
             'vehicle_model' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'price_level' => ['nullable', 'integer', 'min:1', 'max:5'],
             'items' => $itemRules,
             'items.*.type' => ['required', Rule::in(['service', 'part'])],
             'items.*.id' => ['required', 'integer', 'min:1'],
@@ -278,12 +1018,21 @@ class SalesController extends Controller
                 throw ValidationException::withMessages(['items' => 'Ada jasa atau spare part yang sudah tidak tersedia. Muat ulang form transaksi.']);
             }
 
+            $customer = isset($data['customer_id']) ? Customer::query()->findOrFail($data['customer_id']) : null;
             $preparedItems = [];
             $totalCents = 0;
             foreach ($data['items'] as $line) {
                 $catalogItem = $line['type'] === 'part' ? $parts->get($line['id']) : $services->get($line['id']);
                 $code = $line['type'] === 'part' ? $catalogItem->sku : $catalogItem->code;
-                $price = (float) ($line['type'] === 'part' ? $catalogItem->selling_price : $catalogItem->price);
+                $defaultPrice = (float) ($line['type'] === 'part' ? $catalogItem->selling_price : $catalogItem->price);
+                $priceLevel = isset($data['price_level']) ? (int) $data['price_level'] : 0;
+                if ($line['type'] === 'part' && $priceLevel >= 1 && $priceLevel <= 5) {
+                    $hjPrice = (float) $catalogItem->{'hj'.$priceLevel};
+                    if ($hjPrice > 0) {
+                        $defaultPrice = $hjPrice;
+                    }
+                }
+                $price = $this->catalogPrice($line['type'], $catalogItem->id, $customer?->id, $defaultPrice);
                 $unitPriceCents = (int) round($price * 100);
                 $grossCents = $unitPriceCents * $line['quantity'];
                 $discountPercent = (float) $line['discount_percent'];
@@ -306,11 +1055,10 @@ class SalesController extends Controller
             }
 
             $draft ??= new Sale([
-                'number' => 'TRX-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+                'number' => $this->nextSalesNumber(),
                 'status' => 'draft',
                 'user_id' => $request->user()->id,
             ]);
-            $customer = isset($data['customer_id']) ? Customer::query()->findOrFail($data['customer_id']) : null;
             $draft->fill([
                 'customer_id' => $customer?->id,
                 'customer_name' => $customer?->name ?? ($data['customer_name'] ?? null),
@@ -367,9 +1115,47 @@ class SalesController extends Controller
         ];
     }
 
+    private function catalogPrice(string $type, int $itemId, ?int $customerId, float $fallback): float
+    {
+        if (! $customerId) {
+            return $fallback;
+        }
+
+        $priceListId = Customer::query()->whereKey($customerId)->value('price_list_id');
+        if (! $priceListId) {
+            return $fallback;
+        }
+
+        $price = PriceListItem::query()
+            ->where('price_list_id', $priceListId)
+            ->where('item_type', $type)
+            ->when($type === 'part', fn ($query) => $query->where('spare_part_id', $itemId))
+            ->when($type === 'service', fn ($query) => $query->where('service_id', $itemId))
+            ->value('price');
+
+        return $price === null ? $fallback : (float) $price;
+    }
+
     private function money(int $cents): string
     {
         return intdiv($cents, 100).'.'.str_pad((string) ($cents % 100), 2, '0', STR_PAD_LEFT);
+    }
+
+    private function nextSalesNumber(): string
+    {
+        $year = (int) now()->format('Y');
+        DB::table('sales_number_sequences')->insertOrIgnore([
+            'year' => $year,
+            'last_number' => 0,
+        ]);
+        $sequence = DB::table('sales_number_sequences')->where('year', $year)->lockForUpdate()->first();
+        if ($sequence->last_number >= 9999999) {
+            throw ValidationException::withMessages(['number' => 'Nomor penjualan tahun ini sudah mencapai batas.']);
+        }
+        $nextNumber = $sequence->last_number + 1;
+        DB::table('sales_number_sequences')->where('year', $year)->update(['last_number' => $nextNumber]);
+
+        return 'JL'.now()->format('y').str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
     }
 
     public function storeService(Request $request): RedirectResponse

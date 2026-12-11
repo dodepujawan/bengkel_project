@@ -1,0 +1,716 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AccountingSetting;
+use App\Models\ChartOfAccount;
+use App\Models\InventoryCostLayer;
+use App\Models\JournalEntry;
+use App\Models\JournalLine;
+use App\Models\OperatingExpense;
+use App\Models\SparePart;
+use App\Models\Sale;
+use App\Services\AccountingService;
+use App\Services\FifoInventoryService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class AccountingController extends Controller
+{
+    public function index(): View
+    {
+        return view('accounting.index', [
+            'accountGroups' => ChartOfAccount::query()
+                ->where('is_group', true)
+                ->whereNull('parent_id')
+                ->with(['children' => fn ($query) => $query->withCount('lines')->orderBy('code')])
+                ->orderBy('code')
+                ->get(),
+            'accountTypes' => [
+                'asset' => 'Aset',
+                'liability' => 'Liabilitas',
+                'equity' => 'Ekuitas',
+                'revenue' => 'Pendapatan',
+                'contra_revenue' => 'Kontra pendapatan',
+                'expense' => 'Beban',
+            ],
+            'initialized' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function expenses(): View
+    {
+        return view('accounting.expenses', [
+            'expenseAccounts' => ChartOfAccount::query()
+                ->where('type', 'expense')
+                ->where('is_group', false)
+                ->where('is_active', true)
+                ->whereNotIn('code', ['51000000', '51100000', '62000000'])
+                ->orderBy('code')
+                ->get(),
+            'expenses' => OperatingExpense::query()->with('account')->latest('expense_date')->paginate(15),
+            'initialized' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function adjustments(): View
+    {
+        return view('accounting.adjustments_index', [
+            'detailAccounts' => ChartOfAccount::query()
+                ->where('is_group', false)
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get(),
+            'adjustments' => JournalEntry::query()
+                ->where('source_type', 'adjustment')
+                ->with('lines.account')
+                ->latest('entry_date')
+                ->latest('id')
+                ->paginate(15),
+            'initialized' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function createAdjustment(): View
+    {
+        return view('accounting.adjustments', [
+            'detailAccounts' => ChartOfAccount::query()->where('is_group', false)->where('is_active', true)->orderBy('code')->get(),
+            'initialized' => AccountingSetting::query()->exists(),
+            'editAdjustment' => null,
+        ]);
+    }
+
+    public function storeAdjustment(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $startDate = AccountingSetting::query()->value('start_date');
+        if (! $startDate) {
+            throw ValidationException::withMessages(['accounting' => 'Atur saldo awal akuntansi terlebih dahulu.']);
+        }
+
+        $data = $request->validate([
+            'entry_date' => ['required', 'date', 'after_or_equal:'.$startDate, 'before_or_equal:today'],
+            'description' => ['required', 'string', 'max:255'],
+            'lines' => ['required', 'array', 'min:2'],
+            'lines.*.account_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('is_group', false)->where('is_active', true))],
+            'lines.*.debit' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'lines.*.credit' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'adjustment_id' => ['nullable', 'integer', 'exists:journal_entries,id'],
+        ]);
+
+        $accounting = app(AccountingService::class);
+        $accounts = ChartOfAccount::query()
+            ->whereIn('id', collect($data['lines'])->pluck('account_id'))
+            ->get()
+            ->keyBy('id');
+
+        $lines = collect($data['lines'])
+            ->map(function (array $line) use ($accounts, $accounting) {
+                $account = $accounts->get((int) $line['account_id']);
+                $debitCents = $accounting->cents($line['debit'] ?? 0);
+                $creditCents = $accounting->cents($line['credit'] ?? 0);
+                if ($debitCents > 0 && $creditCents > 0) {
+                    throw ValidationException::withMessages(['lines' => 'Setiap baris hanya boleh diisi debit atau kredit, tidak keduanya.']);
+                }
+
+                return [
+                    'account' => $account->code,
+                    'debit' => $debitCents,
+                    'credit' => $creditCents,
+                ];
+            })
+            ->filter(fn (array $line) => $line['debit'] > 0 || $line['credit'] > 0)
+            ->values();
+
+        if ($lines->count() < 2) {
+            throw ValidationException::withMessages(['lines' => 'Jurnal penyesuaian membutuhkan minimal dua baris berisi.']);
+        }
+
+        $status = $request->input('intent') === 'draft' ? 'draft' : 'posted';
+        $savedEntryId = null;
+        DB::transaction(function () use ($data, $lines, $accounting, $request, $status, &$savedEntryId): void {
+            $entry = ! empty($data['adjustment_id'])
+                ? JournalEntry::query()->lockForUpdate()->findOrFail((int) $data['adjustment_id'])
+                : null;
+            if ($entry && $entry->source_type !== 'adjustment') {
+                throw ValidationException::withMessages(['adjustment_id' => 'Hanya jurnal penyesuaian yang dapat diedit.']);
+            }
+            if (! $entry) {
+                $entry = $accounting->post(
+                    $data['entry_date'],
+                    null,
+                    $data['description'],
+                    'adjustment',
+                    null,
+                    $request->user()->id,
+                    $lines->all(),
+                );
+            } else {
+                $entry->update(['entry_date' => $data['entry_date'], 'description' => $data['description'], 'status' => $status]);
+                $entry->lines()->delete();
+                foreach ($lines as $line) {
+                    $account = ChartOfAccount::query()->where('code', $line['account'])->firstOrFail();
+                    $entry->lines()->create(['account_id' => $account->id, 'debit' => $accounting->money($line['debit']), 'credit' => $accounting->money($line['credit']), 'description' => $data['description']]);
+                }
+            }
+            $entry->update([
+                'reference' => $entry->reference ?: 'ADJ-'.str_pad((string) $entry->id, 5, '0', STR_PAD_LEFT),
+                'status' => $status,
+            ]);
+            $savedEntryId = $entry->id;
+        });
+
+        if ($request->expectsJson() && $status === 'draft') {
+            return response()->json(['id' => $savedEntryId, 'message' => 'Draft jurnal tersimpan. Anda masih dapat menambah COA.']);
+        }
+
+        return redirect()->route('accounting.adjustments')->with('success', $status === 'draft' ? 'Draft jurnal penyesuaian tersimpan.' : 'Jurnal penyesuaian berhasil diposting.');
+    }
+
+    public function editAdjustment(JournalEntry $adjustment): View
+    {
+        abort_unless($adjustment->source_type === 'adjustment', 404);
+        return view('accounting.adjustments', [
+            'detailAccounts' => ChartOfAccount::query()->where('is_group', false)->where('is_active', true)->orderBy('code')->get(),
+            'adjustments' => JournalEntry::query()->where('source_type', 'adjustment')->with('lines.account')->latest('entry_date')->latest('id')->paginate(15),
+            'initialized' => true,
+            'editAdjustment' => $adjustment->load('lines.account'),
+        ]);
+    }
+
+    public function postAdjustment(JournalEntry $adjustment): RedirectResponse
+    {
+        abort_unless($adjustment->source_type === 'adjustment' && $adjustment->status === 'draft', 404);
+        $adjustment->update(['status' => 'posted']);
+        return back()->with('success', 'Jurnal penyesuaian berhasil diposting.');
+    }
+
+    public function destroyAdjustment(JournalEntry $adjustment): RedirectResponse
+    {
+        abort_unless($adjustment->source_type === 'adjustment' && $adjustment->status === 'draft', 404);
+        $adjustment->delete();
+        return back()->with('success', 'Draft jurnal penyesuaian dihapus.');
+    }
+
+    public function setup(): View|RedirectResponse
+    {
+        if (AccountingSetting::query()->exists()) {
+            return redirect()->route('accounting.index');
+        }
+
+        return view('accounting.setup', [
+            'parts' => SparePart::query()->where('stock', '>', 0)->orderBy('name')->get(['id', 'sku', 'name', 'stock']),
+        ]);
+    }
+
+    public function storeOpeningBalances(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'start_date' => ['required', 'date', 'before_or_equal:today'],
+            'cash' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'bank' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'receivables' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'payables' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'stock_costs' => ['sometimes', 'array'],
+            'stock_costs.*' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+        ]);
+        $data['stock_costs'] = array_filter(
+            $data['stock_costs'] ?? [],
+            fn ($value) => $value !== null && $value !== '',
+        );
+
+        DB::transaction(function () use ($request, $data) {
+            if (AccountingSetting::query()->lockForUpdate()->exists() || JournalEntry::query()->exists()) {
+                throw ValidationException::withMessages([
+                    'accounting' => 'Saldo awal hanya dapat dibuat sekali sebelum jurnal transaksi pertama.',
+                ]);
+            }
+
+            $parts = SparePart::query()->where('stock', '>', 0)->orderBy('id')->lockForUpdate()->get();
+            $stockCosts = $data['stock_costs'];
+            $unknownPartIds = array_diff(array_keys($stockCosts), $parts->pluck('id')->all());
+            if ($unknownPartIds !== []) {
+                throw ValidationException::withMessages(['stock_costs' => 'Ada saldo stok yang tidak sesuai dengan daftar barang. Muat ulang halaman.']);
+            }
+
+            $fifo = app(FifoInventoryService::class);
+            $inventoryCents = 0;
+            foreach ($parts as $part) {
+                if (! array_key_exists($part->id, $stockCosts)) {
+                    continue;
+                }
+                $unitCostCents = $fifo->cents($stockCosts[$part->id]);
+                if ($unitCostCents > intdiv(99999999999999, $part->stock)) {
+                    throw ValidationException::withMessages(['stock_costs' => "Nilai stok {$part->name} melebihi batas transaksi."]);
+                }
+                $valueCents = $unitCostCents * $part->stock;
+                if ($inventoryCents > 99999999999999 - $valueCents) {
+                    throw ValidationException::withMessages(['stock_costs' => 'Nilai total persediaan awal melebihi batas transaksi.']);
+                }
+                $inventoryCents += $valueCents;
+                $fifo->receive(
+                    $part->id,
+                    'opening',
+                    $part->id,
+                    $part->stock,
+                    $valueCents,
+                    \Illuminate\Support\Carbon::parse($data['start_date'])->startOfDay(),
+                );
+                $part->update(['fifo_opening_confirmed' => true]);
+            }
+
+            $accounting = app(AccountingService::class);
+            $cashCents = $accounting->cents($data['cash']);
+            $bankCents = $accounting->cents($data['bank']);
+            $receivableCents = $accounting->cents($data['receivables']);
+            $payableCents = $accounting->cents($data['payables']);
+            $totalDebits = $inventoryCents + $cashCents + $bankCents + $receivableCents;
+            $equityCents = $totalDebits - $payableCents;
+            if ($totalDebits > 99999999999999 || abs($equityCents) > 99999999999999) {
+                throw ValidationException::withMessages(['accounting' => 'Total saldo awal melebihi kapasitas nilai transaksi.']);
+            }
+            $lines = [
+                ['account' => '11000000', 'debit' => $cashCents],
+                ['account' => '11100000', 'debit' => $bankCents],
+                ['account' => '11200000', 'debit' => $receivableCents],
+                ['account' => '12000000', 'debit' => $inventoryCents],
+                ['account' => '21000000', 'credit' => $payableCents],
+                ['account' => '31000000', 'credit' => max(0, $equityCents), 'debit' => max(0, -$equityCents)],
+            ];
+            if ($totalDebits + max(0, -$equityCents) > 0) {
+                app(AccountingService::class)->post(
+                    $data['start_date'],
+                    'SALDO-AWAL',
+                    'Saldo awal pembukuan',
+                    'opening',
+                    1,
+                    $request->user()->id,
+                    $lines,
+                );
+            }
+
+            AccountingSetting::query()->create([
+                'id' => 1,
+                'start_date' => $data['start_date'],
+                'initialized_at' => now(),
+                'user_id' => $request->user()->id,
+            ]);
+        });
+
+        return redirect()->route('accounting.index')->with('success', 'Saldo awal dan biaya FIFO persediaan berhasil disimpan.');
+    }
+
+    public function storeAccount(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['group', 'account'])],
+            'code' => ['required', 'string', 'regex:/^[0-9]{8}$/', 'unique:chart_of_accounts,code'],
+            'name' => ['required', 'string', 'max:120'],
+            'normal_balance' => ['required', Rule::in(['debit', 'credit'])],
+        ]);
+
+        if ($data['kind'] === 'group') {
+            $details = $request->validate([
+                'type' => ['required', Rule::in(['asset', 'liability', 'equity', 'revenue', 'contra_revenue', 'expense'])],
+            ]);
+            $parentId = null;
+            $type = $details['type'];
+            $isGroup = true;
+        } else {
+            $details = $request->validate([
+                'parent_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('is_group', true)->where('is_active', true))],
+            ]);
+            $parentId = (int) $details['parent_id'];
+            $type = ChartOfAccount::query()->findOrFail($parentId)->type;
+            $isGroup = false;
+        }
+
+        ChartOfAccount::query()->create([
+            'code' => $data['code'],
+            'name' => $data['name'],
+            'type' => $type,
+            'normal_balance' => $data['normal_balance'],
+            'is_system' => false,
+            'is_active' => true,
+            'is_group' => $isGroup,
+            'parent_id' => $parentId,
+        ]);
+
+        return redirect()->route('accounting.index')->with('success', $isGroup ? 'Akun induk berhasil ditambahkan.' : 'Akun COA berhasil ditambahkan.');
+    }
+
+    public function updateAccount(Request $request, ChartOfAccount $account): RedirectResponse
+    {
+        if ($account->is_system) {
+            $data = $request->validate([
+                'name' => ['required', 'string', 'max:120'],
+                'normal_balance' => ['required', Rule::in(['debit', 'credit'])],
+            ]);
+            $parentId = $account->parent_id;
+            if (! $account->is_group && $request->has('parent_id')) {
+                $details = $request->validate([
+                    'parent_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('is_group', true)->where('is_active', true))],
+                ]);
+                $parent = ChartOfAccount::query()->findOrFail($details['parent_id']);
+                if ($parent->type !== $account->type) {
+                    throw ValidationException::withMessages(['parent_id' => 'Akun induk harus memiliki jenis yang sama dengan akun sistem.']);
+                }
+                if ($account->lines()->exists() && (int) $details['parent_id'] !== $account->parent_id) {
+                    throw ValidationException::withMessages(['parent_id' => 'Akun yang sudah dipakai pada jurnal tidak dapat dipindah.']);
+                }
+                $parentId = (int) $details['parent_id'];
+            }
+            $account->update([
+                'name' => $data['name'],
+                'normal_balance' => $data['normal_balance'],
+                'parent_id' => $parentId,
+            ]);
+
+            return redirect()->route('accounting.index')
+                ->with('success', 'Akun sistem berhasil diperbarui.')
+                ->with('updatedAccountId', $account->id);
+        }
+
+        $data = $request->validate([
+            'code' => ['required', 'string', 'regex:/^[0-9]{8}$/', Rule::unique('chart_of_accounts', 'code')->ignore($account->id)],
+            'name' => ['required', 'string', 'max:120'],
+            'normal_balance' => ['required', Rule::in(['debit', 'credit'])],
+        ]);
+
+        if ($account->is_group) {
+            $details = $request->validate([
+                'type' => ['required', Rule::in(['asset', 'liability', 'equity', 'revenue', 'contra_revenue', 'expense'])],
+            ]);
+            if ($account->children()->exists() && $details['type'] !== $account->type) {
+                throw ValidationException::withMessages(['type' => 'Jenis akun induk tidak dapat diubah selama masih memiliki akun anak.']);
+            }
+            $type = $details['type'];
+            $parentId = null;
+        } else {
+            $details = $request->validate([
+                'parent_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('is_group', true)->where('is_active', true))],
+            ]);
+            $parentId = (int) $details['parent_id'];
+            $type = ChartOfAccount::query()->findOrFail($parentId)->type;
+
+            if ($account->lines()->exists() && ($type !== $account->type || $parentId !== $account->parent_id)) {
+                throw ValidationException::withMessages(['parent_id' => 'Akun yang sudah dipakai pada jurnal tidak dapat dipindah atau diubah jenisnya.']);
+            }
+        }
+
+        $account->update([
+            ...$data,
+            'type' => $type,
+            'parent_id' => $parentId,
+        ]);
+
+        return redirect()->route('accounting.index')
+            ->with('success', 'Akun COA berhasil diperbarui.')
+            ->with('updatedAccountId', $account->id);
+    }
+
+    public function storeExpense(Request $request): RedirectResponse
+    {
+        $startDate = AccountingSetting::query()->value('start_date');
+        $data = $request->validate([
+            'expense_date' => ['required', 'date', 'after_or_equal:'.$startDate, 'before_or_equal:today'],
+            'account_id' => ['required', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('type', 'expense')->where('is_group', false)->where('is_active', true)->whereNotIn('code', ['51000000', '51100000', '62000000']))],
+            'description' => ['required', 'string', 'max:255'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+            'payment_account' => ['required', Rule::in(['11000000', '11100000'])],
+        ]);
+
+        DB::transaction(function () use ($request, $data) {
+            $amountCents = app(AccountingService::class)->cents($data['amount']);
+            $expense = OperatingExpense::query()->create([
+                ...$data,
+                'user_id' => $request->user()->id,
+            ]);
+            $expenseAccount = ChartOfAccount::query()->findOrFail($data['account_id']);
+
+            app(AccountingService::class)->post(
+                $data['expense_date'],
+                'BOP-'.$expense->id,
+                $data['description'],
+                'expense',
+                $expense->id,
+                $request->user()->id,
+                [
+                    ['account' => $expenseAccount->code, 'debit' => $amountCents],
+                    ['account' => $data['payment_account'], 'credit' => $amountCents],
+                ],
+            );
+        });
+
+        return redirect()->route('accounting.expenses')->with('success', 'Biaya operasional berhasil dicatat.');
+    }
+
+    public function reports(Request $request): RedirectResponse
+    {
+        return redirect()->route('accounting.profit-loss', $request->query());
+    }
+
+    public function profitLoss(Request $request): View
+    {
+        $initialized = AccountingSetting::query()->exists();
+        $data = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        $from = $data['from'] ?? now()->startOfMonth()->toDateString();
+        $to = $data['to'] ?? now()->toDateString();
+        $profitAndLoss = $this->profitAndLoss($this->balances($from, $to, true));
+
+        return view('accounting.profit_loss', [
+            'from' => $from,
+            'to' => $to,
+            'profitAndLoss' => $profitAndLoss,
+            'pendingSalesCount' => Sale::query()
+                ->where('status', 'finished')
+                ->where('stock_status', 'PENDING')
+                ->whereDate('finished_at', '>=', $from)
+                ->whereDate('finished_at', '<=', $to)
+                ->count(),
+            'initialized' => $initialized,
+        ]);
+    }
+
+    public function balanceSheetReport(Request $request): View
+    {
+        $data = $request->validate(['as_of' => ['nullable', 'date']]);
+        $asOf = $data['as_of'] ?? now()->toDateString();
+        $setting = AccountingSetting::query()->first();
+        $yearStart = $setting?->start_date?->toDateString()
+            ?? \Illuminate\Support\Carbon::parse($asOf)->startOfYear()->toDateString();
+        $balanceSheet = $this->balanceSheet(
+            $this->balances(null, $asOf, false),
+            $this->profitAndLoss($this->balances($yearStart, $asOf, true))['net'],
+        );
+
+        return view('accounting.balance_sheet', [
+            'asOf' => $asOf,
+            'balanceSheet' => $balanceSheet,
+            'difference' => $balanceSheet['asset_total'] - $balanceSheet['liability_total'] - $balanceSheet['equity_total'],
+            'initialized' => $setting !== null,
+        ]);
+    }
+
+    public function ledger(Request $request): View|RedirectResponse
+    {
+        $data = $request->validate([
+            'account_id' => ['nullable', 'integer', Rule::exists('chart_of_accounts', 'id')->where(fn ($query) => $query->where('is_group', false))],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        $from = $data['from'] ?? now()->startOfMonth()->toDateString();
+        $to = $data['to'] ?? now()->toDateString();
+        $accountId = $data['account_id'] ?? ChartOfAccount::query()->where('is_group', false)->orderBy('code')->value('id');
+        $account = ChartOfAccount::query()->findOrFail($accountId);
+
+        $opening = JournalLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->where('journal_lines.account_id', $account->id)
+            ->whereDate('journal_entries.entry_date', '<', $from)
+            ->selectRaw('COALESCE(SUM(journal_lines.debit), 0) AS debit, COALESCE(SUM(journal_lines.credit), 0) AS credit')
+            ->first();
+        $normalFactor = $account->normal_balance === 'debit' ? 1 : -1;
+        $openingBalance = (int) round(((float) $opening->debit - (float) $opening->credit) * 100) * $normalFactor;
+        $runningBalance = $openingBalance;
+
+        $transactions = JournalLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->where('journal_lines.account_id', $account->id)
+            ->whereDate('journal_entries.entry_date', '>=', $from)
+            ->whereDate('journal_entries.entry_date', '<=', $to)
+            ->select([
+                'journal_lines.id',
+                'journal_lines.debit',
+                'journal_lines.credit',
+                'journal_lines.description as line_description',
+                'journal_entries.entry_date',
+                'journal_entries.reference',
+                'journal_entries.description as entry_description',
+            ])
+            ->orderBy('journal_entries.entry_date')
+            ->orderBy('journal_entries.id')
+            ->orderBy('journal_lines.id')
+            ->get()
+            ->map(function ($line) use (&$runningBalance, $normalFactor) {
+                $debitCents = (int) round((float) $line->debit * 100);
+                $creditCents = (int) round((float) $line->credit * 100);
+                $runningBalance += ($debitCents - $creditCents) * $normalFactor;
+
+                return [
+                    'date' => $line->entry_date,
+                    'reference' => $line->reference,
+                    'description' => $line->line_description ?: $line->entry_description,
+                    'debit' => $debitCents,
+                    'credit' => $creditCents,
+                    'balance' => $runningBalance,
+                ];
+            });
+
+        return view('accounting.ledger', [
+            'account' => $account,
+            'accounts' => ChartOfAccount::query()->where('is_group', false)->orderBy('code')->get(),
+            'from' => $from,
+            'to' => $to,
+            'openingBalance' => $openingBalance,
+            'closingBalance' => $runningBalance,
+            'transactions' => $transactions,
+            'debitTotal' => $transactions->sum('debit'),
+            'creditTotal' => $transactions->sum('credit'),
+            'initialized' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function trialBalance(Request $request): View|RedirectResponse
+    {
+        $data = $request->validate([
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date', 'after_or_equal:from'],
+        ]);
+        $from = $data['from'] ?? now()->startOfMonth()->toDateString();
+        $to = $data['to'] ?? now()->toDateString();
+
+        $totalsByAccount = JournalLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->where('journal_entries.status', 'posted')
+            ->whereDate('journal_entries.entry_date', '<=', $to)
+            ->select('journal_lines.account_id')
+            ->selectRaw('SUM(CASE WHEN journal_entries.entry_date < ? THEN journal_lines.debit ELSE 0 END) AS opening_debit', [$from])
+            ->selectRaw('SUM(CASE WHEN journal_entries.entry_date < ? THEN journal_lines.credit ELSE 0 END) AS opening_credit', [$from])
+            ->selectRaw('SUM(CASE WHEN journal_entries.entry_date >= ? AND journal_entries.entry_date <= ? THEN journal_lines.debit ELSE 0 END) AS period_debit', [$from, $to])
+            ->selectRaw('SUM(CASE WHEN journal_entries.entry_date >= ? AND journal_entries.entry_date <= ? THEN journal_lines.credit ELSE 0 END) AS period_credit', [$from, $to])
+            ->groupBy('journal_lines.account_id')
+            ->get()
+            ->keyBy('account_id');
+
+        $accounts = ChartOfAccount::query()
+            ->where('is_group', false)
+            ->where('is_active', true)
+            ->orderBy('code')
+            ->get()
+            ->map(function (ChartOfAccount $account) use ($totalsByAccount) {
+                $totals = $totalsByAccount->get($account->id);
+                $openingDebit = (int) round((float) ($totals->opening_debit ?? 0) * 100);
+                $openingCredit = (int) round((float) ($totals->opening_credit ?? 0) * 100);
+                $periodDebit = (int) round((float) ($totals->period_debit ?? 0) * 100);
+                $periodCredit = (int) round((float) ($totals->period_credit ?? 0) * 100);
+                $normalFactor = $account->normal_balance === 'debit' ? 1 : -1;
+                $openingBalance = ($openingDebit - $openingCredit) * $normalFactor;
+                $closingBalance = $openingBalance + ($periodDebit - $periodCredit) * $normalFactor;
+
+                return [
+                    'code' => $account->code,
+                    'name' => $account->name,
+                    'opening_debit' => $openingBalance > 0 && $account->normal_balance === 'debit' || $openingBalance < 0 && $account->normal_balance === 'credit' ? abs($openingBalance) : 0,
+                    'opening_credit' => $openingBalance > 0 && $account->normal_balance === 'credit' || $openingBalance < 0 && $account->normal_balance === 'debit' ? abs($openingBalance) : 0,
+                    'period_debit' => $periodDebit,
+                    'period_credit' => $periodCredit,
+                    'closing_debit' => $closingBalance > 0 && $account->normal_balance === 'debit' || $closingBalance < 0 && $account->normal_balance === 'credit' ? abs($closingBalance) : 0,
+                    'closing_credit' => $closingBalance > 0 && $account->normal_balance === 'credit' || $closingBalance < 0 && $account->normal_balance === 'debit' ? abs($closingBalance) : 0,
+                ];
+            });
+
+        return view('accounting.trial_balance', [
+            'accounts' => $accounts,
+            'from' => $from,
+            'to' => $to,
+            'totals' => [
+                'opening_debit' => $accounts->sum('opening_debit'),
+                'opening_credit' => $accounts->sum('opening_credit'),
+                'period_debit' => $accounts->sum('period_debit'),
+                'period_credit' => $accounts->sum('period_credit'),
+                'closing_debit' => $accounts->sum('closing_debit'),
+                'closing_credit' => $accounts->sum('closing_credit'),
+            ],
+            'initialized' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    private function balances(?string $from, string $to, bool $range): array
+    {
+        $query = JournalLine::query()
+            ->join('journal_entries', 'journal_entries.id', '=', 'journal_lines.journal_entry_id')
+            ->join('chart_of_accounts', 'chart_of_accounts.id', '=', 'journal_lines.account_id')
+            ->selectRaw('chart_of_accounts.id, chart_of_accounts.code, chart_of_accounts.name, chart_of_accounts.type, chart_of_accounts.normal_balance, SUM(journal_lines.debit) AS debit, SUM(journal_lines.credit) AS credit')
+            ->where('journal_entries.status', 'posted')
+            ->whereDate('journal_entries.entry_date', '<=', $to)
+            ->groupBy('chart_of_accounts.id', 'chart_of_accounts.code', 'chart_of_accounts.name', 'chart_of_accounts.type', 'chart_of_accounts.normal_balance');
+        if ($range && $from) {
+            $query->whereDate('journal_entries.entry_date', '>=', $from);
+        }
+
+        return $query->orderBy('chart_of_accounts.code')->get()->map(fn ($row) => [
+            'code' => $row->code,
+            'name' => $row->name,
+            'type' => $row->type,
+            'balance' => (int) round(((float) $row->credit - (float) $row->debit) * 100)
+                * ($row->normal_balance === 'credit' ? 1 : -1),
+        ])->all();
+    }
+
+    private function profitAndLoss(array $balances): array
+    {
+        $revenue = [];
+        $returns = [];
+        $expenses = [];
+        foreach ($balances as $account) {
+            if ($account['type'] === 'revenue') {
+                $revenue[] = $account;
+            } elseif ($account['type'] === 'contra_revenue') {
+                $returns[] = $account;
+            } elseif ($account['type'] === 'expense') {
+                $expenses[] = $account;
+            }
+        }
+
+        $revenueCents = array_sum(array_column($revenue, 'balance'));
+        $returnsCents = array_sum(array_column($returns, 'balance'));
+        $cogsCodes = ['51000000', '51100000'];
+        $cogsAccounts = array_values(array_filter($expenses, fn ($account) => in_array($account['code'], $cogsCodes, true)));
+        $cogsCents = array_sum(array_map(
+            fn ($account) => in_array($account['code'], $cogsCodes, true) ? $account['balance'] : 0,
+            $expenses,
+        ));
+        $operatingExpenses = array_values(array_filter($expenses, fn ($account) => ! in_array($account['code'], $cogsCodes, true)));
+        $operatingExpenseCents = array_sum(array_column($operatingExpenses, 'balance'));
+        $netRevenueCents = $revenueCents - $returnsCents;
+        $grossProfitCents = $netRevenueCents - $cogsCents;
+
+        return [
+            'revenue' => $revenue,
+            'returns' => $returns,
+            'cogs_accounts' => $cogsAccounts,
+            'cogs' => $cogsCents,
+            'operating_expenses' => $operatingExpenses,
+            'net_revenue' => $netRevenueCents,
+            'gross' => $grossProfitCents,
+            'expense_total' => $operatingExpenseCents,
+            'net' => $grossProfitCents - $operatingExpenseCents,
+        ];
+    }
+
+    private function balanceSheet(array $balances, int $currentProfitCents): array
+    {
+        $assets = array_values(array_filter($balances, fn ($account) => $account['type'] === 'asset'));
+        $liabilities = array_values(array_filter($balances, fn ($account) => $account['type'] === 'liability'));
+        $equity = array_values(array_filter($balances, fn ($account) => $account['type'] === 'equity'));
+
+        return [
+            'assets' => $assets,
+            'liabilities' => $liabilities,
+            'equity' => $equity,
+            'asset_total' => array_sum(array_column($assets, 'balance')),
+            'liability_total' => array_sum(array_column($liabilities, 'balance')),
+            'equity_total' => array_sum(array_column($equity, 'balance')) + $currentProfitCents,
+            'current_profit' => $currentProfitCents,
+        ];
+    }
+}

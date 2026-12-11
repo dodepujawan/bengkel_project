@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Sale extends Model
 {
     protected $fillable = [
-        'number', 'status', 'customer_id', 'customer_name', 'customer_phone', 'vehicle_plate', 'vehicle_model',
+        'number', 'status', 'payment_status', 'stock_status', 'customer_id', 'customer_name', 'customer_phone', 'vehicle_plate', 'vehicle_model',
         'payment_method', 'total', 'paid', 'change', 'finished_at', 'notes', 'user_id',
     ];
 
@@ -25,7 +25,10 @@ class Sale extends Model
 
     public function getRemainingAttribute(): string
     {
-        return number_format(max(0, (float) $this->total - (float) $this->paid), 2, '.', '');
+        $returns = $this->relationLoaded('returns') ? $this->returns : $this->returns()->get();
+        $creditedReturns = $returns->where('settlement_method', 'receivable')->sum('total');
+
+        return number_format(max(0, (float) $this->total - (float) $this->paid - (float) $creditedReturns), 2, '.', '');
     }
 
     public function items(): HasMany
@@ -41,5 +44,20 @@ class Sale extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(SalesReturn::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(SalePayment::class);
+    }
+
+    public function receivableReceiptItems(): HasMany
+    {
+        return $this->hasMany(ReceivableReceiptItem::class);
     }
 }

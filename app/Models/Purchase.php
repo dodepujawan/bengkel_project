@@ -10,13 +10,17 @@ class Purchase extends Model
 {
     protected $fillable = [
         'number', 'status', 'supplier_id', 'supplier_invoice_number', 'payment_method',
-        'total', 'paid', 'change', 'notes', 'user_id', 'posted_at',
+        'subtotal', 'tax_mode', 'tax_rate', 'tax_amount', 'total', 'paid', 'change',
+        'notes', 'user_id', 'posted_at',
     ];
 
     protected function casts(): array
     {
         return [
             'total' => 'decimal:2',
+            'subtotal' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
             'paid' => 'decimal:2',
             'change' => 'decimal:2',
             'posted_at' => 'datetime',
@@ -25,7 +29,10 @@ class Purchase extends Model
 
     public function getRemainingAttribute(): string
     {
-        return number_format(max(0, (float) $this->total - (float) $this->paid), 2, '.', '');
+        $returns = $this->relationLoaded('returns') ? $this->returns : $this->returns()->get();
+        $creditedReturns = $returns->where('settlement_method', 'supplier_credit')->sum('total');
+
+        return number_format(max(0, (float) $this->total - (float) $this->paid - (float) $creditedReturns), 2, '.', '');
     }
 
     public function supplier(): BelongsTo
@@ -46,5 +53,15 @@ class Purchase extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(PurchasePayment::class);
+    }
+
+    public function payableReceiptItems(): HasMany
+    {
+        return $this->hasMany(PayableReceiptItem::class);
+    }
+
+    public function returns(): HasMany
+    {
+        return $this->hasMany(PurchaseReturn::class);
     }
 }

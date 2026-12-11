@@ -3,8 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Category;
+use App\Models\Brand;
 use App\Models\SparePart;
+use App\Models\SparePartUnit;
 use App\Models\StockMovement;
+use App\Models\MasterUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -17,6 +20,10 @@ class InventoryTest extends TestCase
     {
         parent::setUp();
         $this->actingAs(User::factory()->create());
+        MasterUnit::firstOrCreate(['name' => 'pcs']);
+        MasterUnit::firstOrCreate(['name' => 'botol']);
+        MasterUnit::firstOrCreate(['name' => 'dus']);
+        MasterUnit::firstOrCreate(['name' => 'box']);
     }
 
     public function test_dashboard_displays_inventory_and_low_stock_count(): void
@@ -37,8 +44,16 @@ class InventoryTest extends TestCase
             ->assertSee('Perlu restok')
             ->assertSee('Master')
             ->assertSee('Transaksi')
+            ->assertSee('Akuntansi')
+            ->assertSee('Master COA')
+            ->assertSee('Laporan keuangan')
             ->assertSee('Laporan')
-            ->assertSee('Utility');
+            ->assertSee('Utility')
+            ->assertSee('FinLedger Workshop logo')
+            ->assertDontSee('Home')
+            ->assertSee('Kelola kategori')
+            ->assertDontSee('Mutasi terbaru')
+            ->assertDontSee('Katalog bengkel');
     }
 
     public function test_new_part_records_initial_stock_as_a_movement(): void
@@ -52,7 +67,12 @@ class InventoryTest extends TestCase
             'initial_stock' => 7,
             'minimum_stock' => 2,
             'purchase_price' => 10000,
-            'selling_price' => 15000,
+            'hj1' => 15000,
+            'hj1_description' => '',
+            'hj2_description' => '',
+            'hj3_description' => '',
+            'hj4_description' => '',
+            'hj5_description' => '',
             'category_id' => $category->id,
         ])->assertRedirect('/');
 
@@ -119,7 +139,8 @@ class InventoryTest extends TestCase
 
     public function test_category_can_be_created_edited_and_deleted(): void
     {
-        $this->post('/categories', ['name' => 'Mesin'])->assertRedirect('/');
+        $this->get('/categories')->assertOk()->assertSee('Master Kategori')->assertSee('Piutang');
+        $this->post('/categories', ['name' => 'Mesin'])->assertRedirect('/categories');
         $category = Category::where('name', 'Mesin')->firstOrFail();
         $part = SparePart::create([
             'sku' => 'ENG-001',
@@ -132,12 +153,12 @@ class InventoryTest extends TestCase
             'category_id' => $category->id,
         ]);
 
-        $this->put("/categories/{$category->id}", ['name' => 'Komponen mesin'])->assertRedirect('/');
+        $this->put("/categories/{$category->id}", ['name' => 'Komponen mesin'])->assertRedirect('/categories');
 
         $this->assertDatabaseHas('categories', ['id' => $category->id, 'name' => 'Komponen mesin']);
         $this->assertSame($category->id, $part->fresh()->category_id);
 
-        $this->delete("/categories/{$category->id}")->assertRedirect('/');
+        $this->delete("/categories/{$category->id}")->assertRedirect('/categories');
 
         $this->assertDatabaseMissing('categories', ['id' => $category->id]);
         $this->assertNull($part->fresh()->category_id);
@@ -153,5 +174,145 @@ class InventoryTest extends TestCase
             ->assertSessionHasErrors('name');
 
         $this->assertSame('Mesin', $category->fresh()->name);
+    }
+
+    public function test_brand_can_be_created_edited_and_deleted(): void
+    {
+        $this->from('/')->post('/brands', ['name' => 'AHM'])->assertRedirect('/');
+        $brand = Brand::where('name', 'AHM')->firstOrFail();
+
+        $this->post('/parts', [
+            'sku' => 'ENG-001',
+            'name' => 'Busi',
+            'unit' => 'pcs',
+            'initial_stock' => 4,
+            'minimum_stock' => 1,
+            'purchase_price' => 10000,
+            'hj1' => 15000,
+            'hj1_description' => '',
+            'hj2_description' => '',
+            'hj3_description' => '',
+            'hj4_description' => '',
+            'hj5_description' => '',
+            'brand_id' => $brand->id,
+        ])->assertRedirect('/');
+        $part = SparePart::where('sku', 'ENG-001')->firstOrFail();
+        $this->assertSame($brand->id, $part->brand_id);
+
+        $this->from('/')->put("/brands/{$brand->id}", ['name' => 'Astra Honda'])->assertRedirect('/');
+        $this->assertDatabaseHas('brands', ['id' => $brand->id, 'name' => 'Astra Honda']);
+
+        $this->from('/')->delete("/brands/{$brand->id}")->assertRedirect('/');
+        $this->assertDatabaseMissing('brands', ['id' => $brand->id]);
+        $this->assertNull($part->fresh()->brand_id);
+    }
+
+    public function test_part_units_can_be_added_and_removed(): void
+    {
+        $part = SparePart::create([
+            'sku' => 'OIL-001',
+            'name' => 'Oli mesin',
+            'unit' => 'pcs',
+            'stock' => 4,
+            'minimum_stock' => 1,
+            'purchase_price' => 50000,
+            'selling_price' => 65000,
+        ]);
+
+        $this->from('/')->post("/parts/{$part->id}/units", ['name' => 'box', 'conversion_quantity' => 12])
+            ->assertRedirect('/');
+
+        $unit = SparePartUnit::where('spare_part_id', $part->id)->firstOrFail();
+        $this->assertSame('box', $unit->name);
+        $this->assertSame(12, $unit->conversion_quantity);
+
+        $this->from('/')->delete("/parts/{$part->id}/units/{$unit->id}")->assertRedirect('/');
+        $this->assertDatabaseMissing('spare_part_units', ['id' => $unit->id]);
+    }
+
+    public function test_dashboard_exposes_brand_and_unit_management(): void
+    {
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Kelola merek')
+            ->assertSee('Kelola satuan')
+            ->assertSee('id="brandDialog"', false)
+            ->assertSee('id="unitDialog"', false);
+    }
+
+    public function test_part_can_store_hj_price_tiers(): void
+    {
+        $this->post('/parts', [
+            'sku' => 'HJ-001',
+            'name' => 'Oli mesin HJ',
+            'unit' => 'botol',
+            'initial_stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 50000,
+            'selling_price' => 100000,
+            'hj1' => 100000,
+            'hj1_description' => '',
+            'hj2' => 90000,
+            'hj2_description' => '',
+            'hj3' => 85000,
+            'hj3_description' => '',
+            'hj4' => 80000,
+            'hj4_description' => '',
+            'hj5' => 75000,
+            'hj5_description' => '',
+        ])->assertRedirect('/');
+
+        $part = SparePart::where('sku', 'HJ-001')->firstOrFail();
+        $this->assertSame('100000', $part->hj1);
+        $this->assertSame('90000', $part->hj2);
+        $this->assertSame('75000', $part->hj5);
+    }
+
+    public function test_part_form_can_save_additional_units_with_hj_prices(): void
+    {
+        $this->post('/parts', [
+            'sku' => 'UNIT-HJ-001',
+            'name' => 'Oli botol',
+            'unit' => 'pcs',
+            'initial_stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 10000,
+            'hj1' => 15000,
+            'hj1_description' => '',
+            'hj2_description' => '',
+            'hj3_description' => '',
+            'hj4_description' => '',
+            'hj5_description' => '',
+            'units' => [
+                ['name' => 'dus', 'conversion_quantity' => 12, 'hj1' => 170000, 'hj2' => 165000, 'hj3' => 0, 'hj4' => 0, 'hj5' => 0],
+            ],
+        ])->assertRedirect('/');
+
+        $part = SparePart::where('sku', 'UNIT-HJ-001')->firstOrFail();
+        $unit = $part->units()->where('name', 'dus')->firstOrFail();
+        $this->assertSame(12, $unit->conversion_quantity);
+        $this->assertSame('170000', $unit->hj1);
+        $this->assertSame('165000', $unit->hj2);
+    }
+
+    public function test_hj_price_names_can_be_updated_and_used_as_labels(): void
+    {
+        $this->get('/')->assertOk()->assertSee('HJ1')->assertSee('HJ5');
+
+        $this->from('/')->put('/settings/hj-names', [
+            'hj1_name' => 'Harga Ecer',
+            'hj2_name' => 'Harga Grosir',
+            'hj3_name' => '',
+            'hj4_name' => '',
+            'hj5_name' => 'Harga Bengkel',
+        ])->assertRedirect('/');
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Harga Ecer')
+            ->assertSee('Harga Grosir')
+            ->assertSee('Harga Bengkel')
+            ->assertSee('HJ3')
+            ->assertSee('HJ4');
     }
 }

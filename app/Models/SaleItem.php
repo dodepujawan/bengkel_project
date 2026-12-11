@@ -10,6 +10,7 @@ class SaleItem extends Model
     protected $fillable = [
         'sale_id', 'item_type', 'service_id', 'spare_part_id', 'code', 'name',
         'quantity', 'unit_price', 'discount_percent', 'discount_amount', 'subtotal',
+        'cost_total',
     ];
 
     protected function casts(): array
@@ -20,6 +21,7 @@ class SaleItem extends Model
             'discount_percent' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'subtotal' => 'decimal:2',
+            'cost_total' => 'decimal:2',
         ];
     }
 

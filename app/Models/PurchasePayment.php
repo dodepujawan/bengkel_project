@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PurchasePayment extends Model
 {
-    protected $fillable = ['purchase_id', 'method', 'amount', 'notes', 'user_id', 'paid_at'];
+    protected $fillable = ['purchase_id', 'payable_receipt_id', 'method', 'amount', 'notes', 'user_id', 'paid_at'];
 
     protected function casts(): array
     {
@@ -20,6 +20,11 @@ class PurchasePayment extends Model
     public function purchase(): BelongsTo
     {
         return $this->belongsTo(Purchase::class);
+    }
+
+    public function payableReceipt(): BelongsTo
+    {
+        return $this->belongsTo(PayableReceipt::class);
     }
 
     public function user(): BelongsTo

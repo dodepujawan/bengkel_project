@@ -17,7 +17,12 @@ class AuthTest extends TestCase
             'password' => 'secret-password',
         ]);
 
-        $this->get('/login')->assertOk();
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('FinLedger Workshop logo')
+            ->assertSee('FinLedger Workshop')
+            ->assertDontSee('HOME')
+            ->assertDontSee('KARSA');
         $this->post('/login', [
             'email' => 'mechanic@example.test',
             'password' => 'secret-password',

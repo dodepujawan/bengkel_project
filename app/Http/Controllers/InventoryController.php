@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
 use App\Models\Category;
+use App\Models\MasterUnit;
 use App\Models\SparePart;
 use App\Models\StockMovement;
 use App\Models\Supplier;
@@ -41,9 +43,13 @@ class InventoryController extends Controller
             'parts' => $parts,
             'allParts' => SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'stock']),
             'categories' => Category::query()->withCount('spareParts')->orderBy('name')->get(),
+            'brands' => Brand::query()->withCount('spareParts')->orderBy('name')->get(),
+            'masterUnits' => MasterUnit::query()->orderBy('name')->get(['id', 'name']),
             'suppliers' => Supplier::query()->orderBy('name')->get(),
             'recentMovements' => StockMovement::query()->with('sparePart')->latest()->limit(8)->get(),
             'lowStockParts' => SparePart::query()->with('category')->whereColumn('stock', '<=', 'minimum_stock')->orderBy('stock')->limit(6)->get(),
+            'accountingEnabled' => \App\Models\AccountingSetting::query()->exists(),
+            'hjNames' => \App\Models\Setting::hjPriceNames(),
             'stats' => [
                 'part_count' => SparePart::count(),
                 'unit_count' => SparePart::sum('stock'),
@@ -51,6 +57,44 @@ class InventoryController extends Controller
                 'low_stock_count' => SparePart::whereColumn('stock', '<=', 'minimum_stock')->count(),
             ],
         ]);
+    }
+
+    public function units(): View
+    {
+        return view('inventory.units', [
+            'units' => MasterUnit::query()->orderBy('name')->paginate(20),
+        ]);
+    }
+
+    public function storeMasterUnit(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:24', 'unique:master_units,name'],
+        ]);
+        $unit = MasterUnit::query()->create($data);
+
+        if ($request->expectsJson()) {
+            return response()->json(['id' => $unit->id, 'name' => $unit->name], 201);
+        }
+
+        return back()->with('success', 'Master satuan berhasil ditambahkan.');
+    }
+
+    public function updateMasterUnit(Request $request, MasterUnit $unit): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:24', Rule::unique('master_units', 'name')->ignore($unit->id)],
+        ]);
+        $unit->update($data);
+
+        return back()->with('success', 'Master satuan berhasil diperbarui.');
+    }
+
+    public function destroyMasterUnit(MasterUnit $unit): RedirectResponse
+    {
+        $unit->delete();
+
+        return back()->with('success', 'Master satuan berhasil dihapus.');
     }
 
     public function store(Request $request): RedirectResponse
@@ -64,11 +108,25 @@ class InventoryController extends Controller
             'initial_stock' => ['required', 'integer', 'min:0'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'purchase_price' => ['required', 'numeric', 'min:0'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
+            'hj1' => ['required', 'integer', 'min:0'],
+            'hj2' => ['nullable', 'integer', 'min:0'],
+            'hj3' => ['nullable', 'integer', 'min:0'],
+            'hj4' => ['nullable', 'integer', 'min:0'],
+            'hj5' => ['nullable', 'integer', 'min:0'],
+            'hj1_description' => ['nullable', 'string', 'max:60'],
+            'hj2_description' => ['nullable', 'string', 'max:60'],
+            'hj3_description' => ['nullable', 'string', 'max:60'],
+            'hj4_description' => ['nullable', 'string', 'max:60'],
+            'hj5_description' => ['nullable', 'string', 'max:60'],
             'location' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
         ]);
+
+        $data['selling_price'] = $data['hj1'];
+        foreach (['hj2', 'hj3', 'hj4', 'hj5'] as $field) {
+            $data[$field] = $data[$field] ?? $data['hj1'];
+        }
 
         DB::transaction(function () use ($data) {
             $initialStock = $data['initial_stock'];
@@ -92,7 +150,7 @@ class InventoryController extends Controller
         return redirect()->route('inventory.index')->with('success', 'Spare part berhasil ditambahkan.');
     }
 
-    public function update(Request $request, SparePart $sparePart): RedirectResponse
+    public function update(Request $request, SparePart $sparePart): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $data = $request->validate([
             'sku' => ['required', 'string', 'max:80', Rule::unique('spare_parts', 'sku')->ignore($sparePart->id)],
@@ -102,13 +160,38 @@ class InventoryController extends Controller
             'unit' => ['required', 'string', 'max:24'],
             'minimum_stock' => ['required', 'integer', 'min:0'],
             'purchase_price' => ['required', 'numeric', 'min:0'],
-            'selling_price' => ['required', 'numeric', 'min:0'],
+            'hj1' => ['required', 'integer', 'min:0'],
+            'hj2' => ['nullable', 'integer', 'min:0'],
+            'hj3' => ['nullable', 'integer', 'min:0'],
+            'hj4' => ['nullable', 'integer', 'min:0'],
+            'hj5' => ['nullable', 'integer', 'min:0'],
+            'hj1_description' => ['nullable', 'string', 'max:60'],
+            'hj2_description' => ['nullable', 'string', 'max:60'],
+            'hj3_description' => ['nullable', 'string', 'max:60'],
+            'hj4_description' => ['nullable', 'string', 'max:60'],
+            'hj5_description' => ['nullable', 'string', 'max:60'],
             'location' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
         ]);
 
+        $data['selling_price'] = $data['hj1'];
+        foreach (['hj2', 'hj3', 'hj4', 'hj5'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = $data[$field] ?? $data['hj1'];
+            } elseif ($sparePart->{$field} === null) {
+                $data[$field] = $data['hj1'];
+            }
+        }
+
         $sparePart->update($data);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Data spare part berhasil diperbarui.',
+                'part' => $sparePart->fresh('units'),
+            ]);
+        }
 
         return redirect()->route('inventory.index')->with('success', 'Data spare part berhasil diperbarui.');
     }

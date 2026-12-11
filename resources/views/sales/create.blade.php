@@ -4,110 +4,84 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Transaksi baru | Bengkel Karsa</title>
+    <title>Transaksi baru | FinLedger Workshop</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root{--ink:#172522;--muted:#75817c;--line:#e4e9e5;--paper:#f5f7f3;--white:#fff;--green:#176d52;--green-soft:#e4f2e9;--lime:#d8f16a;--red:#b8453d;--orange:#c46c37;--shadow:0 12px 32px rgba(20,40,33,.12)}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px 'DM Sans',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.sidebar{position:fixed;inset:0 auto 0 0;width:238px;background:#172522;color:#e8eee8;padding:26px 18px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:3px 9px 35px}.brand-mark{width:37px;height:37px;background:var(--lime);color:var(--ink);display:grid;place-items:center;border-radius:10px}.brand strong{display:block;font:700 16px 'Space Grotesk',sans-serif;letter-spacing:0}.brand small{display:block;color:#a6b3ac;font-size:10px;letter-spacing:0;margin-top:3px}.nav-label{padding:0 10px 10px;color:#889890;text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:0}.nav-link{height:42px;padding:0 11px;display:flex;align-items:center;gap:12px;color:#b8c5bd;border-radius:7px;margin-bottom:4px;font-size:13px}.nav-link.active{background:#2c4239;color:#fff}.nav-link svg{width:17px;height:17px}.side-bottom{margin-top:auto;border-top:1px solid #33443d;padding:17px 9px 0;color:#a7b3ac;font-size:11px;line-height:1.6}.side-bottom strong{display:block;color:#ecf0ea;font-size:12px}.workspace{margin-left:238px;padding:0 38px 44px;max-width:1800px}.topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.crumb{color:var(--muted);font-size:12px}.user{display:flex;align-items:center;gap:10px;font-size:12px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lime);font-weight:700;color:var(--ink)}.btn{border:1px solid var(--line);background:var(--white);color:var(--ink);height:38px;padding:0 13px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:600;white-space:nowrap}.btn:hover{border-color:#9caca3}.btn-primary{background:var(--green);border-color:var(--green);color:white}.btn-primary:hover{background:#10573f}.btn svg{width:15px;height:15px}.page-head{display:flex;align-items:end;justify-content:space-between;padding:27px 0 20px}.eyebrow{font-size:10px;color:var(--green);font-weight:700;letter-spacing:0;text-transform:uppercase;margin-bottom:6px}.page-head h1{font:600 27px 'Space Grotesk',sans-serif;letter-spacing:0;margin:0}.page-head p{margin:6px 0 0;color:var(--muted);font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,.75fr);gap:16px;align-items:start}.panel{background:var(--white);border:1px solid var(--line);border-radius:7px;margin-bottom:15px}.panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-title{font:600 14px 'Space Grotesk',sans-serif;letter-spacing:0}.panel-body{padding:17px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-field{display:flex;flex-direction:column;gap:6px}.form-field.full{grid-column:1/-1}.form-field label{font-size:10px;color:#53625b;font-weight:700}.form-field input,.form-field select,.form-field textarea{width:100%;min-height:37px;border:1px solid var(--line);border-radius:5px;padding:8px 10px;outline:none;color:var(--ink);background:#fff;font-size:12px}.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}.form-field textarea{min-height:68px;resize:vertical}.field-hint{font-size:10px;color:var(--muted)}.search-wrap{position:relative}.search-box{display:flex;gap:8px}.search-box input{height:42px;padding-left:36px;font-size:12px}.search-icon{position:absolute;left:12px;top:13px;width:16px;height:16px;color:#87928d}.results{position:absolute;top:calc(100% + 5px);left:0;right:0;background:white;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);z-index:4;max-height:310px;overflow:auto}.result{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #edf0ed;background:white;color:var(--ink)}.result:last-child{border-bottom:0}.result:hover:not(:disabled){background:#f4f8f2}.result:disabled{opacity:.55;cursor:not-allowed}.result-name{font-size:12px;font-weight:700}.result-code{font-size:10px;color:var(--green);font-weight:700;margin-bottom:3px}.result-meta{font-size:10px;color:var(--muted);margin-top:3px}.result-price{text-align:right;font-size:11px;font-weight:700;white-space:nowrap}.result-type{display:inline-block;margin-left:6px;padding:3px 5px;border-radius:3px;font-size:8px;text-transform:uppercase;letter-spacing:0;background:#e8eff8;color:#42648f}.result-type.part{background:var(--green-soft);color:#206344}.no-results{padding:14px;color:var(--muted);font-size:11px}.empty-lines{padding:25px 12px;text-align:center;color:var(--muted);font-size:11px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:550px}th{text-align:left;color:#87928d;font-weight:600;font-size:9px;padding:10px 11px;background:#fbfcfa;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 11px;border-bottom:1px solid #edf0ed;font-size:11px;vertical-align:middle}tbody tr:last-child td{border-bottom:0}.line-code{font-size:9px;color:var(--green);font-weight:700}.line-name{font-size:11px;font-weight:600;margin-top:2px}.line-kind{display:inline-block;padding:3px 5px;border-radius:3px;background:#e8eff8;color:#42648f;font-size:8px;text-transform:uppercase}.line-kind.part{background:var(--green-soft);color:#206344}.qty-input{width:62px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:11px}.money{white-space:nowrap;font-weight:600}.remove-btn{border:0;background:transparent;color:#a17b74;width:27px;height:27px;border-radius:4px;font-size:17px}.remove-btn:hover{background:#fce9e8;color:var(--red)}.summary{padding:15px 17px}.summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:11px}.summary-row.total{border-top:1px solid var(--line);padding-top:13px;margin-top:13px;color:var(--ink);font-size:12px;font-weight:700}.summary-row.total strong{font:600 22px 'Space Grotesk',sans-serif}.pay-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.change-box{background:var(--green-soft);border-radius:5px;padding:10px 11px;margin-top:10px;display:flex;justify-content:space-between;color:#205d43;font-size:11px}.submit-row{display:flex;gap:8px;margin-top:14px}.submit-row .btn-primary{flex:1}.notice{padding:11px 14px;border-radius:6px;margin:0 0 15px;font-size:12px}.notice.error{background:#fff0e5;color:#8f4e29}.customer-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}.customer-grid .full{grid-column:1/-1}.errors{font-size:10px;color:var(--red);margin-top:3px}.search-hint{font-size:10px;color:var(--muted);margin-top:7px}.kbd{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:#fbfcfa;font:10px monospace}.mobile-menu{display:none}@media(max-width:1050px){.workspace{margin-left:210px;padding:0 22px 34px}.sidebar{width:210px}.layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr)}}@media(max-width:780px){.layout{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr 1fr}.workspace{margin-left:210px;padding:0 16px 28px}}@media(max-width:650px){.sidebar{display:none}.workspace{margin:0;padding:0 14px 28px}.topbar{height:58px}.topbar-left{display:flex;align-items:center;gap:9px}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.crumb{font-size:11px}.page-head{padding:21px 0 16px}.page-head h1{font-size:24px}.page-head p{font-size:11px}.panel-body{padding:13px}.panel-head{padding:13px}.user>span:first-child{display:none}}@media(max-width:390px){.form-grid,.customer-grid,.pay-fields{grid-template-columns:1fr}.form-field.full,.customer-grid .full{grid-column:auto}.page-head{align-items:flex-start;gap:10px;flex-direction:column}.page-head .btn{width:100%}}
+        :root{--ink:#172522;--muted:#75817c;--line:#e4e9e5;--paper:#f5f7f3;--white:#fff;--green:#176d52;--green-soft:#e4f2e9;--lime:#d8f16a;--red:#b8453d;--orange:#c46c37;--shadow:0 12px 32px rgba(20,40,33,.12)}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px 'DM Sans',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.sidebar{position:fixed;inset:0 auto 0 0;width:238px;background:#172522;color:#e8eee8;padding:26px 18px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:3px 9px 35px}.brand-mark{width:37px;height:37px;background:var(--lime);color:var(--ink);display:grid;place-items:center;border-radius:10px}.brand strong{display:block;font:700 17px 'Space Grotesk',sans-serif;letter-spacing:0}.brand small{display:block;color:#a6b3ac;font-size:11px;letter-spacing:0;margin-top:3px}.nav-label{padding:0 10px 10px;color:#889890;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:0}.nav-link{height:42px;padding:0 11px;display:flex;align-items:center;gap:12px;color:#b8c5bd;border-radius:7px;margin-bottom:4px;font-size:14px}.nav-link.active{background:#2c4239;color:#fff}.nav-link svg{width:17px;height:17px}.side-bottom{margin-top:auto;border-top:1px solid #33443d;padding:17px 9px 0;color:#a7b3ac;font-size:12px;line-height:1.6}.side-bottom strong{display:block;color:#ecf0ea;font-size:13px}.workspace{margin-left:238px;padding:0 38px 44px;max-width:1800px}.topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.crumb{color:var(--muted);font-size:13px}.user{display:flex;align-items:center;gap:10px;font-size:13px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lime);font-weight:700;color:var(--ink)}.btn{border:1px solid var(--line);background:var(--white);color:var(--ink);height:38px;padding:0 13px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap}.btn:hover{border-color:#9caca3}.btn-primary{background:var(--green);border-color:var(--green);color:white}.btn-primary:hover{background:#10573f}.btn svg{width:15px;height:15px}.page-head{display:flex;align-items:end;justify-content:space-between;padding:27px 0 20px}.eyebrow{font-size:11px;color:var(--green);font-weight:700;letter-spacing:0;text-transform:uppercase;margin-bottom:6px}.page-head h1{font:600 27px 'Space Grotesk',sans-serif;letter-spacing:0;margin:0}.page-head p{margin:6px 0 0;color:var(--muted);font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,.75fr);gap:16px;align-items:start}.panel{background:var(--white);border:1px solid var(--line);border-radius:7px;margin-bottom:15px}.panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-title{font:600 15px 'Space Grotesk',sans-serif;letter-spacing:0}.panel-body{padding:17px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-field{display:flex;flex-direction:column;gap:6px}.form-field.full{grid-column:1/-1}.form-field label{font-size:11px;color:#53625b;font-weight:700}.form-field input,.form-field select,.form-field textarea{width:100%;min-height:37px;border:1px solid var(--line);border-radius:5px;padding:8px 10px;outline:none;color:var(--ink);background:#fff;font-size:13px}.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}.form-field textarea{min-height:68px;resize:vertical}.field-hint{font-size:11px;color:var(--muted)}.search-wrap{position:relative}.search-box{display:flex;gap:8px}.search-box input{height:42px;padding-left:36px;font-size:13px}.search-icon{position:absolute;left:12px;top:13px;width:16px;height:16px;color:#87928d}.results{position:absolute;top:calc(100% + 5px);left:0;right:0;background:white;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);z-index:4;max-height:310px;overflow:auto}.result{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #edf0ed;background:white;color:var(--ink)}.result:last-child{border-bottom:0}.result:hover:not(:disabled){background:#f4f8f2}.result:disabled{opacity:.55;cursor:not-allowed}.result-name{font-size:13px;font-weight:700}.result-code{font-size:11px;color:var(--green);font-weight:700;margin-bottom:3px}.result-meta{font-size:11px;color:var(--muted);margin-top:3px}.result-price{text-align:right;font-size:12px;font-weight:700;white-space:nowrap}.result-type{display:inline-block;margin-left:6px;padding:3px 5px;border-radius:3px;font-size:8px;text-transform:uppercase;letter-spacing:0;background:#e8eff8;color:#42648f}.result-type.part{background:var(--green-soft);color:#206344}.no-results{padding:14px;color:var(--muted);font-size:12px}.empty-lines{padding:25px 12px;text-align:center;color:var(--muted);font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:550px}th{text-align:left;color:#87928d;font-weight:600;font-size:9px;padding:10px 11px;background:#fbfcfa;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 11px;border-bottom:1px solid #edf0ed;font-size:12px;vertical-align:middle}tbody tr:last-child td{border-bottom:0}.line-code{font-size:9px;color:var(--green);font-weight:700}.line-name{font-size:12px;font-weight:600;margin-top:2px}.line-kind{display:inline-block;padding:3px 5px;border-radius:3px;background:#e8eff8;color:#42648f;font-size:8px;text-transform:uppercase}.line-kind.part{background:var(--green-soft);color:#206344}.qty-input{width:62px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px}.money{white-space:nowrap;font-weight:600}.remove-btn{border:0;background:transparent;color:#a17b74;width:27px;height:27px;border-radius:4px;font-size:17px}.remove-btn:hover{background:#fce9e8;color:var(--red)}.summary{padding:15px 17px}.summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:12px}.summary-row.total{border-top:1px solid var(--line);padding-top:13px;margin-top:13px;color:var(--ink);font-size:13px;font-weight:700}.summary-row.total strong{font:600 22px 'Space Grotesk',sans-serif}.pay-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.change-box{background:var(--green-soft);border-radius:5px;padding:10px 11px;margin-top:10px;display:flex;justify-content:space-between;color:#205d43;font-size:12px}.submit-row{display:flex;gap:8px;margin-top:14px}.submit-row .btn-primary{flex:1}.notice{padding:11px 14px;border-radius:6px;margin:0 0 15px;font-size:13px}.notice.error{background:#fff0e5;color:#8f4e29}.customer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.customer-grid .full{grid-column:1/-1}.errors{font-size:11px;color:var(--red);margin-top:3px}.search-hint{font-size:11px;color:var(--muted);margin-top:7px}.kbd{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:#fbfcfa;font:11px monospace}.mobile-menu{display:none}@media(max-width:1050px){.workspace{margin-left:210px;padding:0 22px 34px}.sidebar{width:210px}.layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr)}}@media(max-width:780px){.layout{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr 1fr}.workspace{margin-left:210px;padding:0 16px 28px}}@media(max-width:650px){.sidebar{display:none}.workspace{margin:0;padding:0 14px 28px}.topbar{height:58px}.topbar-left{display:flex;align-items:center;gap:9px}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.crumb{font-size:12px}.page-head{padding:21px 0 16px}.page-head h1{font-size:24px}.page-head p{font-size:12px}.panel-body{padding:13px}.panel-head{padding:13px}.user>span:first-child{display:none}}@media(max-width:390px){.form-grid,.customer-grid,.pay-fields{grid-template-columns:1fr}.form-field.full,.customer-grid .full{grid-column:auto}.page-head{align-items:flex-start;gap:10px;flex-direction:column}.page-head .btn{width:100%}}
     </style>
     <style>
-        .search-box input.form-field{display:block;width:100%;height:42px;flex:1;border:1px solid var(--line);border-radius:5px;padding:8px 10px 8px 36px;outline:none;background:#fff;color:var(--ink);font-size:12px}
+        .search-box input.form-field{display:block;width:100%;height:42px;flex:1;border:1px solid var(--line);border-radius:5px;padding:8px 10px 8px 36px;outline:none;background:#fff;color:var(--ink);font-size:13px}
         .search-box input.form-field:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}
-        .draft-banner{display:flex;align-items:center;gap:11px;padding:11px 14px;margin:0 0 15px;border:1px solid var(--line);border-radius:6px;background:#fff}.draft-dot{width:9px;height:9px;border-radius:50%;background:#a7b3ac;flex:none}.draft-banner[data-state=saving] .draft-dot{background:#d39231}.draft-banner[data-state=saved] .draft-dot{background:var(--green)}.draft-banner[data-state=error] .draft-dot{background:var(--red)}.draft-banner>div{flex:1;min-width:0}.draft-banner strong{display:block;font-size:11px}.draft-banner span:not(.draft-dot):not(.draft-badge){display:block;color:var(--muted);font-size:10px;margin-top:3px;overflow-wrap:anywhere}.draft-badge{padding:4px 7px;border-radius:4px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700;letter-spacing:0}.draft-banner[data-state=saved] .draft-badge{background:var(--green-soft);color:#205d43}.discount-input{width:66px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:10px}.discount-cell{white-space:nowrap}.discount-cell small{color:var(--muted);font-size:9px}.draft-error{padding:10px 12px;border-radius:5px;background:#fff0e5;color:#8f4e29;font-size:11px;margin:0 0 12px}#finishSale:disabled{opacity:.5;cursor:not-allowed}
-        .payment-dialog{width:min(440px,calc(100% - 28px));padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.payment-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.payment-dialog form{margin:0}.payment-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.payment-dialog .panel-body{padding:17px}.payment-summary{display:flex;justify-content:space-between;padding:11px 12px;margin-bottom:15px;background:#f5f7f3;border-radius:5px;font-size:12px}.payment-summary strong{font:600 16px 'Space Grotesk',sans-serif}.payment-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.payment-dialog .error{color:var(--red);font-size:11px;margin-top:9px}
+        .draft-banner{display:flex;align-items:center;gap:11px;padding:11px 14px;margin:0 0 15px;border:1px solid var(--line);border-radius:6px;background:#fff}.draft-dot{width:9px;height:9px;border-radius:50%;background:#a7b3ac;flex:none}.draft-banner[data-state=saving] .draft-dot{background:#d39231}.draft-banner[data-state=saved] .draft-dot{background:var(--green)}.draft-banner[data-state=error] .draft-dot{background:var(--red)}.draft-banner>div{flex:1;min-width:0}.draft-banner strong{display:block;font-size:12px}.draft-banner span:not(.draft-dot):not(.draft-badge){display:block;color:var(--muted);font-size:11px;margin-top:3px;overflow-wrap:anywhere}.draft-badge{padding:4px 7px;border-radius:4px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700;letter-spacing:0}.draft-banner[data-state=saved] .draft-badge{background:var(--green-soft);color:#205d43}.discount-input{width:66px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:11px}.discount-cell{white-space:nowrap}.discount-cell small{color:var(--muted);font-size:9px}.draft-error{padding:10px 12px;border-radius:5px;background:#fff0e5;color:#8f4e29;font-size:12px;margin:0 0 12px}#finishSale:disabled{opacity:.5;cursor:not-allowed}
+        .payment-dialog{width:min(440px,calc(100% - 28px));padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.payment-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.payment-dialog form{margin:0}.payment-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.payment-dialog .panel-body{padding:17px}.payment-summary{display:flex;justify-content:space-between;padding:11px 12px;margin-bottom:15px;background:#f5f7f3;border-radius:5px;font-size:13px}.payment-summary strong{font:600 17px 'Space Grotesk',sans-serif}.payment-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.payment-dialog .error{color:var(--red);font-size:12px;margin-top:9px}
+        .catalog-dialog{width:min(620px,calc(100% - 28px));max-height:80vh;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.catalog-dialog .panel-body{max-height:65vh;overflow:auto}.catalog-dialog .results{position:static;max-height:none;box-shadow:none;margin-top:12px}.catalog-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
     </style>
     <style>
-        .sidebar{overflow-y:auto}.sidebar-menus{display:grid;gap:8px}.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#9eaca5;text-align:left;text-transform:uppercase;font-size:10px;font-weight:700;letter-spacing:.04em}.nav-group-toggle:hover,.nav-group-toggle[aria-expanded=true]{background:#22362e;color:#eef3ed}.nav-chevron{font-size:15px;transition:transform .15s}.nav-group-toggle[aria-expanded=true] .nav-chevron{transform:rotate(180deg)}.nav-submenu{padding-left:7px}.nav-submenu .nav-link{width:100%;height:38px;margin-bottom:2px}.nav-submenu .nav-link:hover{background:#22362e;color:#fff}.nav-submenu form{margin:0}.nav-submenu form .nav-link{border:0;background:transparent;text-align:left}
+        .sidebar{overflow-y:auto}.sidebar-menus{display:grid;gap:8px}.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#9eaca5;text-align:left;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.04em}.nav-group-toggle:hover,.nav-group-toggle[aria-expanded=true]{background:#22362e;color:#eef3ed}.nav-chevron{font-size:16px;transition:transform .15s}.nav-group-toggle[aria-expanded=true] .nav-chevron{transform:rotate(180deg)}.nav-submenu{padding-left:7px}.nav-submenu .nav-link{width:100%;height:38px;margin-bottom:2px}.nav-submenu .nav-link:hover{background:#22362e;color:#fff}.nav-submenu form{margin:0}.nav-submenu form .nav-link{border:0;background:transparent;text-align:left}
+    </style>
+    <style>
+        .sidebar{display:none}.workspace{max-width:1600px;margin:0 auto;padding:0 24px 40px}.topbar{height:66px}.topbar-left,.topbar-right{display:flex;align-items:center;gap:14px}.topbar-right{font-size:14px}.pos-brand{font:700 19px 'Space Grotesk',sans-serif;white-space:nowrap}.header-invoice{font-weight:700;color:var(--ink)}.header-date{padding:7px 10px;border-radius:5px;background:#f4f6f8;white-space:nowrap}.header-user{display:flex;align-items:center;gap:8px;white-space:nowrap}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.draft-banner{margin:8px 0 12px;padding:7px 10px}.draft-banner strong{font-size:13px}.draft-banner span:not(.draft-dot):not(.draft-badge){font-size:12px}.draft-badge{font-size:11px}.layout{grid-template-columns:minmax(0,1.7fr) minmax(340px,.8fr);gap:18px}.panel{margin-bottom:12px;box-shadow:0 4px 14px rgba(20,40,33,.06)}.panel-head{padding:13px 16px}.panel-title{font-size:17px}.panel-body{padding:16px}.sale-items-head{align-items:center}.code-entry{width:min(450px,58%)}.sale-lines-wrap{max-height:min(45vh,360px);overflow:auto;overscroll-behavior:contain}.sale-lines-wrap thead th{position:sticky;top:0;z-index:2}.sale-lines-wrap th{font-size:12px}.sale-lines-wrap td{font-size:14px}.form-field label{font-size:13px}.form-field input,.form-field select,.form-field textarea{font-size:15px;min-height:40px}.field-hint{font-size:12px}.search-hint{font-size:13px}.result-name{font-size:15px}.result-code,.result-meta{font-size:12px}.result-type{font-size:9px}.result-price{font-size:14px}.no-results,.empty-lines{font-size:13px}.line-code{font-size:12px}.line-name{font-size:14px}.line-kind{font-size:9px}.qty-input{font-size:13px}.discount-input{font-size:12px}.discount-cell small{font-size:11px}.summary-row{font-size:14px}.summary-row.total{font-size:15px}.btn{font-size:14px}
+        @media(max-width:900px){.layout{grid-template-columns:1fr}.code-entry{width:min(500px,60%)}.customer-grid{grid-template-columns:1fr 1fr}}
+        @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}}
+        .pos-brand{display:flex;align-items:center;gap:9px}.pos-brand-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--green);color:white;font-weight:700}.pos-badge{padding:5px 8px;border-radius:5px;background:var(--green-soft);color:#205d43;font-size:12px;font-weight:600}.layout aside{position:sticky;top:12px}.payment-field{margin-top:16px}.payment-field select,.payment-field input{min-height:42px}.payment-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:16px}.payment-actions .btn{width:100%;height:auto;min-height:42px;padding:8px;white-space:normal}.payment-error{color:var(--red);font-size:12px;margin-top:9px}.qty-control{display:flex;align-items:center;justify-content:center;gap:7px}.qty-step{width:31px;height:31px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:18px;line-height:1}.qty-step:hover:not(:disabled){border-color:var(--green);color:var(--green)}.qty-step:disabled{opacity:.45;cursor:not-allowed}.qty-value{min-width:16px;text-align:center;font-size:14px}.discount-input{width:58px}.change-box[data-kind=due]{background:#fff0d6;color:#8b5a15}.layout aside .panel{box-shadow:0 4px 14px rgba(20,40,33,.08)}
+        @media(max-width:900px){.layout aside{position:static}}.sale-lines-wrap th:nth-child(3),.sale-lines-wrap td:nth-child(3){min-width:140px}.qty-control{min-width:120px;gap:8px}.qty-step{width:34px;height:34px;flex:0 0 34px}.qty-value{min-width:24px}
     </style>
 </head>
 <body>
-<aside class="sidebar">
-    <a class="brand" href="{{ route('inventory.index') }}"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a5 5 0 0 0-6.4 6.4L3 18l3 3 5.3-5.3a5 5 0 0 0 6.4-6.4l-3.1 3.1-3-3 3.1-3.1Z"/></svg></span><span><strong>KARSA</strong><small>WORKSHOP CONTROL</small></span></a>
-    <nav class="sidebar-menus" aria-label="Navigasi utama">
-        <section class="nav-group">
-            <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="menu-master"><span>Master</span><span class="nav-chevron">⌄</span></button>
-            <div class="nav-submenu" id="menu-master" hidden>
-                <a class="nav-link" href="{{ route('inventory.index') }}">Persediaan</a>
-                <a class="nav-link" href="{{ route('inventory.index') }}#kategori">Kategori</a>
-                <a class="nav-link" href="{{ route('inventory.index') }}#pemasok">Pemasok</a>
-                <a class="nav-link" href="{{ route('customers.index') }}">Customer</a>
-            </div>
-        </section>
-        <section class="nav-group">
-            <button class="nav-group-toggle" type="button" aria-expanded="true" aria-controls="menu-transaksi"><span>Transaksi</span><span class="nav-chevron">⌄</span></button>
-            <div class="nav-submenu" id="menu-transaksi">
-                <a class="nav-link" href="{{ route('purchases.index') }}">Pembelian</a>
-                <a class="nav-link" href="{{ route('debts.index') }}">Hutang</a>
-                <a class="nav-link" href="{{ route('sales.index') }}">Penjualan</a>
-            </div>
-        </section>
-        <section class="nav-group">
-            <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="menu-laporan"><span>Laporan</span><span class="nav-chevron">⌄</span></button>
-            <div class="nav-submenu" id="menu-laporan" hidden>
-                <a class="nav-link" href="{{ route('debts.index') }}#laporan-hutang">Laporan hutang</a>
-                <a class="nav-link" href="{{ route('sales.index') }}#riwayat-transaksi">Riwayat penjualan</a>
-                <a class="nav-link" href="{{ route('sales.index') }}#riwayat-transaksi">Penjualan kredit</a>
-                <a class="nav-link" href="{{ route('inventory.index') }}#riwayat">Riwayat mutasi stok</a>
-            </div>
-        </section>
-        <section class="nav-group">
-            <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="menu-utility"><span>Utility</span><span class="nav-chevron">⌄</span></button>
-            <div class="nav-submenu" id="menu-utility" hidden>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button class="nav-link" type="submit">Keluar</button></form>
-            </div>
-        </section>
-    </nav>
-    <div class="side-bottom"><strong>{{ auth()->user()->name }}</strong>Sistem persediaan spare part</div>
-</aside>
+@include('partials.sidebar')
 <main class="workspace">
-    <header class="topbar"><div class="topbar-left"><button class="mobile-menu" type="button" aria-label="Kembali ke transaksi" onclick="window.location='{{ route('sales.index') }}'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><span class="crumb">Bengkel / Penjualan / Transaksi baru</span></div><div class="user"><span>{{ now()->format('d/m/Y') }}</span><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span></div></header>
-    <section class="page-head"><div><div class="eyebrow">Kasir bengkel</div><h1>Transaksi baru</h1><p>Tambah jasa dan spare part ke satu nota penjualan.</p></div><a class="btn" href="{{ route('sales.index') }}">Kembali ke penjualan</a></section>
+    <header class="topbar"><div class="topbar-left"><button class="mobile-menu" type="button" aria-label="Kembali ke transaksi" onclick="window.location='{{ route('sales.index') }}'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><a class="pos-brand" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '110px'])</a><span class="pos-badge">Kasir / POS</span></div><div class="topbar-right"><a href="{{ route('accounting.index') }}" style="font-size:12px;color:var(--green);font-weight:700">COA</a><span class="header-invoice" id="headerInvoice">{{ $draft?->number ?? 'Transaksi baru' }}</span><span class="header-date">{{ now()->format('d M Y') }}</span><span class="header-user"><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span><span>{{ auth()->user()->name }}</span></span></div></header>
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
+    @unless ($accountingEnabled)<div class="notice error" role="status">Atur saldo awal dan biaya FIFO persediaan sebelum posting transaksi. <a href="{{ route('accounting.setup') }}">Siapkan sekarang</a>.</div>@endunless
     <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
-    <form id="saleForm" method="POST" action="{{ route('sales.drafts.store') }}" data-draft-id="{{ $draft?->id ?? '' }}" data-create-url="{{ route('sales.drafts.store') }}" data-draft-base="{{ url('/sales/drafts') }}">@csrf
+    <div id="saleForm" data-draft-id="{{ $draft?->id ?? '' }}" data-create-url="{{ route('sales.drafts.store') }}" data-draft-base="{{ url('/sales/drafts') }}">
         <div class="layout">
             <div>
                 <section class="panel"><div class="panel-head"><div class="panel-title">Data pelanggan dan kendaraan <span class="field-hint">Opsional</span></div><a class="btn" href="{{ route('customers.index') }}" target="_blank">Kelola customer</a></div><div class="panel-body"><div class="customer-grid">
-                    <div class="form-field full"><label for="customerSelect">Pilih dari master customer</label><select id="customerSelect" name="customer_id"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
-                    <div class="form-field"><label for="customerName">Nama pelanggan</label><input id="customerName" name="customer_name" maxlength="160" value="{{ old('customer_name', $draft?->customer_name) }}" placeholder="Pelanggan umum"></div>
-                    <div class="form-field"><label for="customerPhone">Nomor telepon</label><input id="customerPhone" name="customer_phone" maxlength="40" value="{{ old('customer_phone', $draft?->customer_phone) }}" placeholder="08xx-xxxx-xxxx"></div>
                     <div class="form-field"><label for="vehiclePlate">Nomor polisi</label><input id="vehiclePlate" name="vehicle_plate" maxlength="24" value="{{ old('vehicle_plate', $draft?->vehicle_plate) }}" placeholder="B 1234 XYZ"></div>
-                    <div class="form-field"><label for="vehicleModel">Kendaraan</label><input id="vehicleModel" name="vehicle_model" maxlength="120" value="{{ old('vehicle_model', $draft?->vehicle_model) }}" placeholder="Honda Vario 160"></div>
+                    <div class="form-field"><label for="customerName">Nama pelanggan</label><input id="customerName" name="customer_name" maxlength="160" value="{{ old('customer_name', $draft?->customer_name) }}" placeholder="Pelanggan umum"></div>
+                    <div class="form-field"><label for="vehicleModel">Tipe kendaraan</label><input id="vehicleModel" name="vehicle_model" maxlength="120" value="{{ old('vehicle_model', $draft?->vehicle_model) }}" placeholder="Honda Vario 160"></div>
+                    <div class="form-field"><label for="customerPhone">Nomor telepon</label><input id="customerPhone" name="customer_phone" maxlength="40" value="{{ old('customer_phone', $draft?->customer_phone) }}" placeholder="08xx-xxxx-xxxx"></div>
+                    <div class="form-field full"><label for="customerSelect">Pilih dari master customer</label><select id="customerSelect" name="customer_id"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
+                    <div class="form-field"><label for="priceLevel">Tingkat harga jual</label><select id="priceLevel" name="price_level"><option value="">Harga umum</option><option value="1">HJ1 · Eceran</option><option value="2">HJ2 · Grosir</option><option value="3">HJ3 · Bengkel / Langganan</option><option value="4">HJ4 · Partai</option><option value="5">HJ5 · Khusus</option></select></div>
                     <div class="form-field full"><label for="saleNotes">Catatan transaksi</label><textarea id="saleNotes" name="notes" maxlength="1000" placeholder="Keluhan, pekerjaan, atau catatan tambahan">{{ old('notes', $draft?->notes) }}</textarea></div>
                 </div></div></section>
-                <section class="panel"><div class="panel-head"><div class="panel-title">Pilih jasa atau spare part</div><div class="catalog-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn btn-primary" id="addSparePart" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14m-7-7h14"/></svg>Tambah spare part</button><a class="btn" href="{{ route('sales.index') }}#services" target="_blank">Kelola katalog jasa</a></div></div><div class="panel-body">
-                    <div class="search-wrap"><div class="search-box"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="catalogSearch" class="form-field" type="search" autocomplete="off" placeholder="Cari kode jasa, SKU spare part, atau nama..." aria-label="Cari jasa atau spare part"></div><div class="results" id="searchResults" hidden></div></div>
-                    <div class="search-hint">Cari berdasarkan kode atau nama, atau gunakan tombol Tambah spare part untuk memilih stok yang tersedia.</div>
+                <section class="panel"><div class="panel-head sale-items-head"><div class="panel-title">Rincian Jasa &amp; Sparepart <span id="itemCount" class="field-hint">{{ $draft?->items->count() ?? 0 }} item</span></div><div class="code-entry"><input id="itemCode" type="text" autocomplete="off" aria-label="Cari nama, SKU, atau kode jasa" placeholder="Cari nama jasa, sparepart, atau scan barcode..."><button class="btn btn-primary" id="findItem" type="button">Cari master</button></div></div><div class="panel-body">
+                    <div class="search-hint" id="itemCodeMessage" role="status">Ketik kode lalu tekan Enter, atau cari barang dan jasa di master.</div>
+                    <div class="table-wrap sale-lines-wrap"><table><thead><tr><th>KATEGORI</th><th>NAMA ITEM</th><th>QTY</th><th>HARGA SATUAN</th><th>DISKON</th><th>SUBTOTAL</th><th></th></tr></thead><tbody id="saleLines"><tr><td colspan="7"><div class="empty-lines">Cari dan pilih jasa atau spare part untuk menambahkannya ke transaksi.</div></td></tr></tbody></table></div>
                 </div></section>
-                <section class="panel"><div class="panel-head"><div class="panel-title">Item transaksi <span id="itemCount" class="field-hint">{{ $draft?->items->count() ?? 0 }} item</span></div></div><div class="table-wrap"><table><thead><tr><th>ITEM</th><th>JENIS</th><th>HARGA</th><th>DISKON</th><th>QTY</th><th>SUBTOTAL</th><th></th></tr></thead><tbody id="saleLines"><tr><td colspan="7"><div class="empty-lines">Cari dan pilih jasa atau spare part untuk menambahkannya ke transaksi.</div></td></tr></tbody></table></div></section>
             </div>
             <aside>
-                <section class="panel"><div class="panel-head"><div class="panel-title">Ringkasan pembayaran</div></div><div class="summary">
-                    <div class="summary-row"><span>Jumlah unit</span><strong id="summaryCount">{{ $draft?->items->sum('quantity') ?? 0 }}</strong></div>
-                    <div class="summary-row"><span>Total sebelum diskon</span><strong id="subtotalLabel">Rp 0</strong></div>
-                    <div class="summary-row"><span>Diskon item</span><strong id="discountLabel">Rp 0</strong></div>
-                    <div class="summary-row total"><span>Total transaksi</span><strong id="totalLabel">Rp {{ number_format((float) ($draft?->total ?? 0), 0, ',', '.') }}</strong></div>
-                    <div class="field-hint">Detail pembayaran dipilih saat proses. Item saat ini disimpan sebagai Draft.</div>
-                    <div class="submit-row"><a class="btn" href="{{ route('sales.index') }}">Kembali</a><button class="btn btn-primary" id="finishSale" type="button" @disabled(!$draft || !$draft->items->count())>Posting / Proses Bayar</button></div>
-                </div></section>
+                <form id="paymentForm">
+                    <section class="panel"><div class="panel-head"><div class="panel-title">Ringkasan Pembayaran</div></div><div class="summary">
+                        <div class="summary-row"><span>Subtotal jasa</span><strong id="serviceSubtotalLabel">Rp 0</strong></div>
+                        <div class="summary-row"><span>Subtotal sparepart</span><strong id="partSubtotalLabel">Rp 0</strong></div>
+                        <div class="summary-row"><span>Diskon item</span><strong id="discountLabel">Rp 0</strong></div>
+                        <div class="summary-row total"><span>Total akhir</span><strong id="totalLabel">Rp {{ number_format((float) ($draft?->total ?? 0), 0, ',', '.') }}</strong></div>
+                        <div class="form-field payment-field"><label for="paymentMethod">Metode pembayaran</label><select id="paymentMethod" name="payment_method" required><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option><option value="gojek">Gojek</option><option value="debit">Kartu debit</option><option value="ovo">OVO</option><option value="dana">DANA</option><option value="other">Lainnya</option><option value="credit">Kredit / Piutang</option></select></div>
+                        <div class="form-field payment-field"><label for="amountPaid">Jumlah bayar (Rp)</label><input id="amountPaid" name="paid" type="number" min="0" step="1" value="0" required></div>
+                        <div class="change-box" id="paymentDifference"><span id="paymentDifferenceTitle">Kembalian</span><strong id="changeLabel">Rp 0</strong></div>
+                        <div class="payment-error" id="paymentError" role="alert" hidden></div>
+                        <div class="payment-actions"><button class="btn" id="saveDraftButton" type="button">Simpan Draft</button><button class="btn btn-primary" id="finishSale" type="submit" @disabled(!$draft || !$draft->items->count())>Simpan &amp; Cetak Invoice</button></div>
+                    </div></section>
+                </form>
                 <div class="field-hint">Draft tersimpan otomatis. Stok spare part baru dipotong setelah transaksi di-Finish.</div>
             </aside>
         </div>
-    </form>
+    </div>
 </main>
-<dialog class="payment-dialog" id="paymentDialog">
-    <form id="paymentForm">
-        <div class="panel-head"><div class="panel-title">Proses pembayaran</div><button class="remove-btn" id="closePayment" type="button" aria-label="Tutup">×</button></div>
-        <div class="panel-body">
-            <div class="payment-summary"><span>Total invoice</span><strong id="paymentTotal">Rp 0</strong></div>
-            <div class="form-field"><label for="paymentMethod">Jenis pembayaran *</label><select id="paymentMethod" name="payment_method" required><option value="cash">Cash / Tunai</option><option value="qris">QRIS</option><option value="gojek">Gojek</option><option value="transfer">Transfer bank</option><option value="debit">Kartu debit</option><option value="ovo">OVO</option><option value="dana">DANA</option><option value="other">Lainnya</option><option value="credit">Kredit / Piutang</option></select></div>
-            <div class="form-field" style="margin-top:12px"><label for="amountPaid">Dibayar / DP (Rp) *</label><input id="amountPaid" name="paid" type="number" min="0" step="1" required></div>
-            <div class="change-box" id="paymentDifference"><span id="paymentDifferenceTitle">Kembalian</span><strong id="changeLabel">Rp 0</strong></div>
-            <div class="error" id="paymentError" role="alert" hidden></div>
+<dialog class="catalog-dialog" id="catalogDialog">
+    <div class="panel-head"><div class="panel-title">Cari master jasa atau barang</div><button class="remove-btn" id="closeCatalog" type="button" aria-label="Tutup">×</button></div>
+    <div class="panel-body">
+        <div class="catalog-filters">
+            <div class="form-field"><label for="catalogType">Jenis item</label><select id="catalogType"><option value="all">Semua</option><option value="service">Jasa</option><option value="part">Spare part</option></select></div>
+            <div class="form-field"><label for="catalogSearch">Kode / SKU / nama</label><input id="catalogSearch" type="search" autocomplete="off" placeholder="Ketik kode, SKU, atau nama"></div>
         </div>
-        <div class="modal-foot"><button class="btn" id="cancelPayment" type="button">Batal</button><button class="btn btn-primary" id="confirmPayment" type="submit">Proses &amp; Buat Invoice</button></div>
-    </form>
+        <div class="results" id="searchResults" role="listbox"></div>
+    </div>
+    <div class="modal-foot"><button class="btn" id="cancelCatalog" type="button">Tutup</button></div>
 </dialog>
 <script>
     document.querySelectorAll('.nav-group-toggle').forEach((toggle) => {
@@ -118,8 +92,12 @@
         });
     });
     const searchInput = document.getElementById('catalogSearch');
+    const catalogType = document.getElementById('catalogType');
     const results = document.getElementById('searchResults');
-    const addSparePartButton = document.getElementById('addSparePart');
+    const catalogDialog = document.getElementById('catalogDialog');
+    const itemCodeInput = document.getElementById('itemCode');
+    const itemCodeMessage = document.getElementById('itemCodeMessage');
+    const findItemButton = document.getElementById('findItem');
     const linesBody = document.getElementById('saleLines');
     const form = document.getElementById('saleForm');
     const items = @json($initialItems);
@@ -137,20 +115,25 @@
     const grossCents = () => items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const discountCents = () => items.reduce((sum, item) => sum + Math.round(Math.round(item.price * 100) * item.quantity * Number(item.discount_percent || 0) / 100), 0);
     const totalCents = () => grossCents() - discountCents();
+    const serviceGrossCents = () => items.filter((item) => item.type === 'service').reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const partGrossCents = () => items.filter((item) => item.type === 'part').reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const draftBanner = document.getElementById('draftBanner');
     const finishButton = document.getElementById('finishSale');
-    const paymentDialog = document.getElementById('paymentDialog');
     const paymentForm = document.getElementById('paymentForm');
     const paymentMethod = document.getElementById('paymentMethod');
     const amountPaid = document.getElementById('amountPaid');
     const paymentError = document.getElementById('paymentError');
-    const confirmPayment = document.getElementById('confirmPayment');
+    const saveDraftButton = document.getElementById('saveDraftButton');
+    let paidManuallyEdited = false;
 
     function setDraftState(state, message, number = null) {
         draftBanner.dataset.state = state;
         document.getElementById('draftState').textContent = message;
-        if (number) draftNumber = `Nomor transaksi ${number}`;
+        if (number) {
+            draftNumber = `Nomor transaksi ${number}`;
+            document.getElementById('headerInvoice').textContent = number;
+        }
         document.getElementById('draftNumber').textContent = draftNumber;
         document.getElementById('draftBadge').textContent = state === 'saved' ? 'DRAFT' : state === 'saving' ? 'MENYIMPAN' : state === 'error' ? 'PERIKSA' : 'BARU';
     }
@@ -167,7 +150,6 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = 'result';
-                button.disabled = item.type === 'part' && item.stock < 1;
                 const details = document.createElement('span');
                 const code = document.createElement('span');
                 code.className = 'result-code';
@@ -181,88 +163,132 @@
                 name.textContent = item.name;
                 const meta = document.createElement('span');
                 meta.className = 'result-meta';
-                meta.textContent = item.type === 'part' ? `Stok tersedia: ${item.stock} ${item.unit}` : 'Layanan bengkel';
+                meta.textContent = item.type === 'part' ? `Stok sistem: ${item.stock} ${item.unit} · FIFO dapat direkonsiliasi setelah saldo tersedia` : 'Layanan bengkel';
                 details.append(code, document.createElement('br'), name, document.createElement('br'), meta);
                 const price = document.createElement('span');
                 price.className = 'result-price';
                 price.textContent = `Rp ${money(item.price)}`;
                 button.append(details, price);
                 button.addEventListener('click', () => {
-                    addItem(item);
-                    results.hidden = true;
-                    searchInput.value = '';
-                    searchInput.focus();
+                    if (addItem(item)) {
+                        itemCodeInput.value = '';
+                        itemCodeMessage.textContent = `${item.name} ditambahkan · Rp ${money(item.price)}.`;
+                        catalogDialog.close();
+                    } else {
+                        itemCodeMessage.textContent = `Stok ${item.name} tidak mencukupi.`;
+                    }
                 });
                 results.append(button);
             });
         }
-        results.hidden = false;
+    }
+
+    async function searchCatalogItems() {
+        if (requestController) requestController.abort();
+        requestController = new AbortController();
+        const query = searchInput.value.trim();
+        const params = new URLSearchParams({ type: catalogType.value });
+        if (query) params.set('q', query);
+        results.replaceChildren();
+        const loading = document.createElement('div');
+        loading.className = 'no-results';
+        loading.textContent = 'Memuat katalog...';
+        results.append(loading);
+
+        try {
+            const response = await fetch(`${searchUrl}?${params}`, {
+                headers: { Accept: 'application/json' },
+                signal: requestController.signal,
+            });
+            if (!response.ok) throw new Error('Pencarian katalog gagal.');
+            renderResults(await response.json());
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                results.replaceChildren();
+                const message = document.createElement('div');
+                message.className = 'no-results';
+                message.textContent = 'Tidak dapat memuat katalog. Coba lagi.';
+                results.append(message);
+            }
+        }
+    }
+
+    function openCatalog(type) {
+        catalogType.value = type;
+        searchInput.value = itemCodeInput.value.trim();
+        catalogDialog.showModal();
+        searchCatalogItems();
+        searchInput.focus();
     }
 
     searchInput.addEventListener('input', () => {
         clearTimeout(searchTimer);
-        if (requestController) requestController.abort();
-        const query = searchInput.value.trim();
-        if (query.length < 2) {
-            results.hidden = true;
+        searchTimer = setTimeout(searchCatalogItems, 220);
+    });
+    catalogType.addEventListener('change', searchCatalogItems);
+    async function lookupItemByCode() {
+        const code = itemCodeInput.value.trim();
+        if (!code || findItemButton.disabled) {
+            if (!code) itemCodeMessage.textContent = 'Masukkan kode barang atau jasa, atau buka pencarian master.';
             return;
         }
-        searchTimer = setTimeout(async () => {
-            requestController = new AbortController();
-            try {
-                const response = await fetch(`${searchUrl}?q=${encodeURIComponent(query)}`, {
-                    headers: { Accept: 'application/json' },
-                    signal: requestController.signal,
-                });
-                if (!response.ok) throw new Error('Pencarian katalog gagal.');
-                renderResults(await response.json());
-            } catch (error) {
-                if (error.name !== 'AbortError') {
-                    results.replaceChildren();
-                    const message = document.createElement('div');
-                    message.className = 'no-results';
-                    message.textContent = 'Tidak dapat memuat katalog. Coba lagi.';
-                    results.append(message);
-                    results.hidden = false;
-                }
-            }
-        }, 220);
-    });
 
-    addSparePartButton.addEventListener('click', async () => {
-        addSparePartButton.disabled = true;
+        findItemButton.disabled = true;
+        itemCodeMessage.textContent = `Mencari kode ${code} di master...`;
         try {
-            const response = await fetch(`${searchUrl}?type=part`, {
+            const params = new URLSearchParams({ q: code, type: 'all', exact: '1' });
+            const response = await fetch(`${searchUrl}?${params}`, {
                 headers: { Accept: 'application/json' },
             });
-            if (!response.ok) throw new Error('Katalog spare part gagal dimuat.');
-            renderResults(await response.json());
-            searchInput.focus();
+            if (!response.ok) throw new Error('Pencarian kode gagal.');
+            const matches = await response.json();
+
+            if (matches.length === 1) {
+                const item = matches[0];
+                if (addItem(item)) {
+                    itemCodeInput.value = '';
+                    itemCodeMessage.textContent = `${item.name} ditambahkan · Rp ${money(item.price)}.`;
+                    return;
+                }
+            }
+
+            itemCodeMessage.textContent = matches.length
+                ? 'Kode ditemukan lebih dari satu kali. Pilih barang atau jasa melalui master.'
+                : 'Kode tidak ditemukan. Cari nama atau kode barang/jasa di master.';
+            openCatalog('all');
         } catch (error) {
-            results.replaceChildren();
-            const message = document.createElement('div');
-            message.className = 'no-results';
-            message.textContent = 'Tidak dapat memuat spare part. Coba lagi.';
-            results.append(message);
-            results.hidden = false;
+            itemCodeMessage.textContent = `${error.message} Anda dapat mencari item melalui master.`;
         } finally {
-            addSparePartButton.disabled = false;
+            findItemButton.disabled = false;
+        }
+    }
+
+    findItemButton.addEventListener('click', () => openCatalog('all'));
+    itemCodeInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            lookupItemByCode();
         }
     });
-
-    document.addEventListener('click', (event) => {
-        if (!event.target.closest('.search-wrap')) results.hidden = true;
+    itemCodeInput.addEventListener('input', () => {
+        itemCodeMessage.textContent = 'Tekan Enter untuk mencari kode, atau gunakan Cari master.';
+    });
+    document.getElementById('closeCatalog').addEventListener('click', () => catalogDialog.close());
+    document.getElementById('cancelCatalog').addEventListener('click', () => catalogDialog.close());
+    catalogDialog.addEventListener('close', () => {
+        clearTimeout(searchTimer);
+        if (requestController) requestController.abort();
     });
 
     function addItem(item) {
         const existing = items.find((line) => line.type === item.type && line.id === item.id);
         if (existing) {
-            if (item.type === 'part' && existing.quantity >= item.stock) return;
             existing.quantity += 1;
         } else {
             items.push({ ...item, quantity: 1, discount_percent: 0 });
         }
         renderLines();
+        return true;
     }
 
     function renderLines(shouldSave = true) {
@@ -292,6 +318,34 @@
             type.className = `line-kind ${item.type}`;
             type.textContent = item.type === 'part' ? 'Spare part' : 'Jasa';
             typeCell.append(type);
+            const quantityCell = document.createElement('td');
+            const quantityControls = document.createElement('div');
+            quantityControls.className = 'qty-control';
+            const decrease = document.createElement('button');
+            decrease.type = 'button';
+            decrease.className = 'qty-step';
+            decrease.textContent = '−';
+            decrease.setAttribute('aria-label', `Kurangi jumlah ${item.name}`);
+            decrease.disabled = item.quantity <= 1;
+            decrease.addEventListener('click', () => {
+                item.quantity -= 1;
+                renderLines();
+            });
+            const quantity = document.createElement('span');
+            quantity.className = 'qty-value';
+            quantity.textContent = String(item.quantity);
+            const increase = document.createElement('button');
+            increase.type = 'button';
+            increase.className = 'qty-step';
+            increase.textContent = '+';
+            increase.setAttribute('aria-label', `Tambah jumlah ${item.name}`);
+            increase.disabled = item.quantity >= 9999;
+            increase.addEventListener('click', () => {
+                item.quantity += 1;
+                renderLines();
+            });
+            quantityControls.append(decrease, quantity, increase);
+            quantityCell.append(quantityControls);
             const unitPrice = document.createElement('td');
             unitPrice.className = 'money';
             unitPrice.textContent = `Rp ${money(item.price)}`;
@@ -314,21 +368,6 @@
             const percent = document.createElement('small');
             percent.textContent = '%';
             discountCell.append(percent);
-            const quantityCell = document.createElement('td');
-            const quantity = document.createElement('input');
-            quantity.className = 'qty-input';
-            quantity.type = 'number';
-            quantity.min = '1';
-            quantity.max = '9999';
-            quantity.step = '1';
-            quantity.value = String(item.quantity);
-            quantity.setAttribute('aria-label', `Jumlah ${item.name}`);
-            quantity.addEventListener('change', () => {
-                const value = Number.parseInt(quantity.value, 10);
-                item.quantity = Math.max(1, Math.min(Number.isFinite(value) ? value : 1, Number(quantity.max)));
-                renderLines();
-            });
-            quantityCell.append(quantity);
             const subtotal = document.createElement('td');
             subtotal.className = 'money';
             const lineGrossCents = Math.round(item.price * 100) * item.quantity;
@@ -345,7 +384,7 @@
                 renderLines();
             });
             removeCell.append(remove);
-            row.append(identity, typeCell, unitPrice, discountCell, quantityCell, subtotal, removeCell);
+            row.append(typeCell, identity, quantityCell, unitPrice, discountCell, subtotal, removeCell);
             const typeInput = document.createElement('input');
             typeInput.type = 'hidden';
             typeInput.name = `items[${index}][type]`;
@@ -367,12 +406,13 @@
         });
 
         document.getElementById('itemCount').textContent = `${items.length} item`;
-        document.getElementById('summaryCount').textContent = String(items.reduce((sum, item) => sum + item.quantity, 0));
-        document.getElementById('subtotalLabel').textContent = `Rp ${money(grossCents() / 100)}`;
+        document.getElementById('serviceSubtotalLabel').textContent = `Rp ${money(serviceGrossCents() / 100)}`;
+        document.getElementById('partSubtotalLabel').textContent = `Rp ${money(partGrossCents() / 100)}`;
         document.getElementById('discountLabel').textContent = `Rp ${money(discountCents() / 100)}`;
         document.getElementById('totalLabel').textContent = `Rp ${money(totalCents() / 100)}`;
         finishButton.disabled = !draftId || items.length === 0;
-        document.getElementById('paymentTotal').textContent = `Rp ${money(totalCents() / 100)}`;
+        saveDraftButton.disabled = !draftId && items.length === 0;
+        if (!paidManuallyEdited) amountPaid.value = paymentMethod.value === 'credit' ? '0' : (totalCents() / 100).toFixed(2);
         updatePaymentSummary();
         if (shouldSave) scheduleDraftSave();
     }
@@ -396,6 +436,7 @@
             vehicle_plate: document.getElementById('vehiclePlate').value,
             vehicle_model: document.getElementById('vehicleModel').value,
             notes: document.getElementById('saleNotes').value,
+            price_level: document.getElementById('priceLevel').value || null,
             items: items.map((item) => ({
                 type: item.type,
                 id: item.id,
@@ -472,34 +513,31 @@
     }
 
     amountPaid.addEventListener('input', () => {
+        paidManuallyEdited = true;
         paymentError.hidden = true;
         updatePaymentSummary();
     });
     paymentMethod.addEventListener('change', () => {
+        paidManuallyEdited = false;
         amountPaid.value = paymentMethod.value === 'credit' ? '0' : (totalCents() / 100).toFixed(2);
         paymentError.hidden = true;
         updatePaymentSummary();
     });
-    finishButton.addEventListener('click', async () => {
-        finishButton.disabled = true;
-        const saved = await saveDraft();
-        if (saved && draftId && items.length) {
-            paymentMethod.value = 'cash';
-            amountPaid.value = (totalCents() / 100).toFixed(2);
-            paymentError.hidden = true;
-            updatePaymentSummary();
-            paymentDialog.showModal();
-        }
-        finishButton.disabled = !draftId || items.length === 0;
+    saveDraftButton.addEventListener('click', async () => {
+        saveDraftButton.disabled = true;
+        await saveDraft();
+        saveDraftButton.disabled = !draftId && items.length === 0;
     });
-    document.getElementById('closePayment').addEventListener('click', () => paymentDialog.close());
-    document.getElementById('cancelPayment').addEventListener('click', () => paymentDialog.close());
     paymentForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!draftId) return;
-        confirmPayment.disabled = true;
+        if (!items.length) return;
+        finishButton.disabled = true;
         paymentError.hidden = true;
         try {
+            const saved = await saveDraft();
+            if (!saved || !draftId) {
+                throw new Error('Draft belum berhasil disimpan. Periksa status Draft lalu coba lagi.');
+            }
             const response = await fetch(`${form.dataset.draftBase}/${draftId}/finish`, {
                 method: 'POST',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
@@ -515,7 +553,7 @@
             paymentError.textContent = error.message;
             paymentError.hidden = false;
         } finally {
-            confirmPayment.disabled = false;
+            finishButton.disabled = !draftId || items.length === 0;
         }
     });
     customerSelect.addEventListener('change', () => {
@@ -523,6 +561,7 @@
         if (customerSelect.value) {
             document.getElementById('customerName').value = selected.dataset.name;
             document.getElementById('customerPhone').value = selected.dataset.phone || '';
+            document.getElementById('vehiclePlate').value = selected.dataset.vehiclePlate || '';
         }
         scheduleDraftSave();
     });
@@ -535,8 +574,6 @@
     ['vehiclePlate', 'vehicleModel', 'saleNotes'].forEach((id) => {
         document.getElementById(id).addEventListener('input', scheduleDraftSave);
     });
-    form.addEventListener('submit', (event) => event.preventDefault());
-
     if (draftId) setDraftState('saved', 'Draft tersimpan otomatis', draftNumber.replace('Nomor transaksi ', ''));
     renderLines(false);
     updatePaymentSummary();
@@ -544,5 +581,6 @@
         finishButton.click();
     }
 </script>
+@include('partials.menu-icons')
 </body>
 </html>
