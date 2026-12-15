@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peta Aplikasi — FinLedger Workshop (Laravel 12)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>tailwind.config = { darkMode: 'class' };</script>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  window.mermaid = mermaid;
+  const baseVars = (dark) => ({
+    primaryColor: dark ? '#1e3a34' : '#e7f2ec', primaryTextColor: dark ? '#e2e8f0' : '#0f172a',
+    primaryBorderColor: '#176d52', lineColor: dark ? '#94a3b8' : '#64748b',
+    secondaryColor: dark ? '#1e293b' : '#f1f5f9', tertiaryColor: dark ? '#0f172a' : '#f8fafc'
+  });
+  mermaid.initialize({ startOnLoad: false, theme: 'base', securityLevel: 'loose',
+    themeVariables: baseVars(false), er: { layoutDirection: 'TB', minEntityWidth: 130 } });
+  window.reRenderMermaid = function (dark) {
+    mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'base', securityLevel: 'loose', themeVariables: baseVars(dark) });
+    document.querySelectorAll('.mermaid').forEach((el) => {
+      const code = el.getAttribute('data-graph');
+      if (!code) return;
+      el.removeAttribute('data-processed');
+      el.innerHTML = code;
+      mermaid.run({ nodes: [el] }).catch((e) => { el.innerHTML = '<pre style="color:#b91c1c;font-size:11px">' + String(e.message || e).slice(0, 200) + '</pre>'; });
+    });
+  };
+  const bootMermaid = () => window.reRenderMermaid(document.documentElement.classList.contains('dark'));
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootMermaid);
+  else bootMermaid();
+</script>
+<style>
+  .mermaid { display:flex; justify-content:center; overflow-x:auto; }
+  .mermaid svg { max-width:100% ; height:auto; }
+  mark { background:#fde68a; color:inherit; border-radius:2px; padding:0 1px; }
+  html.dark mark { background:#a16207; color:#fff; }
+  .gs-missing { background:#fef2f2; } html.dark .gs-missing { background:#450a0a55; }
+  @media (min-width: 1024px) {
+    html.readmode #sidebar { display: none; }
+    html.readmode #contentWrap { max-width: none; }
+  }
+</style>
+<script>try { if (localStorage.getItem('mapReadmode') === '1' || location.search.indexOf('readmode') !== -1) document.documentElement.classList.add('readmode'); } catch (e) {}</script>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-200 font-sans antialiased">
+
+<div class="flex min-h-screen">
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 z-30 h-screen w-72 shrink-0 -translate-x-full lg:translate-x-0 overflow-y-auto bg-emerald-950 text-emerald-100 transition-transform">
+    <div class="p-5 border-b border-emerald-900">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-lime-300 text-emerald-950 grid place-items-center font-black">FW</div>
+        <div>
+          <p class="font-bold leading-tight">FinLedger Workshop</p>
+          <p class="text-[11px] text-emerald-400">Peta Teknis Aplikasi · Laravel 12</p>
+        </div>
+      </div>
+      <input id="globalSearch" type="search" placeholder="Cari route, tabel, alur…" autocomplete="off"
+        class="mt-4 w-full rounded-md bg-emerald-900/70 border border-emerald-800 px-3 py-2 text-sm placeholder-emerald-500 focus:outline-none focus:ring-2 focus:ring-lime-400/60">
+      <p class="mt-1 text-[11px] text-emerald-500"><span id="matchCount">–</span> hasil cocok · <span id="matchSummary"></span></p>
+    </div>
+    <nav class="p-3 space-y-1 text-sm" id="nav">
+      <a href="#s0" class="block rounded-md px-3 py-2 hover:bg-emerald-900">0 · Mulai dari Sini (Santai)</a>
+      <a href="#s0-kamus" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Kamus Istilah Sederhana</a>
+      <a href="#s1" class="block rounded-md px-3 py-2 hover:bg-emerald-900">1 · Tech Stack &amp; Struktur</a>
+      <a href="#s1-arch" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Arsitektur &amp; Frontend</a>
+      <a href="#s2" class="block rounded-md px-3 py-2 hover:bg-emerald-900">2 · Database &amp; ERD</a>
+      <a href="#s2-erd" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">ERD Visual</a>
+      <a href="#s2-tab" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Tabel &amp; Relasi</a>
+      <a href="#s2-coa" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Kode COA Sistem</a>
+      <a href="#s3" class="block rounded-md px-3 py-2 hover:bg-emerald-900">3 · Peta Routing &amp; Controller</a>
+      <a href="#s3-auth" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Auth</a>
+      <a href="#s3-master" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Master Data</a>
+      <a href="#s3-inv" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Inventori / Stok</a>
+      <a href="#s3-pur" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Pembelian &amp; Hutang</a>
+      <a href="#s3-pos" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Kasir / POS &amp; Piutang</a>
+      <a href="#s3-ret" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Retur</a>
+      <a href="#s3-acc" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Akuntansi / Ledger</a>
+      <a href="#s4" class="block rounded-md px-3 py-2 hover:bg-emerald-900">4 · Alur Bisnis Krusial</a>
+      <a href="#s4-pos" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">a. POS sampai lunas</a>
+      <a href="#s4-stok" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">b. Mutasi stok</a>
+      <a href="#s4-led" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">c. Jurnal / Ledger</a>
+      <a href="#s5" class="block rounded-md px-3 py-2 hover:bg-emerald-900">5 · Gotchas &amp; Jebakan</a>
+      <a href="#s6" class="block rounded-md px-3 py-2 hover:bg-emerald-900">6 · Latihan Praktik (Hands-on)</a>
+      <a href="#s6-setup" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Siapkan aplikasi</a>
+      <a href="#s6-drill" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">7 Skenario latihan</a>
+      <a href="#s6-cek" class="block rounded-md pl-6 pr-3 py-1.5 text-emerald-300 hover:bg-emerald-900">Cek hasil via tinker</a>
+      <a href="#s7" class="block rounded-md px-3 py-2 hover:bg-emerald-900">7 · Peta Debugging (Aksi → Tabel)</a>
+    </nav>
+    <div class="p-4 border-t border-emerald-900 text-[11px] text-emerald-500 leading-relaxed">
+      Digenerate dari kode asli: <code>routes/web.php</code>, <code>database/migrations/*</code>, <code>app/Http/Controllers/*</code>, <code>app/Services/*</code>, <code>resources/views/*</code>.
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="flex-1 min-w-0">
+    <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-950/80 backdrop-blur px-5 py-3">
+      <button id="btnSidebar" class="lg:hidden px-2 py-1 rounded border border-slate-300 dark:border-slate-700">☰</button>
+      <h1 class="font-bold">Peta Aplikasi — Sistem POS &amp; Akuntansi Bengkel</h1>
+      <span class="ml-auto text-xs text-slate-500 hidden sm:block">MySQL · Laravel 12 · PHP 8.2+</span>
+      <button id="btnRead" class="hidden lg:inline-block px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-sm" title="Mode baca: sembunyikan navigasi">«</button>
+      <button id="btnDark" class="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 text-sm" title="Toggle dark mode">◐</button>
+    </header>
+
+    <div id="contentWrap" class="p-5 lg:p-8 space-y-8 max-w-[1400px]">
+
+      <!-- ============ 0. MULAI DARI SINI ============ -->
+      <section id="s0" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">0 · Mulai dari Sini (Bahasa Santai)</h2>
+
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 mt-4">
+          <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Bayangkan aplikasi ini cuma 3 buku tulis</h3>
+          <ul class="text-sm list-disc pl-5 space-y-1.5">
+            <li><b>Buku Nota</b> (tabel <code>sales</code> &amp; <code>purchases</code>) — catatan transaksi: nomor nota, isi barang, jumlah bayar. Seperti struk kasir.</li>
+            <li><b>Buku Gudang</b> (tabel <code>spare_parts</code>, <code>stock_movements</code>, <code>inventory_cost_layers</code>) — catatan barang masuk/keluar dan modal per barang.</li>
+            <li><b>Buku Pembukuan</b> (tabel <code>journal_entries</code> + <code>journal_lines</code>) — catatan uang masuk/keluar per “kantong” (Kas, Bank, Utang, dll).</li>
+          </ul>
+          <p class="text-sm mt-3">Setiap tombol di aplikasi cuma nulis ke buku-buku itu dengan urutan tertentu. Dokumen ini peta-nya: <b>tombol mana → menulis ke buku apa</b>. Bagian 1–5 = peta detail untuk yang mau utak-atik kode. Kalau tujuanmu cuma <b>ngerti lewat praktik</b>, lompat langsung ke <a href="#s6" class="text-emerald-700 dark:text-emerald-400 font-bold underline">Bagian 6 · Latihan Praktik</a> — pegang aplikasinya dulu, teori di bagian 1–5 bakal jauh lebih nyambung.</p>
+        </div>
+
+        <h3 id="s0-kamus" class="font-bold mt-6 mb-2 text-lg">Kamus Istilah (versi sederhana)</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Istilah</th><th class="p-2">Artinya versi sederhana</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr class="gs-row"><td class="p-2 font-semibold">COA (Chart of Accounts)</td><td class="p-2">Daftar “kantong uang”: Kantong Kas, Kantong Bank, Kantong Utang, dst. Semua catatan uang masuk ke salah satu kantong ini.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Debit / Kredit</td><td class="p-2">Bukan berarti “kurang / tambah”. Anggap <b>kolom kiri / kolom kanan</b>. Aturannya: tiap transaksi, total kiri harus sama dengan total kanan (pasang-menggenapi).</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Jurnal</td><td class="p-2">Catatan satu kejadian uang: tanggal, apa kejadiannya, kantong mana yang berubah berapa.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Ledger / Buku besar</td><td class="p-2">Rekap semua jurnal untuk satu kantong — seperti rekening koran, tapi per kantong uang.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Neraca saldo</td><td class="p-2">Cek silang semua kantong sekaligus: kalau kiri ≠ kanan, ada yang salah catat.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">HPP (Harga Pokok Penjualan)</td><td class="p-2">“Barang yang barusan terjual itu modalnya berapa?” — ini yang bikin laba rugi jujur.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">FIFO</td><td class="p-2">First In First Out. Stok dianalogikan tumpukan <b>tray kantin</b>: yang masuk duluan, keluar duluan. Modal barang terjual dihitung dari tray tertua.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Layer FIFO</td><td class="p-2">“Tray”-nya itu sendiri. Tiap kali beli barang → nambah tray berisi jumlah + harga belinya. Tiap kali jual → ambil dari tray tertua.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Draft</td><td class="p-2">Keranjang belanja tersimpan. <b>Belum</b> mengubah stok, <b>belum</b> bikin jurnal. Aman diutak-atik.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Posted / Finish</td><td class="p-2">Tombol kunci. Di momen inilah stok berkurang/tambah dan jurnal ditulis. Setelah ini cuma bisa retur.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Piutang</td><td class="p-2">“Hutangnya pelanggan ke kita” — terjadi kalau jual tapi belum lunas (kredit).</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Utang</td><td class="p-2">“Hutang kita ke supplier” — beli barang tapi belum bayar penuh.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Stock status PENDING</td><td class="p-2">Nota sudah selesai, tapi barangnya <b>belum boleh keluar gudang</b> karena data modal (layer FIFO) belum siap. Nota menunggu di antrean, bukan hilang.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Rekonsiliasi</td><td class="p-2">Proses “menagih” nota PENDING begitu stok/modalnya sudah siap — stok baru dikurangi dan HPP baru dicatat.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">JL / PB / RJ / RB / AR / BH</td><td class="p-2">Awalan nomor nota: <b>J</b>ual, <b>P</b>embelian, <b>R</b>etur <b>J</b>ual, <b>R</b>etur <b>B</b>eli, <b>A</b>r piutang, <b>B</b>ukti hutang. Nomornya urut per tahun, tidak dipakai ulang.</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">Retur</td><td class="p-2">Pembatalan sebagian yang sudah jadi: barang dibalikin ke/dari gudang, jurnalnya dibalik sebagian juga.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============ 1. TECH STACK ============ -->
+      <section id="s1" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">1 · Ringkasan Tech Stack &amp; Struktur</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> aplikasi ini cuma HTML + JavaScript biasa yang mengirim form/request ke Laravel; “otak” bisnisnya ada di 4 file Service, sisanya controller.</p>
+
+        <div class="grid md:grid-cols-2 gap-4 mt-4">
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Backend (<code>composer.json</code>)</h3>
+            <ul class="text-sm space-y-1 list-disc pl-5">
+              <li><b>Laravel ^12.0</b>, <b>PHP ^8.2</b> — nama app: <i>FinLedger Workshop</i></li>
+              <li>Dep produksi <b>hanya</b> <code>laravel/framework</code> + <code>laravel/tinker</code>. <b>Tanpa</b> Breeze/Jetstream/Sanctum/Livewire/Inertia</li>
+              <li>Auth: session bawaan, custom <code>AuthController</code>, login dibatasi <code>throttle:10,1</code></li>
+              <li>Dev: Pest/PHPUnit, Pint, Sail, Pail, Mockery, Collision</li>
+            </ul>
+          </div>
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Frontend (<code>package.json</code>)</h3>
+            <ul class="text-sm space-y-1 list-disc pl-5">
+              <li><b>Vite 7</b> + <b>Tailwind CSS 4</b> (<code>@tailwindcss/vite</code>) + <code>axios</code> + <code>laravel-vite-plugin</code></li>
+              <li>⚠️ <b>Tidak ada Alpine.js / Livewire / React</b> — semua interaksi = <b>Vanilla JS + <code>fetch()</code></b> inline di Blade</li>
+              <li>⚠️ Build Vite/Tailwind <b>praktis tidak dipakai views</b>: tidak ada <code>@vite</code> di view; tiap Blade = 1 halaman HTML utuh dengan <b>CSS inline</b> di <code>&lt;style&gt;</code> (tema hijau, CSS variables) + <code>@include('partials.sidebar')</code></li>
+              <li>CSRF via <code>&lt;meta name="csrf-token"&gt;</code>, dikirim sebagai header <code>X-CSRF-TOKEN</code> pada tiap <code>fetch</code></li>
+            </ul>
+          </div>
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Database</h3>
+            <ul class="text-sm space-y-1 list-disc pl-5">
+              <li><code>.env</code> → <b>MySQL</b> (<code>DB_CONNECTION=mysql</code>, db <code>sari_murni</code>) — file <code>database/database.sqlite</code> ada tapi tidak dipakai .env aktif</li>
+              <li>Tanpa stored procedure / trigger — <b>semua logika di PHP</b> dalam <code>DB::transaction</code> + <code>lockForUpdate</code> (pessimistic locking)</li>
+              <li>Uang: kolom <code>decimal(14,2)</code> string; aritmetika via <b>integer sen</b> (<code>round(x*100)</code>) dengan helper <code>cents()/money()</code></li>
+            </ul>
+          </div>
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Service Layer</h3>
+            <ul class="text-sm space-y-1 list-disc pl-5">
+              <li><code>AccountingService</code> — satu pintu posting jurnal (validasi debit=kredit)</li>
+              <li><code>FifoInventoryService</code> — layer biaya FIFO (<code>inventory_cost_layers</code>)</li>
+              <li><code>PendingSaleReconciliationService</code> — antrean HPP/stok invoice <code>PENDING</code></li>
+              <li><code>OpeningBalanceService</code> — saldo awal persediaan bertahap</li>
+              <li><b>Tanpa</b> Repository pattern; controller “gemuk” (terbesar <code>SalesController</code> 1.203 baris)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="s1-arch" class="gs-card mt-4 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Cara kerja Blade + JS di project ini</h3>
+          <ul class="text-sm space-y-1 list-disc pl-5">
+            <li><b>Mayoritas form = full page reload</b> (POST → <code>redirect()</code> → flash <code>success/error</code>), tanpa framework JS.</li>
+            <li>Endpoint AJAX (JSON) yang benar-benar dipakai frontend:
+              <table class="mt-2 w-full text-xs border border-slate-200 dark:border-slate-800">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-1.5">Dipanggil dari</th><th class="p-1.5">Endpoint</th><th class="p-1.5">Kegunaan</th></tr></thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr class="gs-row"><td class="p-1.5"><code>sales/create</code>:199,240</td><td class="p-1.5"><code>GET /sales/catalog/search</code></td><td class="p-1.5">Autocomplete katalog jasa/sparepart (satu-satunya search API)</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>sales/create</code>:472</td><td class="p-1.5"><code>POST/PUT /sales/drafts[/{id}]</code></td><td class="p-1.5">Autosave draft POS (debounce 450 ms)</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>sales/create</code>:541</td><td class="p-1.5"><code>POST /sales/drafts/{id}/finish</code></td><td class="p-1.5">Selesaikan transaksi (JSON → redirect nota)</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>purchases/create</code>:352,423</td><td class="p-1.5"><code>POST/PUT /purchases/drafts…</code>, <code>…/post</code></td><td class="p-1.5">Draft &amp; posting pembelian</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>inventory/index</code>:791</td><td class="p-1.5"><code>POST /units</code></td><td class="p-1.5">Tambah master satuan tanpa reload</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>inventory/save-in-place</code>:54</td><td class="p-1.5"><code>PUT /parts/{part}</code></td><td class="p-1.5">Simpan editor harga HJ tanpa keluar dari form</td></tr>
+                  <tr class="gs-row"><td class="p-1.5"><code>accounting/adjustments</code>:220</td><td class="p-1.5"><code>POST /accounting/adjustments</code></td><td class="p-1.5">Simpan draft jurnal penyesuaian (JSON)</td></tr>
+                </tbody>
+              </table>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============ 2. DATABASE ============ -->
+      <section id="s2" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">2 · Database &amp; Relasi Tabel</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> satu nota = 1 baris di tabel induk + beberapa baris item. Stok punya “kartu riwayat” (<code>stock_movements</code>) dan “kartu modal” (layer FIFO). Semua uang akhirnya ditulis ke jurnal.</p>
+
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 mt-4">
+          <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Prinsip desain</h3>
+          <ul class="text-sm list-disc pl-5 space-y-1">
+            <li>Dokumen di-<b>denormalisasi</b>: <code>sale_items</code>/<code>purchase_items</code> menyimpan salinan <code>code</code>+<code>name</code> (riwayat aman walau master berubah/dihapus).</li>
+            <li><b>FIFO per barang</b>: <code>inventory_cost_layers</code> (source: <code>opening</code>/<code>staged_opening</code>/<code>purchase</code>/<code>sales_return</code>) dikonsumsi jadi <code>sale_item_fifo_allocations</code>.</li>
+            <li><b>Polymorphic-lite</b>: <code>journal_entries.source_type + source_id</code> (UNIQUE berpasangan) menautkan jurnal ke dokumen asal.</li>
+            <li>Nomor dokumen dari tabel <b>sequence per tahun</b> + <code>lockForUpdate</code>: <code>JL</code> (jual), <code>PB</code> (beli), <code>RJ</code> (retur jual), <code>RB</code> (retur beli), <code>AR</code> (bukti piutang), <code>BH</code> (bukti hutang) + <code>yy</code> + 7 digit.</li>
+            <li>Gate global: tabel <code>accounting_settings</code> (singleton id=1) — semua posting ditolak bila belum “Mulai pembukuan”.</li>
+          </ul>
+        </div>
+
+        <h3 id="s2-erd" class="font-bold mt-6 mb-2 text-lg">ERD Visual (Mermaid)</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-4">
+          <p class="text-xs text-slate-500">Bagian A — Operasional: Master, Stok FIFO, Penjualan/POS, Pembelian</p>
+          <div class="mermaid" data-graph="erDiagram
+    CUSTOMERS ||--o{ SALES : memesan
+    CUSTOMERS }o--o| PRICE_LISTS : tingkat harga
+    PRICE_LISTS ||--o{ PRICE_LIST_ITEMS : item
+    SUPPLIERS ||--o{ SPARE_PARTS : memasok
+    SUPPLIERS ||--o{ PURCHASES : faktur
+    CATEGORIES ||--o{ SPARE_PARTS : kelompok
+    BRANDS ||--o{ SPARE_PARTS : merek
+    SPARE_PARTS ||--o{ SPARE_PART_UNITS : satuan konversi
+    SPARE_PARTS ||--o{ STOCK_MOVEMENTS : kartu stok
+    SPARE_PARTS ||--o{ INVENTORY_COST_LAYERS : layer FIFO
+    SPARE_PARTS ||--o{ SALE_ITEMS : terjual
+    SERVICES ||--o{ SALE_ITEMS : jasa
+    SALES ||--|{ SALE_ITEMS : baris
+    SALES ||--o{ SALE_PAYMENTS : dibayar
+    SALES ||--o{ SALES_RETURNS : retur
+    SALES_RETURNS ||--|{ SALES_RETURN_ITEMS : baris
+    SALES_RETURN_ITEMS }o--|| SALE_ITEMS : merujuk
+    SALE_ITEMS ||--o{ SALE_ITEM_FIFO_ALLOCATIONS : alokasi biaya
+    SALE_ITEM_FIFO_ALLOCATIONS }o--|| INVENTORY_COST_LAYERS : menguras
+    PURCHASES ||--|{ PURCHASE_ITEMS : baris
+    PURCHASE_ITEMS ||--o| INVENTORY_COST_LAYERS : membentuk layer
+    PURCHASES ||--o{ PURCHASE_PAYMENTS : dibayar
+    PURCHASES ||--o{ PURCHASE_RETURNS : retur
+    PURCHASE_RETURNS ||--|{ PURCHASE_RETURN_ITEMS : baris
+    PURCHASE_RETURN_ITEMS }o--|| PURCHASE_ITEMS : merujuk
+    RECEIVABLE_RECEIPTS ||--|{ RECEIVABLE_RECEIPT_ITEMS : alokasi nota
+    RECEIVABLE_RECEIPT_ITEMS }o--|| SALES : nota
+    RECEIVABLE_RECEIPTS ||--o{ SALE_PAYMENTS : mengikat pembayaran
+    PAYABLE_RECEIPTS ||--|{ PAYABLE_RECEIPT_ITEMS : alokasi faktur
+    PAYABLE_RECEIPT_ITEMS }o--|| PURCHASES : faktur
+    PAYABLE_RECEIPTS ||--o{ PURCHASE_PAYMENTS : mengikat pembayaran
+
+    CUSTOMERS { bigint id PK
+      string code UK
+      string name
+      string phone
+      string vehicle_plate
+      bigint price_list_id FK }
+    SUPPLIERS { bigint id PK
+      string name
+      string phone }
+    SPARE_PARTS { bigint id PK
+      string sku UK
+      string name
+      string unit
+      int stock
+      int minimum_stock
+      decimal purchase_price
+      decimal selling_price
+      decimal hj1_to_hj5
+      bigint category_id FK
+      bigint supplier_id FK
+      bigint brand_id FK
+      bool fifo_opening_confirmed }
+    SPARE_PART_UNITS { bigint id PK
+      bigint spare_part_id FK
+      string name
+      int conversion_quantity
+      bool is_default
+      decimal hj1_to_hj5 }
+    STOCK_MOVEMENTS { bigint id PK
+      bigint spare_part_id FK
+      string type
+      int quantity
+      int stock_before
+      int stock_after
+      string reference }
+    INVENTORY_COST_LAYERS { bigint id PK
+      bigint spare_part_id FK
+      string source_type
+      bigint source_id
+      int quantity_received
+      int quantity_remaining
+      decimal value_remaining
+      datetime effective_at }
+    SERVICES { bigint id PK
+      string code UK
+      string name
+      decimal price
+      bool is_active }
+    PRICE_LISTS { bigint id PK
+      string code UK
+      bool is_default
+      bool is_active }
+    PRICE_LIST_ITEMS { bigint id PK
+      bigint price_list_id FK
+      string item_type
+      bigint spare_part_id FK
+      bigint service_id FK
+      decimal price }
+    SALES { bigint id PK
+      string number UK
+      string status
+      string payment_status
+      string stock_status
+      bigint customer_id FK
+      string payment_method
+      decimal total
+      decimal paid
+      decimal change
+      datetime finished_at
+      bigint user_id FK }
+    SALE_ITEMS { bigint id PK
+      bigint sale_id FK
+      string item_type
+      bigint service_id FK
+      bigint spare_part_id FK
+      string code
+      int quantity
+      decimal unit_price
+      decimal discount_percent
+      decimal discount_amount
+      decimal subtotal
+      decimal cost_total }
+    SALE_PAYMENTS { bigint id PK
+      bigint sale_id FK
+      bigint receivable_receipt_id FK
+      string method
+      decimal amount
+      datetime paid_at }
+    SALES_RETURNS { bigint id PK
+      string number UK
+      bigint sale_id FK
+      date return_date
+      string settlement_method
+      decimal total }
+    SALES_RETURN_ITEMS { bigint id PK
+      bigint sales_return_id FK
+      bigint sale_item_id FK
+      int quantity
+      decimal amount
+      decimal cost_total }
+    PURCHASES { bigint id PK
+      string number UK
+      string status
+      bigint supplier_id FK
+      string tax_mode
+      decimal tax_rate
+      decimal subtotal
+      decimal tax_amount
+      decimal total
+      decimal paid
+      datetime posted_at }
+    PURCHASE_ITEMS { bigint id PK
+      bigint purchase_id FK
+      bigint spare_part_id FK
+      string sku
+      int quantity
+      decimal unit_cost
+      decimal discount_percent
+      decimal discount_amount
+      decimal subtotal }
+    PURCHASE_PAYMENTS { bigint id PK
+      bigint purchase_id FK
+      bigint payable_receipt_id FK
+      string method
+      decimal amount
+      datetime paid_at }
+    RECEIVABLE_RECEIPTS { bigint id PK
+      string number UK
+      bigint customer_id FK
+      string method
+      string status
+      string bank_account_code
+      decimal total
+      datetime paid_at }
+    PAYABLE_RECEIPTS { bigint id PK
+      string number UK
+      bigint supplier_id FK
+      string method
+      string status
+      string bank_account_code
+      decimal total
+      datetime paid_at }"></div>
+
+          <p class="text-xs text-slate-500">Bagian B — Akuntansi (Ledger) &amp; penunjang</p>
+          <div class="mermaid" data-graph="erDiagram
+    CHART_OF_ACCOUNTS ||--o{ JOURNAL_LINES : dipakai
+    CHART_OF_ACCOUNTS ||--o{ CHART_OF_ACCOUNTS : parent_id induk
+    CHART_OF_ACCOUNTS ||--o{ OPERATING_EXPENSES : beban
+    JOURNAL_ENTRIES ||--|{ JOURNAL_LINES : baris
+    USERS ||--o{ JOURNAL_ENTRIES : membuat
+    USERS ||--o{ STOCK_OPNAME_DRAFTS : draft opname
+
+    CHART_OF_ACCOUNTS { bigint id PK
+      string code UK
+      string name
+      string type
+      string normal_balance
+      bool is_group
+      bool is_system
+      bool is_active
+      bigint parent_id FK }
+    JOURNAL_ENTRIES { bigint id PK
+      date entry_date
+      string reference
+      string source_type
+      bigint source_id
+      string status
+      bigint user_id FK }
+    JOURNAL_LINES { bigint id PK
+      bigint journal_entry_id FK
+      bigint account_id FK
+      decimal debit
+      decimal credit
+      string description }
+    OPERATING_EXPENSES { bigint id PK
+      date expense_date
+      bigint account_id FK
+      decimal amount
+      string payment_account }
+    ACCOUNTING_SETTINGS { bigint id PK
+      date start_date
+      datetime initialized_at
+      bigint user_id FK }
+    STOCK_OPNAME_DRAFTS { bigint id PK
+      bigint user_id FK
+      string status
+      json lines
+      text notes }
+    SETTINGS { string key PK
+      text value }"></div>
+        </div>
+
+        <h3 id="s2-tab" class="font-bold mt-6 mb-2 text-lg">Daftar Entitas Inti</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr>
+              <th class="p-2">Tabel</th><th class="p-2">PK / FK</th><th class="p-2">Kolom krusial (status · nominal · stok)</th><th class="p-2">Relasi Eloquent</th>
+            </tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800 align-top">
+              <tr class="gs-row"><td class="p-2 font-semibold">spare_parts</td><td class="p-2">id · category_id, supplier_id, brand_id</td><td class="p-2"><code>stock</code>, <code>minimum_stock</code>, <code>purchase_price</code>, <code>selling_price</code>, <code>hj1..hj5</code>, <code>fifo_opening_confirmed</code></td><td class="p-2">hasMany: units, movements, inventoryCostLayers</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">spare_part_units</td><td class="p-2">id · spare_part_id</td><td class="p-2"><code>conversion_quantity</code>, <code>is_default</code>, <code>hj1..hj5</code></td><td class="p-2">belongsTo SparePart</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">stock_movements</td><td class="p-2">id · spare_part_id</td><td class="p-2"><code>type</code> (masuk/keluar/opname/retur_jual/retur_beli), <code>quantity</code>, <code>stock_before/after</code>, <code>reference</code></td><td class="p-2">belongsTo SparePart</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">inventory_cost_layers</td><td class="p-2">id · spare_part_id; UNIQUE(source_type,source_id)</td><td class="p-2"><code>quantity_remaining</code>, <code>value_remaining</code>, <code>effective_at</code></td><td class="p-2">hasMany allocations</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">services</td><td class="p-2">id · code UK</td><td class="p-2"><code>price</code>, <code>is_active</code>, <code>duration_minutes</code></td><td class="p-2">hasMany saleItems</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">sales</td><td class="p-2">id · number UK, customer_id, user_id</td><td class="p-2"><code>status</code> draft/finished, <code>payment_status</code> UNPAID/PARTIAL/PAID, <code>stock_status</code> PENDING/POSTED, <code>total/paid/change</code>, <code>finished_at</code></td><td class="p-2">hasMany items, payments, returns</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">sale_items</td><td class="p-2">id · sale_id, service_id, spare_part_id</td><td class="p-2"><code>item_type</code> part/service, <code>quantity</code>, <code>unit_price</code>, <code>discount_percent/amount</code>, <code>subtotal</code>, <code>cost_total</code> (HPP)</td><td class="p-2">belongsTo Sale/SparePart/Service</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">sale_payments</td><td class="p-2">id · sale_id, receivable_receipt_id</td><td class="p-2"><code>method</code>, <code>amount</code>, <code>paid_at</code></td><td class="p-2">belongsTo Sale, ReceivableReceipt</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">sale_item_fifo_allocations</td><td class="p-2">id · sale_item_id, inventory_cost_layer_id</td><td class="p-2"><code>quantity</code>, <code>cost_total</code></td><td class="p-2">jembatan HPP FIFO per baris jual</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">sales_returns (+items, +fifo_alloc)</td><td class="p-2">id · number UK, sale_id; item→sale_item_id</td><td class="p-2"><code>settlement_method</code> cash/receivable, <code>total</code>, item.<code>cost_total</code></td><td class="p-2">belongsTo Sale; items merujuk sale_items</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">purchases</td><td class="p-2">id · number UK, supplier_id, user_id</td><td class="p-2"><code>status</code> draft/posted, <code>tax_mode</code> exclude/include/non_ppn, <code>tax_rate</code> 11, <code>subtotal/tax_amount/total/paid</code>, <code>posted_at</code></td><td class="p-2">hasMany items, payments, returns</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">purchase_items</td><td class="p-2">id · purchase_id, spare_part_id</td><td class="p-2"><code>quantity</code>, <code>unit_cost</code>, <code>discount_percent/amount</code>, <code>subtotal</code></td><td class="p-2">sumber layer FIFO saat posting</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">purchase_payments</td><td class="p-2">id · purchase_id, payable_receipt_id</td><td class="p-2"><code>method</code>, <code>amount</code>, <code>paid_at</code></td><td class="p-2">belongsTo Purchase</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">purchase_returns (+items)</td><td class="p-2">id · number UK, purchase_id; item→purchase_item_id</td><td class="p-2"><code>settlement_method</code> supplier_credit/refund_due, <code>subtotal/tax_amount/total</code></td><td class="p-2">belongsTo Purchase</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">receivable_receipts (+items)</td><td class="p-2">id · number UK, customer_id; item→sale_id</td><td class="p-2"><code>status</code> draft/posted, <code>bank_account_code</code>, <code>total</code>, <code>paid_at</code></td><td class="p-2">hasMany payments (sale_payments), items</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">payable_receipts (+items)</td><td class="p-2">id · number UK, supplier_id; item→purchase_id</td><td class="p-2"><code>status</code>, <code>bank_account_code</code>, <code>total</code>, <code>paid_at</code></td><td class="p-2">hasMany payments (purchase_payments), items</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">customers</td><td class="p-2">id · code UK, price_list_id</td><td class="p-2"><code>vehicle_plate/color/year</code></td><td class="p-2">hasMany sales; belongsTo PriceList</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">chart_of_accounts</td><td class="p-2">id · code UK(8 digit), parent_id (self-ref)</td><td class="p-2"><code>type</code> asset/…/expense, <code>normal_balance</code>, <code>is_group</code>, <code>is_system</code>, <code>is_active</code></td><td class="p-2">hasMany lines, children</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">journal_entries</td><td class="p-2">id · UNIQUE(source_type,source_id), user_id</td><td class="p-2"><code>status</code> draft/posted, <code>entry_date</code>, <code>reference</code></td><td class="p-2">hasMany lines</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">journal_lines</td><td class="p-2">id · journal_entry_id, account_id</td><td class="p-2"><code>debit</code>, <code>credit</code></td><td class="p-2">belongsTo Entry, Account (restrictOnDelete)</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">operating_expenses</td><td class="p-2">id · account_id, user_id</td><td class="p-2"><code>amount</code>, <code>payment_account</code> (11000000/11100000)</td><td class="p-2">→ jurnal source <code>expense</code></td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">accounting_settings</td><td class="p-2">singleton id=1</td><td class="p-2"><code>start_date</code>, <code>initialized_at</code></td><td class="p-2">gate semua posting</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">settings (KV)</td><td class="p-2">key string PK</td><td class="p-2"><code>hj1_name..hj5_name</code> (label tingkat harga)</td><td class="p-2"><code>Setting::hjPriceNames()</code></td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">stock_opname_drafts</td><td class="p-2">id · user_id</td><td class="p-2"><code>status</code>, <code>lines</code> JSON</td><td class="p-2">⚠ controller-nya belum ada</td></tr>
+              <tr class="gs-row"><td class="p-2 font-semibold">*_number_sequences (6 tabel)</td><td class="p-2">year PK</td><td class="p-2"><code>last_number</code> → JL/PB/RJ/RB/AR/BH</td><td class="p-2">generator nomor dokumen</td></tr>
+              <tr><td class="p-2 font-semibold text-slate-400">users, sessions, cache, jobs, password_reset_tokens</td><td class="p-2 text-slate-400" colspan="3">bawaan Laravel — diabaikan</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3 id="s2-coa" class="font-bold mt-6 mb-2 text-lg">Kode COA Sistem (hardcoded di kode PHP)</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Kode</th><th class="p-2">Akun</th><th class="p-2">Tipe</th><th class="p-2">Dipakai otomatis oleh</th></tr></thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr class="gs-row"><td class="p-2 font-mono">11000000</td><td class="p-2">Kas</td><td class="p-2">asset</td><td class="p-2">Penerimaan tunai (POS, bayar utang, refund retur)</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">11100000</td><td class="p-2">Bank</td><td class="p-2">asset</td><td class="p-2">transfer/qris/gojek/debit/ovo/dana; bukti transfer wajib kode ini</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">11200000</td><td class="p-2">Piutang pelanggan</td><td class="p-2">asset</td><td class="p-2">Penjualan kredit, pelunasan piutang</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">11300000</td><td class="p-2">Piutang retur pembelian</td><td class="p-2">asset</td><td class="p-2">Retur beli settlement <code>refund_due</code></td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">12000000</td><td class="p-2">Persediaan barang</td><td class="p-2">asset</td><td class="p-2">Pembelian, HPP (kredit), retur jual (debit)</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">13000000</td><td class="p-2">PPN masukan</td><td class="p-2">asset</td><td class="p-2">Pembelian ber-PPN</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">21000000</td><td class="p-2">Utang supplier</td><td class="p-2">liability</td><td class="p-2">Pembelian kredit, pembayaran utang</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">22000000 / 23000000</td><td class="p-2">PPN Keluaran / Utang Komisi</td><td class="p-2">liability</td><td class="p-2">disediakan migrasi (belum diposting otomatis)</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">31000000 / 39000000</td><td class="p-2">Modal pemilik / Ekuitas saldo awal</td><td class="p-2">equity</td><td class="p-2">Saldo awal (<code>SALDO-AWAL</code> / <code>OPEN-{sku}</code>)</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">41000000 / 41100000</td><td class="p-2">Pendapatan barang / jasa</td><td class="p-2">revenue</td><td class="p-2"><code>recordSale()</code> split per item_type</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">41900000</td><td class="p-2">Retur penjualan</td><td class="p-2">contra_revenue</td><td class="p-2"><code>ReturnController@storeSale</code></td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">51000000</td><td class="p-2">HPP Penjualan Barang (FIFO)</td><td class="p-2">expense</td><td class="p-2"><code>recordSaleCost()</code></td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">51100000</td><td class="p-2">Beban Jasa / Komisi Mekanik</td><td class="p-2">expense</td><td class="p-2">ikut perhitungan laba rugi</td></tr>
+              <tr class="gs-row"><td class="p-2 font-mono">61000000 / 62000000</td><td class="p-2">Biaya operasional / Kerugian penyesuaian</td><td class="p-2">expense</td><td class="p-2">BOP manual; 62000000 dikunci dari form biaya</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ============ 3. ROUTING ============ -->
+      <section id="s3" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">3 · Peta Routing &amp; Controller</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> tabel-tabel di bawah cuma daftar “tombol → fungsi → tabel DB”. Mau ubah perilaku fitur? Cari URL/routenya di sini dulu, baru buka controller-nya.</p>
+        <p class="text-sm text-slate-500 mt-2">Sumber: <code>routes/web.php</code> (124 baris, semua dalam middleware <code>auth</code>; hanya login di <code>guest</code>). Baris merah 🔴 = route menuju method yang <b>tidak ada</b> di controller (fatal saat dibuka).</p>
+
+        <h3 id="s3-auth" class="font-bold mt-5 mb-2">🔐 Auth</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /login</code></td><td class="p-2">AuthController@create</td><td class="p-2">auth/login</td><td class="p-2">—</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /login</code> (throttle 10/mnt)</td><td class="p-2">AuthController@store</td><td class="p-2">auth/login</td><td class="p-2">Auth::attempt + session</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /logout</code></td><td class="p-2">AuthController@destroy</td><td class="p-2">partials/sidebar</td><td class="p-2">hapus session</td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-master" class="font-bold mt-5 mb-2">🗂 Master: Customer · Supplier · Kategori · Satuan · Merek · Multi-Harga · Jasa</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /customers</code>, <code>PUT|DELETE /customers/{c}</code></td><td class="p-2">CustomerController@index|store|update|destroy</td><td class="p-2">customers/index</td><td class="p-2">CRUD customers (auto kode <code>CUS-000001</code>)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /suppliers</code>, <code>PUT|DELETE /suppliers/{s}</code></td><td class="p-2">SupplierController@…</td><td class="p-2">suppliers/index</td><td class="p-2">CRUD suppliers (delete diblokir jika ada purchases)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /categories</code>, <code>PUT|DELETE /categories/{c}</code></td><td class="p-2">CategoryController@…</td><td class="p-2">categories/index</td><td class="p-2">CRUD categories (name unique)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /units</code>, <code>PUT|DELETE /units/{u}</code></td><td class="p-2">InventoryController@units|storeMasterUnit|updateMasterUnit|destroyMasterUnit</td><td class="p-2">inventory/units</td><td class="p-2">CRUD master_units</td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /brands</code>, <code>PUT|DELETE /brands/{b}</code></td><td class="p-2">InventoryController@storeBrand|updateBrand|destroyBrand 🔴</td><td class="p-2">inventory/index (modal)</td><td class="p-2">CRUD brands — <b>method hilang</b></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /pricing</code>, <code>PUT /pricing/{pl}</code>, <code>POST /pricing/{pl}/items</code></td><td class="p-2">PriceListController@index|store|update|updateItem</td><td class="p-2">pricing/index</td><td class="p-2">CRUD price_lists; upsert price_list_items</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /services</code>, <code>PUT|DELETE /services/{sv}</code></td><td class="p-2">SalesController@storeService|updateService|destroyService</td><td class="p-2">sales/index (modal)</td><td class="p-2">CRUD services; dipakai di transaksi → cukup <code>is_active=false</code></td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-inv" class="font-bold mt-5 mb-2">📦 Inventori / Stok</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /</code></td><td class="p-2">InventoryController@index</td><td class="p-2">inventory/index</td><td class="p-2">dashboard + list spare_parts + mutasi terakhir</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /parts</code></td><td class="p-2">InventoryController@store</td><td class="p-2">inventory/index</td><td class="p-2">INSERT spare_parts + stock_movements “Saldo awal”; <code>selling_price=hj1</code></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>PUT /parts/{part}</code></td><td class="p-2">InventoryController@update</td><td class="p-2">inventory/index (save-in-place)</td><td class="p-2">UPDATE spare_parts (JSON bila fetch)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>DELETE /parts/{part}</code></td><td class="p-2">InventoryController@destroy</td><td class="p-2">inventory/index</td><td class="p-2">DELETE spare_parts (diblokir jika ada movements)</td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /parts/{part}/units</code>, <code>DELETE /parts/{part}/units/{unit}</code></td><td class="p-2">InventoryController@storeUnit|destroyUnit 🔴</td><td class="p-2">inventory/index</td><td class="p-2">CRUD spare_part_units — <b>method hilang</b></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /parts/{part}/movements</code></td><td class="p-2">InventoryController@storeMovement</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE spare_parts.stock + INSERT stock_movements (<code>masuk/keluar/opname</code>; opname = set stok absolut). <b>Tanpa layer FIFO &amp; tanpa jurnal</b></td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /inventory/opening-balances/{part}</code></td><td class="p-2">InventoryController@storeOpeningBalance 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">OpeningBalanceService::record — <b>service ada, method controller hilang</b></td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>GET|POST /stock-opname</code></td><td class="p-2">InventoryController@opname|storeOpname 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">stock_opname_drafts (JSON) — <b>method hilang</b></td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /stock-opname-drafts/{d}/process</code>, <code>DELETE /stock-opname-drafts/{d}</code></td><td class="p-2">InventoryController@processOpnameDraft|destroyOpnameDraft 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">— <b>method hilang</b></td></tr>
+            <tr class="gs-row gs-missing"><td class="p-2"><code>PUT /settings/hj-names</code></td><td class="p-2">InventoryController@updateHjNames 🔴</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE settings (label HJ1–HJ5) — <b>method hilang</b></td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-pur" class="font-bold mt-5 mb-2">🛒 Pembelian &amp; Hutang</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /purchases</code> · <code>/purchases/create</code> · <code>/purchases/{p}/edit</code> · <code>/purchases/{p}</code></td><td class="p-2">PurchaseController@index|create|editDraft|show</td><td class="p-2">purchases/index · create · show</td><td class="p-2">read</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /purchases/drafts</code>, <code>PUT /purchases/drafts/{p}</code></td><td class="p-2">PurchaseController@storeDraft|updateDraft</td><td class="p-2">purchases/create</td><td class="p-2">UPSERT purchases(status=draft, nomor <code>PB</code>) + items (delete-all + recreate); PPN 11%</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>DELETE /purchases/drafts/{p}</code></td><td class="p-2">PurchaseController@destroyDraft</td><td class="p-2">purchases/index</td><td class="p-2">DELETE draft saja</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /purchases/drafts/{p}/post</code></td><td class="p-2">PurchaseController@post</td><td class="p-2">purchases/create</td><td class="p-2">status→posted, <b>layer FIFO masuk</b>, stock += qty, stock_movements <code>masuk</code>, purchase_payments, <b>jurnal purchase</b>, lalu rekonsiliasi antrean sale PENDING per barang</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /purchases/{p}/payments</code> &amp; <code>POST /debts/{p}/payments</code></td><td class="p-2">PurchaseController@storePayment</td><td class="p-2">purchases/show · purchases/debts</td><td class="p-2">INSERT purchase_payments + jurnal (21000000 ↔ kas/bank)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /debts</code> · <code>/debts/suppliers/{s}</code></td><td class="p-2">PayableController@index|card</td><td class="p-2">purchases/debt-summary · debt-card</td><td class="p-2">agregat kartu hutang (query periode)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /debts/create</code>, <code>POST /debts/receipts</code>, <code>GET /debts/{r}/edit</code>, <code>PUT /debts/{r}</code>, <code>DELETE /debts/{r}</code></td><td class="p-2">PayableController@create|store|edit|update|destroy</td><td class="p-2">purchases/payable-receipts</td><td class="p-2">bukti bayar hutang <code>BH…</code> (draft/posted) + payable_receipt_items + purchase_payments + jurnal; delete = balikin <code>paid</code> + hapus jurnal</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /debts/receipts</code></td><td class="p-2">PayableController@receipts</td><td class="p-2">purchases/payable-receipts (list)</td><td class="p-2">read</td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-pos" class="font-bold mt-5 mb-2">🧾 Kasir / POS &amp; Piutang</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /sales</code></td><td class="p-2">SalesController@index</td><td class="p-2">sales/index</td><td class="p-2">list + CRUD jasa + jumlah invoice PENDING</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /sales/catalog/search</code></td><td class="p-2">SalesController@searchCatalog</td><td class="p-2">— (JSON)</td><td class="p-2">read services + spare_parts; harga → price list customer</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /sales/create</code> · <code>/sales/{s}/edit</code></td><td class="p-2">SalesController@create|editDraft</td><td class="p-2">sales/create</td><td class="p-2">read; draft di-load sebagai <code>initialItems</code></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /sales/drafts</code>, <code>PUT /sales/drafts/{s}</code></td><td class="p-2">SalesController@storeDraft|updateDraft</td><td class="p-2">sales/create (autosave)</td><td class="p-2">UPSERT sales(status=draft, nomor <code>JL</code>) + items; harga final = HJ1–5 → price list → default</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>DELETE /sales/drafts/{s}</code></td><td class="p-2">SalesController@destroyDraft</td><td class="p-2">sales/index</td><td class="p-2">DELETE draft saja</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /sales/drafts/{s}/finish</code></td><td class="p-2">SalesController@finish</td><td class="p-2">sales/create (dialog bayar)</td><td class="p-2">status→finished + payment_status + sale_payments + <b>jurnal sale</b> + rekonsiliasi stok/HPP FIFO</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /sales/{s}</code></td><td class="p-2">SalesController@show</td><td class="p-2">sales/show</td><td class="p-2">nota; <code>returnable</code> hanya jika POSTED + jurnal ada</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /sales/pending-stock</code>, <code>POST /sales/{s}/reconcile-stock</code></td><td class="p-2">SalesController@pendingStock|reconcileStock</td><td class="p-2">sales/pending_stock</td><td class="p-2">PendingSaleReconciliationService: FIFO consume + stok keluar + jurnal HPP</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /receivables</code> · <code>/receivables/customers/{c}</code></td><td class="p-2">SalesController@receivables|receivableCustomerCard</td><td class="p-2">sales/receivable-summary · receivable-card</td><td class="p-2">agregat piutang per customer (3 sumber: sales, sale_payments, returns receivable)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /receivables/create</code>, <code>POST /receivables</code>, <code>GET /receivables/{r}/edit</code>, <code>PUT /receivables/{r}</code>, <code>DELETE /receivables/{r}</code></td><td class="p-2">SalesController@createReceivableReceipt|storeReceivableReceipt|editReceivableReceipt|updateReceivableReceipt|destroyReceivableReceipt</td><td class="p-2">sales/receivables</td><td class="p-2">bukti piutang <code>AR…</code> + sale_payments + jurnal; delete = rollback paid + hapus jurnal</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /receivables/receipts</code></td><td class="p-2">SalesController@receivableReceipts</td><td class="p-2">sales/receivables (list)</td><td class="p-2">read</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /receivables/{sale}/payments</code></td><td class="p-2">SalesController@storeReceivablePayment</td><td class="p-2">sales/receivable-card</td><td class="p-2">sale_payments tunggal + jurnal (kas ↔ 11200000)</td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-ret" class="font-bold mt-5 mb-2">↩️ Retur</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /returns/sales</code> · <code>/returns/purchases</code></td><td class="p-2">ReturnController@salesIndex|purchasesIndex</td><td class="p-2">returns/sales_index · purchases_index</td><td class="p-2">daftar dokumen eligible (POSTED + jurnal ada)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /sales/{s}/returns/create</code>, <code>POST /sales/{s}/returns</code></td><td class="p-2">ReturnController@createSale|storeSale</td><td class="p-2">returns/sales_create</td><td class="p-2">nomor <code>RJ</code>; alokasi ulang FIFO per retur; stok <code>retur_jual</code> (+); jurnal 41900000 ↔ kas/piutang + 12000000 ↔ 51000000</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /purchases/{p}/returns/create</code>, <code>POST /purchases/{p}/returns</code></td><td class="p-2">ReturnController@createPurchase|storePurchase</td><td class="p-2">returns/purchases_create</td><td class="p-2">nomor <code>RB</code>; <code>returnPurchaseLayer</code> (kurangi layer), stok <code>retur_beli</code> (−); jurnal utang/piutang ↔ 12000000 + 13000000</td></tr>
+          </tbody></table>
+        </div>
+
+        <h3 id="s3-acc" class="font-bold mt-5 mb-2">📊 Akuntansi / Ledger</h3>
+        <div class="gs-card overflow-x-auto bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-xs"><thead class="bg-slate-50 dark:bg-slate-800 text-left"><tr><th class="p-2">Method &amp; URL</th><th class="p-2">Controller@method</th><th class="p-2">Blade</th><th class="p-2">Aksi DB</th></tr></thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting</code></td><td class="p-2">AccountingController@index</td><td class="p-2">accounting/index</td><td class="p-2">read COA tree</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/setup</code>, <code>POST /accounting/opening</code></td><td class="p-2">AccountingController@setup|storeOpeningBalances</td><td class="p-2">accounting/setup</td><td class="p-2">SEKALI: jurnal <code>SALDO-AWAL</code> + layer FIFO <code>opening</code> + accounting_settings</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /accounting/accounts</code>, <code>PUT /accounting/accounts/{a}</code></td><td class="p-2">AccountingController@storeAccount|updateAccount</td><td class="p-2">accounting/index</td><td class="p-2">INSERT/UPDATE chart_of_accounts (kode 8 digit)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /accounting/expenses</code></td><td class="p-2">AccountingController@expenses|storeExpense</td><td class="p-2">accounting/expenses</td><td class="p-2">INSERT operating_expenses + jurnal <code>BOP-*</code></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/adjustments</code> (+create/edit), <code>POST /accounting/adjustments</code>, <code>POST …/{a}/post</code>, <code>DELETE …/{a}</code></td><td class="p-2">AccountingController@adjustments|createAdjustment|storeAdjustment|editAdjustment|postAdjustment|destroyAdjustment</td><td class="p-2">accounting/adjustments(_index)</td><td class="p-2">journal_entries <code>source_type=adjustment</code>, status draft↔posted (hanya draft bisa diedit/dihapus)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/reports</code></td><td class="p-2">AccountingController@reports</td><td class="p-2">— (redirect)</td><td class="p-2">→ profit-loss</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/reports/profit-loss</code></td><td class="p-2">AccountingController@profitLoss</td><td class="p-2">accounting/profit_loss</td><td class="p-2">agregat journal_lines (posted)</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/reports/balance-sheet</code></td><td class="p-2">AccountingController@balanceSheetReport</td><td class="p-2">accounting/balance_sheet</td><td class="p-2">agregat + laba berjalan</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/ledger</code></td><td class="p-2">AccountingController@ledger</td><td class="p-2">accounting/ledger</td><td class="p-2">buku besar per akun + saldo berjalan</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET /accounting/trial-balance</code></td><td class="p-2">AccountingController@trialBalance</td><td class="p-2">accounting/trial_balance</td><td class="p-2">neraca saldo (opening/period/closing)</td></tr>
+          </tbody></table>
+        </div>
+      </section>
+
+      <!-- ============ 4. FLOWS ============ -->
+      <section id="s4" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">4 · Bedah Alur Bisnis Krusial</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> polanya selalu sama — <b>draft dulu</b> (aman, belum mengubah apa pun) → <b>finish/post</b> (di sinilah stok &amp; jurnal baru bergerak) → retur = pembatalan parsial. Ketiga diagram di bawah adalah versi detail dari pola itu.</p>
+
+        <h3 id="s4-pos" class="font-bold mt-5 mb-2">a. Transaksi POS — dari klik sampai lunas</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <ol class="text-sm list-decimal pl-5 space-y-1.5">
+            <li><b>Blade <code>sales/create</code></b> menyimpan item di array JS (<code>items</code>, dari <code>@json($initialItems)</code>); UI menghitung total untuk display via <code>Intl.NumberFormat</code>.</li>
+            <li>Ketik kode/nama → <code>fetch GET /sales/catalog/search</code> (controller mengembalikan harga dari <code>PriceListItem</code> customer bila ada, fallback harga katalog).</li>
+            <li>Item ditambah → autosave <b>debounce 450 ms</b> → <code>POST /sales/drafts</code> (atau <code>PUT /sales/drafts/{id}</code>). Body hanya <code>type,id,quantity,discount_percent</code> — <b>harga dihitung ulang di server</b> (<code>persistDraft</code>): <code>price_level</code>→<code>hj1..hj5</code> → price list → default; semua dikonversi ke sen.</li>
+            <li><code>persistDraft</code> (dalam <code>DB::transaction</code> + <code>lockForUpdate</code> spare_parts/services): nomor <code>JL{yy}{7digit}</code> dari <code>sales_number_sequences</code>; simpan <code>Sale(status=draft)</code> lalu <b>hapus &amp; buat ulang semua</b> <code>sale_items</code>.</li>
+            <li>Klik <b>Selesaikan</b> → dialog bayar → <code>fetch POST /sales/drafts/{id}/finish</code> → <code>finish()</code>:
+              <ul class="list-disc pl-5 mt-1">
+                <li>Wajib <code>AccountingSetting</code> ada (sudah setup pembukuan) &amp; item ≥ 1.</li>
+                <li>Validasi metode: <code>cash</code> → bayar ≥ total (kembalian dihitung); <code>credit</code> → bayar ≤ total (sisa jadi piutang); non-tunai → bayar == total.</li>
+                <li><code>status=finished</code>, <code>payment_status</code> UNPAID/PARTIAL/PAID, <b><code>stock_status=PENDING</code></b>, <code>finished_at=now()</code>.</li>
+                <li>INSERT <code>sale_payments</code> (tunai: amount = total; kembalian tidak dicatat sebagai payment).</li>
+                <li><code>AccountingService::recordSale()</code> → jurnal: <b>D</b> kas/bank + <b>D</b> 11200000 (sisa kredit) | <b>K</b> 41000000 (barang) + <b>K</b> 41100000 (jasa).</li>
+                <li><code>PendingSaleReconciliationService::reconcile()</code> langsung dicoba (lihat alur b).</li>
+              </ul>
+            </li>
+            <li>Redirect → nota <code>sales/show</code>. Pelunasan piutang setelahnya via <code>/receivables</code> (bukti <code>AR…</code> atau payment tunggal) → jurnal kas ↔ 11200000 + update <code>paid</code>/<code>payment_status</code>.</li>
+          </ol>
+          <div class="mermaid mt-3" data-graph="flowchart TD
+    A[&quot;Blade sales/create + Vanilla JS&lt;br&gt;array items di memori&quot;] -->|&quot;ketik kode / nama&quot;| B[&quot;fetch GET /sales/catalog/search&lt;br&gt;harga: price list customer&quot;]
+    B --> C[&quot;Tambah baris item&lt;br&gt;qty + diskon %&quot;]
+    C -->|&quot;debounce 450 ms&quot;| D[&quot;fetch POST/PUT /sales/drafts&lt;br&gt;body: type,id,qty,diskon&quot;]
+    D --> E[&quot;persistDraft: transaction + lockForUpdate&lt;br&gt;nomor JL yy+7digit via sales_number_sequences&lt;br&gt;harga dihitung server: HJ1-5 / price list&lt;br&gt;Sale draft + sale_items delete &amp; recreate&quot;]
+    E --> F[&quot;Klik Selesaikan → dialog pembayaran&lt;br&gt;cash / credit / qris / transfer / dll&quot;]
+    F --> G[&quot;fetch POST /sales/drafts/id/finish&quot;]
+    G --> H[&quot;finish(): lock sale + validasi AccountingSetting&lt;br&gt;cash: bayar &gt;= total, kembalian dihitung&lt;br&gt;credit: bayar &lt;= total, sisa jadi piutang&lt;br&gt;non-tunai: bayar == total&quot;]
+    H --> I[&quot;sales.status=finished&lt;br&gt;payment_status=UNPAID/PARTIAL/PAID&lt;br&gt;stock_status=PENDING&lt;br&gt;INSERT sale_payments&quot;]
+    I --> J[&quot;AccountingService.recordSale&lt;br&gt;D Kas/Bank + D 11200000&lt;br&gt;K 41000000 barang + K 41100000 jasa&quot;]
+    I --> K{&quot;reconcile: layer FIFO cukup dan&lt;br&gt;tidak ada invoice PENDING lebih lama?&quot;}
+    K -->|&quot;ya&quot;| L[&quot;FIFO consume → cost_total&lt;br&gt;stok keluar + stock_movements&lt;br&gt;jurnal HPP D 51000000 K 12000000&lt;br&gt;stock_status=POSTED&quot;]
+    K -->|&quot;belum&quot;| M[&quot;Masuk antrean /sales/pending-stock&lt;br&gt;direkonsiliasi setelah stok masuk&quot;]
+    L --> N[&quot;Nota sales/show&lt;br&gt;siap retur &amp; lunas via /receivables&quot;]
+    M --> N"></div>
+        </div>
+
+        <h3 id="s4-stok" class="font-bold mt-6 mb-2">b. Mutasi Stok (masuk &amp; keluar)</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <ul class="text-sm list-disc pl-5 space-y-1.5">
+            <li><b>Barang masuk (posting pembelian)</b> — <code>PurchaseController@post</code>: per baris → <code>FifoInventoryService::receive()</code> membuat <code>inventory_cost_layers</code> (nilai = subtotal baris dialokasikan proporsional, baris terakhir menyerap pembulatan) → <code>spare_parts.stock += qty</code> + <code>stock_movements</code> <code>masuk</code> (ref <code>PB…</code>) → setelah commit, <code>reconcilePendingForPart()</code> menguras antrean invoice PENDING untuk barang tsb.</li>
+            <li><b>Barang keluar (penjualan)</b> — <b>tidak pernah saat draft</b>; hanya saat rekonsiliasi (<code>reconcile()</code>): syarat <code>fifo_opening_confirmed</code>, stok cukup, layer FIFO efektif ≤ <code>finished_at</code> cukup, dan <b>tidak ada invoice PENDING lebih lama</b> untuk barang yang sama (menjaga urutan FIFO). Lalu <code>consume()</code>: kurangi layer + catat <code>sale_item_fifo_allocations</code> + <code>cost_total</code> baris; stok keluar + <code>stock_movements</code> <code>keluar</code> (ref <code>JL…</code>); <code>stock_status=POSTED</code>; jurnal HPP.</li>
+            <li><b>Retur</b>: <code>retur_jual</code> — barang masuk lagi, layer baru dibentuk dari <code>cost_total</code> alokasi asli (<code>receive</code> source <code>sales_return</code>). <code>retur_beli</code> — <code>returnPurchaseLayer()</code> mengurangi layer pembelian sumber, stok keluar.</li>
+            <li><b>Manual</b> — <code>InventoryController@storeMovement</code> (<code>masuk/keluar/opname</code>): hanya mengubah <code>stock</code> + kartu mutasi. <b>Tidak membuat layer FIFO &amp; tidak membuat jurnal</b> → sumber utama stok vs layer berbeda.</li>
+            <li><b>Saldo awal bertahap</b> — <code>OpeningBalanceService::record()</code>: stok tanpa layer dilapiskan + konfirmasi <code>fifo_opening_confirmed</code> + jurnal <code>OPEN-{sku}</code> (D 12000000 / K 39000000).</li>
+          </ul>
+          <div class="mermaid mt-3" data-graph="flowchart TD
+    subgraph MASUK[&quot;BARANG MASUK&quot;]
+      P1[&quot;Draft pembelian&lt;br&gt;POST/PUT /purchases/drafts&quot;] --> P2[&quot;POST /purchases/drafts/id/post&quot;]
+      P2 --> P3[&quot;FifoInventoryService.receive&lt;br&gt;layer FIFO per baris&lt;br&gt;proporsional, baris akhir kunci pembulatan&quot;]
+      P3 --> P4[&quot;spare_parts.stock += qty&lt;br&gt;stock_movements masuk ref PB&quot;]
+      P4 --> P5[&quot;jurnal: D 12000000 + D 13000000 PPN&lt;br&gt;K Kas/Bank + K 21000000 utang&quot;]
+      P5 --> P6[&quot;reconcilePendingForPart&lt;br&gt;uras antrean invoice PENDING&quot;]
+    end
+    subgraph KELUAR[&quot;BARANG KELUAR - SALE&quot;]
+      S1[&quot;invoice finish → stock_status=PENDING&quot;] --> S2{&quot;reconcile: fifo_opening_confirmed,&lt;br&gt;stok cukup, layer cukup,&lt;br&gt;tidak ada PENDING lebih lama?&quot;}
+      S2 -->|&quot;ya&quot;| S3[&quot;consume(): kurangi layer&lt;br&gt;+ sale_item_fifo_allocations + cost_total&quot;]
+      S3 --> S4[&quot;stok keluar + stock_movements keluar ref JL&lt;br&gt;stock_status=POSTED + jurnal HPP&quot;]
+      S2 -->|&quot;tidak&quot;| S5[&quot;tetap PENDING di /sales/pending-stock&quot;]
+    end
+    subgraph MANUAL[&quot;MANUAL / RETUR&quot;]
+      M1[&quot;POST /parts/id/movements&lt;br&gt;masuk/keluar/opname&quot;] --> M2[&quot;ubah stock + kartu mutasi&lt;br&gt;TANPA layer FIFO &amp; TANPA jurnal&quot;]
+      R1[&quot;Retur jual RJ&quot;] --> R2[&quot;stok masuk + layer dari&lt;br&gt;cost alokasi asli&quot;]
+      R3[&quot;Retur beli RB&quot;] --> R4[&quot;returnPurchaseLayer: layer berkurang&lt;br&gt;stok keluar&quot;]
+    end"></div>
+        </div>
+
+        <h3 id="s4-led" class="font-bold mt-6 mb-2">c. Pencatatan Keuangan / Ledger</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <ul class="text-sm list-disc pl-5 space-y-1.5">
+            <li><b>Tidak ada hitungan manual</b> — semua nominal di laporan berasal dari <code>journal_lines</code> yang dibuat otomatis.</li>
+            <li>Satu pintu: <code>AccountingService::post()</code> — wajib seimbang (debit == kredit, ≥2 baris), hanya akun detail aktif, buat <code>journal_entries</code> (UNIQUE <code>source_type+source_id</code>, <code>status=posted</code>) + <code>journal_lines</code>.</li>
+            <li><code>source_type</code> yang dipakai: <code>opening</code> (SALDO-AWAL), <code>opening_stock</code> (OPEN-{sku}), <code>sale</code>, <code>sale_cogs</code>, <code>purchase</code>, <code>sale_payment</code> (PBYR-*), <code>receivable_receipt</code> (AR…), <code>purchase_payment</code> (BAYAR-*), <code>payable_receipt</code> (BH…), <code>sales_return</code> (RJ…), <code>purchase_return</code> (RB…), <code>expense</code> (BOP-*), <code>adjustment</code> (ADJ-*).</li>
+            <li>Laporan membaca agregat <code>journal_lines ⋈ journal_entries</code> dengan <b><code>status='posted'</code> saja</b>: buku besar (saldo berjalan × <code>normal_balance</code>), neraca saldo, laba rugi (pendapatan − kontra − COA COGS 51000000/51100000 − beban operasional), neraca (ekuitas + laba berjalan).</li>
+            <li>Prasyarat: setup saldo awal (<code>/accounting/setup</code>) — membuat <code>accounting_settings</code> id=1 + jurnal <code>SALDO-AWAL</code> + layer FIFO pembuka. Semua posting transaksi menolak bila belum ada.</li>
+            <li>Pembatalan: menghapus bukti AR/BH menghapus jurnal &amp; payment-nya lalu menghitung ulang <code>paid</code>/<code>payment_status</code>; jurnal penyesuaian hanya bisa dihapus/diedit saat <code>draft</code>.</li>
+          </ul>
+          <div class="mermaid mt-3" data-graph="flowchart LR
+    A[&quot;Dokumen bisnis:&lt;br&gt;sale / purchase / retur / payment / expense&quot;] --> B[&quot;AccountingService.post()&lt;br&gt;validasi debit == kredit&lt;br&gt;akun detail aktif&quot;]
+    B --> C[&quot;journal_entries&lt;br&gt;status=posted, unique source_type+source_id&quot;]
+    C --> D[&quot;journal_lines: debit/kredit per COA&quot;]
+    D --> E[&quot;Ledger /accounting/ledger&lt;br&gt;saldo berjalan per akun&quot;]
+    D --> F[&quot;Neraca saldo /trial-balance&quot;]
+    D --> G[&quot;Laba rugi /profit-loss&lt;br&gt;revenue - retur - HPP - beban&quot;]
+    D --> H[&quot;Neraca /balance-sheet&lt;br&gt;ekuitas + laba berjalan&quot;]
+    S[&quot;Prasyarat: accounting_settings (setup sekali)&lt;br&gt;+ saldo awal SALDO-AWAL + layer FIFO pembuka&quot;] -.-> A"></div>
+        </div>
+      </section>
+
+      <!-- ============ 5. GOTCHAS ============ -->
+      <section id="s5" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">5 · Catatan Penting &amp; Potensi Jebakan</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> daftar “hati-hati sebelum utak-atik”. Tidak perlu hafal — cukup ingat yang merah/oranye, sisanya boleh dibaca ulang saat kejadian.</p>
+        <div class="grid md:grid-cols-2 gap-3 mt-4" id="gotchas">
+          <div class="gs-card bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg p-4">
+            <p class="font-bold text-red-700 dark:text-red-400 text-sm">🔴 1. 11 route mengarah ke method yang TIDAK ADA di <code>InventoryController</code></p>
+            <p class="text-sm mt-1"><code>storeUnit</code>, <code>destroyUnit</code>, <code>storeOpeningBalance</code>, <code>opname</code>, <code>storeOpname</code>, <code>processOpnameDraft</code>, <code>destroyOpnameDraft</code>, <code>storeBrand</code>, <code>updateBrand</code>, <code>destroyBrand</code>, <code>updateHjNames</code> — error fatal saat URL dibuka, padahal view (<code>inventory/opname</code>), migrasi (<code>stock_opname_drafts</code>, <code>brands</code>, <code>spare_part_units</code>), dan <code>OpeningBalanceService</code> sudah ada. Fitur Stok Opname, satuan per part, merek, dan label HJ saat ini mati.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 2. Kode COA hardcoded di banyak tempat</p>
+            <p class="text-sm mt-1">String <code>'11000000'</code>, <code>'11200000'</code>, dst. tersebar di controller/service, termasuk validasi <code>Rule::in(['11100000'])</code> (bank bukti AR) dan daftar exclude akun biaya <code>['51000000','51100000','62000000']</code>. Mengganti kode COA di DB ⇒ posting/reporting rusak. Kode wajib 8 digit numerik.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 3. Stok vs layer FIFO bisa tidak sinkron</p>
+            <p class="text-sm mt-1">Mutasi manual &amp; edit stok tidak membuat layer. Invoice <code>finish</code> selalu sukses tapi bisa terjebak <code>stock_status=PENDING</code> (lihat <code>/sales/pending-stock</code>). Rekonsiliasi menuntut urutan FIFO: invoice PENDING lebih lama untuk barang sama menahan yang lebih baru.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 4. <code>selling_price</code> selalu ditimpa <code>hj1</code></p>
+            <p class="text-sm mt-1">Saat store/update sparepart: <code>$data['selling_price'] = $data['hj1']</code>; HJ kosong otomatis = HJ1. Harga POS diputuskan server: <code>price_level</code> (HJ1–5) → price list customer → default. JS tidak mengirim harga.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 5. PPN hardcoded 11% &amp; mode pajak 3 pilihan</p>
+            <p class="text-sm mt-1">Konstanta <code>PPN_RATE = 11</code> di <code>PurchaseController</code>; <code>tax_mode</code> = <code>exclude/include/non_ppn</code>; retur beli mempro-ratakan PPN sisa terhadap DPP sisa. Penjualan tidak punya PPN.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 6. Uang = integer sen, string decimal di DB</p>
+            <p class="text-sm mt-1">Semua aritmetika via <code>round(x*100)</code>; helper <code>cents()/money()</code> terduplikasi di 3 kelas. Batas nilai transaksi 999.999.999.999,99. Hindari aritmetika float langsung.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 7. Edit draft = hapus &amp; buat ulang semua item</p>
+            <p class="text-sm mt-1"><code>persistDraft</code> (jual &amp; beli) melakukan <code>items()->delete()</code> lalu recreate — <b>ID <code>sale_items</code>/<code>purchase_items</code> berubah</b> setiap autosave. Jangan simpan referensi item id lintas edit draft.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 8. Jurnal unik per dokumen &amp; pembalikan manual</p>
+            <p class="text-sm mt-1"><code>journal_entries</code> UNIQUE(<code>source_type,source_id</code>) — re-post bukti AR/BH menghapus jurnal lama dulu. Hapus bukti = hapus jurnal + payment + hitung ulang <code>paid</code>. Adjustments hanya draft yang bisa diedit/dihapus; semua laporan hanya baca <code>status='posted'</code>.</p>
+          </div>
+          <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
+            <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 9. Tunai: <code>sale_payments.amount</code> = total, bukan uang diterima</p>
+            <p class="text-sm mt-1">Pada <code>finish()</code>, kembalian tidak dibuat baris payment (kas dijurnal <code>total − change</code>). Pembayaran piutang divalidasi tidak melebihi sisa: <code>total − paid − retur settlement 'receivable'</code>.</p>
+          </div>
+          <div class="gs-card bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <p class="font-bold text-sm">🟡 10. Gate pembukuan tunggal</p>
+            <p class="text-sm mt-1"><code>accounting_settings</code> id=1: setup hanya sekali (jurnal <code>SALDO-AWAL</code> + layer FIFO pembuka). Semua <code>finish/post/retur/bukti</code> menolak sebelum setup. Tanggal <code>paid_at</code> bukti dipaksa jam 12:00 (input date-only).</p>
+          </div>
+          <div class="gs-card bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <p class="font-bold text-sm">🟡 11. Tidak ada role/permission</p>
+            <p class="text-sm mt-1">Semua user login = akses penuh (POS, hutang, akuntansi, hapus data). Login dibatasi <code>throttle:10,1</code>. Session cookie default.</p>
+          </div>
+          <div class="gs-card bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <p class="font-bold text-sm">🟡 12. Frontend: CSS inline + Vanilla JS, bukan Vite/Tailwind</p>
+            <p class="text-sm mt-1">View tidak memuat <code>@vite</code>; Tailwind 4 + axios hanya konfigurasi yang tidak terpakai views. Edit tampilan = edit <code>&lt;style&gt;</code> di dalam file Blade masing-masing (tiap view halaman utuh; sidebar via <code>partials/sidebar</code>).</p>
+          </div>
+          <div class="gs-card bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <p class="font-bold text-sm">🟡 13. Database &amp; batasan teknis</p>
+            <p class="text-sm mt-1">.env aktif = <b>MySQL</b> (db <code>sari_murni</code>), meski <code>database/database.sqlite</code> ada di repo. <code>stock</code> unsigned int (maks 4.294.967.295, ada guard di kode). Nomor dokumen tidak dipakai ulang walau draft dihapus (sequence per tahun + lock).</p>
+          </div>
+          <div class="gs-card bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <p class="font-bold text-sm">🟡 14. Penghapusan master dibatasi kode, bukan FK penuh</p>
+            <p class="text-sm mt-1">Sparepart dengan riwayat mutasi &amp; supplier dengan pembelian tidak bisa dihapus (cek <code>exists()</code> di controller); FK sebagian <code>nullOnDelete</code> agar dokumen lama tetap utuh. <code>journal_lines.account_id</code> &amp; layer FIFO <code>restrictOnDelete</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 6. LATIHAN PRAKTIK ============ -->
+      <section id="s6" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">6 · Latihan Praktik (Pakai Aplikasi Aslinya)</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> teori masuk lebih cepat kalau langsung pegang aplikasinya. Di bawah ini 7 skenario urut — ikuti dari atas, tiap skenario ada “cek hasilnya” supaya kamu tahu harapannya benar.</p>
+
+        <h3 id="s6-setup" class="font-bold mt-5 mb-2 text-lg">Siapkan aplikasi</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 text-sm space-y-2">
+          <p>⚠️ <b>Kalau database <code>sari_murni</code> sudah berisi data nyata</b>, buat database terpisah dulu untuk latihan (mis. <code>sari_murni_latihan</code>) dan arahkan <code>DB_DATABASE</code> di <code>.env</code> ke sana — jangan campur.</p>
+          <pre class="bg-slate-100 dark:bg-slate-800 rounded p-3 text-xs overflow-x-auto">php artisan migrate --seed      # buat tabel + isi data contoh
+php artisan serve               # buka http://127.0.0.1:8000</pre>
+          <p>Login: <code>admin@bengkel.test</code> / <code>password</code> (dibuat oleh seeder, lihat <code>database/seeders/DatabaseSeeder.php</code>).</p>
+          <p>Hasil seed yang dipakai latihan: 5 sparepart (busi stok 24, roller CVT stok <b>0</b>, dll) + 3 jasa (mis. <code>JSA-GANTI-OLI</code> 15.000) + 1 supplier “Sumber Rejeki Motor”.</p>
+        </div>
+
+        <h3 id="s6-drill" class="font-bold mt-5 mb-2 text-lg">7 Skenario latihan</h3>
+        <div class="grid md:grid-cols-2 gap-3">
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 1 — Mulai pembukuan</p>
+            <p class="text-xs text-slate-500 mt-1">Menu: Akuntansi → Setup saldo awal.</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Isi Kas <b>5.000.000</b>, Bank <b>10.000.000</b>, piutang/utang 0.</li>
+              <li>Kolom “biaya persediaan”: isi <b>harga beli</b> untuk semua barang yang muncul di form <b>kecuali busi</b> (sengaja dikosongkan untuk Latihan 5). Roller CVT tidak muncul di form karena stoknya 0.</li>
+            </ul>
+            <p class="text-xs mt-2"><b>Harusnya terlihat:</b> jurnal <code>SALDO-AWAL</code> berisi 4 baris (piutang/utang 0 otomatis tidak muncul): D Kas 5.000.000, D Bank 10.000.000, D Persediaan <b>1.476.500</b> (18×68.000 + 3×42.000 + 11×11.500), K Modal pemilik <b>16.476.500</b> — kiri = kanan. Busi sengaja belum punya layer/modal → lihat Latihan 5.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 2 — Beli barang (barang masuk)</p>
+            <p class="text-xs text-slate-500 mt-1">Menu: Pembelian → Buat baru.</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Supplier “Sumber Rejeki Motor”; item <code>CVT-ROLL-12G</code> qty 2 @ 35.000; mode pajak <b>non-PPN</b>; Simpan draft → Posting, bayar tunai.</li>
+            </ul>
+            <p class="text-xs mt-2"><b>Harusnya terlihat:</b> nomor <code>PB…</code>; stok roller 0 → 2; mutasi “masuk”; di jurnal: D 12000000 70.000 | K 11000000 (Kas) 70.000. Kalau mode pajak <i>exclude</i>, muncul juga D 13000000 (PPN 7.700) — ini bukan bug, PPN 11% memang ditambahkan.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 3 — Jual barang + jasa (POS)</p>
+            <p class="text-xs text-slate-500 mt-1">Menu: Transaksi (Kasir).</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Ketik kode <code>OIL-10W40-1L</code> → oli mesin qty 2; kode <code>JSA-GANTI-OLI</code> → jasa qty 1. Total ≈ 185.000. <b>Jangan pakai busi di latihan ini</b> — busi sengaja belum punya layer (Latihan 1), penjualannya akan PENDING; itu bahan Latihan 5.</li>
+              <li>Perhatikan: banner draft otomatis tersimpan (debounce 450 ms) — belum ada stok/jurnal berubah.</li>
+              <li>Klik Selesaikan → tunai, bayar pas → nota muncul.</li>
+            </ul>
+            <p class="text-xs mt-2"><b>Harusnya terlihat:</b> nomor <code>JL…</code>; stok oli mesin 18 → 16; dua jurnal: penjualan (D Kas 185.000 | K 41000000 170.000 + K 41100000 15.000) dan HPP (D 51000000 136.000 | K 12000000 136.000 = modal oli dari layer saldo awal, 2 × 68.000).</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 4 — Baca hasilnya di laporan</p>
+            <p class="text-xs text-slate-500 mt-1">Menu: Akuntansi.</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li><b>Buku besar</b> → akun 12000000: saldo turun sebesar modal oli; akun 41000000: ada penjualan barang.</li>
+              <li><b>Laba rugi</b>: pendapatan barang 170.000 + jasa 15.000 − HPP 136.000 = laba kotor <b>49.000</b>. (Catatan: kalau kamu juga sempat jual busi yang PENDING, pendapatannya sudah terhitung tapi HPP-nya belum → laba terlihat lebih besar dan <b>akan tetap begitu</b> di database latihan ini — busi tak bisa direkonsiliasi tanpa fitur saldo awal, lihat Latihan 5 &amp; <code>REMINDER-PERBAIKAN.md</code>.)</li>
+              <li><b>Neraca saldo</b>: kolom kiri == kolom kanan. Kalau tidak, itu sinyal ada masalah.</li>
+            </ul>
+            <p class="text-xs mt-2">Koneksi ke Bagian 4c: laporan cuma membaca <code>journal_lines</code> berstatus <code>posted</code> — tidak ada angka yang diketik manual.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 5 — Rasakan antrean PENDING</p>
+            <p class="text-xs text-slate-500 mt-1">Butuh: Latihan 1 di mana <b>biaya stok busi dikosongkan</b> (lapisan FIFO busi belum ada).</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Jual busi lagi (qty 1) → nota tetap jadi, tapi muncul di <b>Penjualan / pending-stock</b> dengan alasan “layer FIFO belum cukup”.</li>
+              <li>Sekarang beli busi (Pembelian → posting, 12 @ 13.500) → layer baru lahir… <b>tapi nota PENDING tetap PENDING</b>. Dua penolak di <code>PendingSaleReconciliationService</code>: (1) <code>fifo_opening_confirmed</code> busi masih <code>false</code> — hanya saldo awal/opname yang menyetelnya, pembelian tidak; (2) nota selesai <i>sebelum</i> batch lahir — <code>consume()</code> memakai <code>asOf = finished_at</code>, layer yang lahir kemudian tak terlihat (sistem tidak "makan waktu ke belakang"). Cek <code>/sales/pending-stock</code> → masih terdaftar.</li>
+            </ul>
+            <p class="text-xs mt-2">Inilah arti gotcha #3 <b>plus gotcha #1 sekaligus</b>: stok fisik dan kartu modal itu dua catatan terpisah, dan <b>satu-satunya</b> cara memberi kartu pada stok lama adalah fitur saldo awal/opname (<code>storeOpeningBalance</code> + <code>OpeningBalanceService</code>) yang method-nya hilang — lihat <code>REMINDER-PERBAIKAN.md</code>. Di database latihan ini busi memang tak tertolong lewat UI; gunakan <b>oli mesin</b> (terdaftar via saldo awal) untuk latihan retur di Latihan 6.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 6 — Retur penjualan</p>
+            <p class="text-xs text-slate-500 mt-1">Dari nota <b>Latihan 3 (oli mesin)</b>: tombol Retur. <b>Jangan retur nota busi</b> — dia masih PENDING (Latihan 5) dan retur menuntut <code>POSTED</code>.</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Retur oli mesin qty 1, settlement <b>tunai</b> (uang kembali ke pelanggan).</li>
+            </ul>
+            <p class="text-xs mt-2"><b>Harusnya terlihat:</b> nomor <code>RJ…</code>; stok oli +1; jurnal 4 baris: D 41900000 85.000 | K Kas 85.000, plus D 12000000 68.000 | K 51000000 68.000 (HPP dibalik sebesar modal asli dari alokasi FIFO). Stok &amp; laporan menyesuaikan otomatis.</p>
+          </div>
+
+          <div class="gs-card md:col-span-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">Latihan 7 — Provoke guard-nya (jebakan yang disengaja)</p>
+            <ul class="text-sm list-disc pl-5 mt-2 space-y-1">
+              <li>Coba <b>hapus supplier</b> yang sudah punya pembelian → ditolak dengan pesan. (Penghapusan master dibatasi kode, gotcha #14.)</li>
+              <li>Pada database segar, coba <b>posting transaksi sebelum setup pembukuan</b> → ditolak: “Mulai pembukuan dan atur saldo awal…”. (Gate <code>accounting_settings</code>, gotcha #10.)</li>
+              <li>Hapus draft yang sudah diposting → ditolak. Nota selesai hanya bisa diretur, tidak bisa dihapus.</li>
+            </ul>
+            <p class="text-xs mt-2">Rasanya “aplikasinya ketat” itu memang disengaja — konsistensi angka lebih penting daripada kenyamanan.</p>
+          </div>
+        </div>
+
+        <h3 id="s6-cek" class="font-bold mt-5 mb-2 text-lg">Cek langsung ke database (via tinker)</h3>
+        <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+          <pre class="bg-slate-100 dark:bg-slate-800 rounded p-3 text-xs overflow-x-auto">php artisan tinker</pre>
+          <pre class="bg-slate-100 dark:bg-slate-800 rounded p-3 text-xs overflow-x-auto">// Nota terakhir: status pembayaran & stok
+App\Models\Sale::latest()->first(['number','status','payment_status','stock_status']);
+
+// Jurnal penjualan terakhir + baris jurnalnya (dengan nama kantong COA)
+App\Models\JournalEntry::with('lines.account')->where('source_type','sale')->latest('id')->first();
+
+// Kartu stok busi (riwayat masuk/keluar)
+App\Models\SparePart::where('sku','SPK-NGK-CR7')->with('movements')->first();
+
+// Tray FIFO busi yang masih ada isinya
+App\Models\InventoryCostLayer::where('spare_part_id', 3)->where('quantity_remaining','>',0)->get(['source_type','quantity_remaining','value_remaining']);</pre>
+          <p class="text-xs mt-2 text-slate-500">Kalau lebih nyaman SQL mentah: <code>mysql -u wsluser -p sari_murni</code> lalu <code>SELECT number, status, payment_status, stock_status FROM sales ORDER BY id DESC LIMIT 5;</code></p>
+        </div>
+      </section>
+
+      <!-- ============ 7. PETA DEBUGGING ============ -->
+      <section id="s7" class="gs-section">
+        <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">7 · Peta Debugging — Aksi → Tabel &amp; Kolom</h2>
+        <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> saat ada error (“gagal retur”, “stok gak berkurang”, dll), buka kartu aksinya di bawah → kolom mana yang DITULIS memberitahumu apa yang seharusnya terjadi; kolom yang DICOLON menunjukkan harus cek apa dulu. Pelengkap Bagian 3 yang baru sampai level route.</p>
+
+        <div class="grid md:grid-cols-2 gap-3 mt-4">
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🛒 A. Pembelian (draft → post)</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b></p>
+            <ul class="text-xs list-disc pl-5 space-y-0.5">
+              <li><code>purchases</code>: <code>number</code>(PB·seq), <code>status</code> draft→posted, <code>tax_mode/rate/amount</code>, <code>subtotal/total/paid</code>, <code>posted_at</code>, <code>supplier_id</code></li>
+              <li><code>purchase_items</code>: <code>spare_part_id/quantity/unit_cost/discount_percent/subtotal</code> (draft = <b>delete-all + recreate</b>, ID berubah!)</li>
+              <li><code>inventory_cost_layers</code>: baru <code>source_type='purchase'</code>, <code>source_id</code>=item id, <code>quantity_remaining=value_remaining</code> (per batch)</li>
+              <li><code>spare_parts.stock</code> += · <code>stock_movements</code> <code>type='masuk'</code>, ref PB</li>
+              <li><code>purchase_payments</code>: <code>method/amount/paid_at</code></li>
+              <li>Jurnal <code>source_type='purchase'</code>: D 12000000 (+D 13000000 bila PPN) | K 11000000/11100000/21000000</li>
+              <li><code>purchase_number_sequences.last_number</code> +1</li>
+            </ul>
+            <p class="text-xs mt-1"><b>Cek saat bermasalah:</b> <code>purchases.status</code> (draft belum ngaruh apa pun) → layer lahir? → stok &amp; mutasi naik? → PPN masuk 13000000 sesuai <code>tax_mode</code>?</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🧾 B. Penjualan POS (draft → finish → rekonsiliasi)</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b></p>
+            <ul class="text-xs list-disc pl-5 space-y-0.5">
+              <li><code>sales</code>: <code>number</code>(JL·seq), <code>status</code>, <code>payment_status</code> PAID/PARTIAL/UNPAID, <b><code>stock_status</code> PENDING/POSTED</b>, <code>total/paid/change/finished_at</code></li>
+              <li><code>sale_items</code>: <code>item_type</code>, <code>service_id/spare_part_id</code>, <code>quantity/unit_price/discount_percent/subtotal</code>, <code>cost_total</code> (0 selama PENDING!)</li>
+              <li><code>sale_payments</code>: <code>method/amount</code> (tunai = total; kembalian tidak dicatat)</li>
+              <li><code>inventory_cost_layers</code>: <code>quantity_remaining/value_remaining</code> berkurang · <code>sale_item_fifo_allocations</code> (siapa makan batch mana)</li>
+              <li><code>spare_parts.stock</code> −= · <code>stock_movements</code> <code>type='keluar'</code></li>
+              <li>Jurnal <code>sale</code> (D Kas/Bank, D 11200000 bila kredit | K 41000000 + K 41100000) + <code>sale_cogs</code> (D 51000000 | K 12000000)</li>
+            </ul>
+            <p class="text-xs mt-1"><b>Cek saat bermasalah (stok gak berkurang / HPP kosong):</b> <code>sales.stock_status</code> = PENDING? → barang: ada layer? (<code>inventory_cost_layers</code> sisa &gt; 0) → <code>spare_parts.fifo_opening_confirmed</code> = 1? → ada nota PENDING <b>lebih lama</b> untuk barang sama? (FIFO ngantre urut)</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">↩️ C. Retur penjualan</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b> <code>sales_returns</code> (<code>number</code>RJ·seq, <code>settlement_method</code> cash/receivable, <code>total</code>) · <code>sales_return_items</code> (<code>sale_item_id/quantity/amount/cost_total</code> = modal asli) · <code>sales_return_fifo_allocations</code> · layer baru <code>source_type='sales_return'</code> · <code>spare_parts.stock</code> += · <code>stock_movements</code> <code>'retur_jual'</code> · jurnal <code>sales_return</code> 4 baris (D 41900000 | K 11000000/11200000; D 12000000 | K 51000000)</p>
+            <p class="text-xs mt-1"><b>Gate (penyebab "gagal retur"):</b> nota harus <code>finished + stock_status='POSTED'</code> + jurnal sale ada · qty retur ≤ sisa (item − Σ retur sebelumnya) · refund tunai ≤ uang diterima · kredit ≤ piutang terbuka. <b>Nota PENDING tidak bisa diretur!</b></p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">📦 D. Retur pembelian</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b> <code>purchase_returns</code> (<code>number</code>RB·seq, <code>settlement_method</code> supplier_credit/refund_due, <code>subtotal/tax_amount/total</code>) · <code>purchase_return_items</code> (<code>purchase_item_id/quantity/amount</code>) · layer pembelian sumber berkurang (<code>returnPurchaseLayer</code>) · <code>spare_parts.stock</code> −= · <code>stock_movements</code> <code>'retur_beli'</code> · jurnal <code>purchase_return</code>: D 21000000 (supplier_credit) / D 11300000 (refund_due) | K 12000000 + K 13000000 (PPN proporsional)</p>
+            <p class="text-xs mt-1"><b>Gate:</b> hanya faktur posted + jurnal ada · retur ≤ sisa layer faktur tsb · stok cukup · supplier_credit ≤ utang terbuka.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">💰 E. Pelunasan piutang (bukti AR)</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b> <code>receivable_receipts</code> (<code>number</code>AR·seq, <code>method</code>, <code>status</code> draft/posted, <code>bank_account_code</code>, <code>total</code>, <code>paid_at</code> dipaksa jam 12:00) · <code>receivable_receipt_items</code> (<code>sale_id/amount</code>) · <code>sale_payments.receivable_receipt_id</code> · <code>sales.paid/payment_status</code> dihitung ulang · jurnal <code>receivable_receipt</code>: D 11000000 (tunai) / 11100000 (transfer, wajib kode ini) | K 11200000</p>
+            <p class="text-xs mt-1"><b>Gate:</b> alokasi per nota ≤ sisa piutang (<code>total − paid − retur 'receivable'</code>) · hapus bukti = hapus jurnal + payment lalu hitung ulang <code>paid</code>.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🏦 F. Pembayaran hutang (bukti BH)</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b> <code>payable_receipts</code> (<code>number</code>BH·seq, struktur sama AR) · <code>payable_receipt_items</code> (<code>purchase_id/amount</code>) · <code>purchase_payments.payable_receipt_id</code> · <code>purchases.paid</code> dihitung ulang · jurnal <code>payable_receipt</code>: D 21000000 | K 11000000/11100000</p>
+            <p class="text-xs mt-1"><b>Cek:</b> sisa utang per faktur = <code>total − paid − Σ retur 'supplier_credit'</code>.</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">✋ G. Mutasi stok manual (masuk/keluar/opname)</p>
+            <p class="text-xs mt-1"><b>Ditulis:</b> hanya <code>spare_parts.stock</code> (opname = set absolut) + <code>stock_movements</code> (<code>type/quantity/stock_before/stock_after/reference</code>).</p>
+            <p class="text-xs mt-1"><b>⚠️ TIDAK menulis:</b> layer FIFO &amp; jurnal. Ini <b>sumber utama divergensi</b> (stok naik tanpa kartu modal → nota PENDING; nilai dashboard ≠ buku).</p>
+          </div>
+
+          <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🏁 H. Setup pembukuan &amp; saldo awal stok</p>
+            <p class="text-xs mt-1"><b>Setup (sekali):</b> <code>accounting_settings</code> (id=1) + jurnal <code>SALDO-AWAL</code> (D kas/bank/piutang/persediaan | K modal/utang) + layer <code>'opening'</code> per barang yang diisi + <code>spare_parts.fifo_opening_confirmed=1</code>. <b>Saldo awal bertahap (opname):</b> layer <code>'staged_opening'</code> + jurnal <code>OPEN-{sku}</code> — via <code>OpeningBalanceService::record()</code>. <b>⚠️ Pemicu UI-nya mati</b> (11 method hilang — <code>REMINDER-PERBAIKAN.md</code>): tanpa ini, stok lama tanpa kartu = PENDING selamanya (dibuktikan Latihan 5).</p>
+          </div>
+
+          <div class="gs-card md:col-span-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🩺 Cek kesehatan cepat (jalankan kapan pun curiga)</p>
+            <pre class="bg-slate-100 dark:bg-slate-800 rounded p-3 text-xs overflow-x-auto">-- 1. Nota yang mengantre (lalu cek layer + flag barangnya)
+SELECT id, number, stock_status, finished_at FROM sales WHERE stock_status='PENDING' ORDER BY finished_at;
+
+-- 2. Buku vs layer harus SAMA (kalau beda = stok "penumpang gelap" / mutasi liar)
+SELECT (SELECT SUM(value_remaining) FROM inventory_cost_layers) AS total_layer,
+       (SELECT COALESCE(SUM(jl.debit-jl.credit),0) FROM journal_lines jl
+          JOIN journal_entries je ON je.id=jl.journal_entry_id
+          JOIN chart_of_accounts a ON a.id=jl.account_id
+         WHERE a.code='12000000' AND je.status='posted') AS saldo_buku_persediaan;
+
+-- 3. Neraca saldo genap?
+SELECT SUM(debit) AS d, SUM(credit) AS k FROM journal_lines jl
+  JOIN journal_entries je ON je.id=jl.journal_entry_id WHERE je.status='posted';
+
+-- 4. Nomor dokumen ganda? (harus 0 baris)
+SELECT number, COUNT(*) c FROM sales GROUP BY number HAVING c>1;
+
+-- 5. Jurnal tanpa pasangan HPP (sale tanpa sale_cogs = masih PENDING)
+SELECT s.number FROM sales s
+ WHERE s.stock_status='PENDING'
+   AND EXISTS (SELECT 1 FROM journal_entries je WHERE je.source_type='sale' AND je.source_id=s.id);
+
+-- 6. Kas tidak boleh minus
+SELECT a.code, SUM(jl.debit-jl.credit) AS saldo FROM journal_lines jl
+  JOIN journal_entries je ON je.id=jl.journal_entry_id
+  JOIN chart_of_accounts a ON a.id=jl.account_id
+ WHERE a.code IN ('11000000','11100000') AND je.status='posted'
+ GROUP BY a.code;</pre>
+          </div>
+        </div>
+      </section>
+
+      <footer class="text-xs text-slate-500 pb-8">
+        Dibuat otomatis dari hasil inspeksi kode (routes · migrations · controllers · services · models · views). Tanggal: 12 Des 2026.
+      </footer>
+    </div>
+  </main>
+</div>
+
+<!-- OVERLAY MOBILE -->
+<div id="overlay" class="fixed inset-0 bg-black/40 z-20 hidden lg:hidden"></div>
+
+<script>
+  // ---- Dark mode ----
+  const root = document.documentElement;
+  const applyDark = (on) => {
+    root.classList.toggle('dark', on);
+    try { localStorage.setItem('mapDark', on ? '1' : '0'); } catch (e) {}
+    if (window.reRenderMermaid) window.reRenderMermaid(on);
+  };
+  applyDark((() => { try { return localStorage.getItem('mapDark') === '1'; } catch (e) { return false; } })());
+  document.getElementById('btnDark').addEventListener('click', () => applyDark(!root.classList.contains('dark')));
+
+  // ---- Mode baca: show/hide sidebar (desktop) ----
+  const btnRead = document.getElementById('btnRead');
+  const applyRead = (on) => {
+    root.classList.toggle('readmode', on);
+    btnRead.textContent = on ? '»' : '«';
+    btnRead.title = on ? 'Tampilkan navigasi' : 'Mode baca: sembunyikan navigasi';
+    try { localStorage.setItem('mapReadmode', on ? '1' : '0'); } catch (e) {}
+  };
+  btnRead.addEventListener('click', () => applyRead(!root.classList.contains('readmode')));
+  applyRead(root.classList.contains('readmode'));
+
+  // ---- Sidebar mobile ----
+  const sb = document.getElementById('sidebar'), ov = document.getElementById('overlay');
+  const toggleSb = (open) => { sb.classList.toggle('-translate-x-full', !open); ov.classList.toggle('hidden', !open); };
+  document.getElementById('btnSidebar').addEventListener('click', () => toggleSb(sb.classList.contains('-translate-x-full')));
+  ov.addEventListener('click', () => toggleSb(false));
+  document.querySelectorAll('#nav a').forEach(a => a.addEventListener('click', () => { if (window.innerWidth < 1024) toggleSb(false); }));
+
+  // ---- Search / filter ----
+  const input = document.getElementById('globalSearch');
+  const norm = (s) => (s || '').toLowerCase();
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  function clearMarks(container) {
+    container.querySelectorAll('mark').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+    container.normalize();
+  }
+
+  function highlight(container, term) {
+    clearMarks(container);
+    if (!term) return;
+    const re = new RegExp(escapeRe(term), 'ig');
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (norm(n.nodeValue).includes(term) && n.parentElement && !['SCRIPT', 'STYLE', 'MARK'].includes(n.parentElement.tagName))
+        ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+    });
+    const targets = [];
+    while (walker.nextNode()) targets.push(walker.currentNode);
+    targets.forEach(node => {
+      const span = document.createElement('span');
+      span.innerHTML = node.nodeValue.replace(re, (m) => '<mark>' + m + '</mark>');
+      node.parentNode.replaceChild(span, node);
+    });
+  }
+
+  function runFilter() {
+    const term = norm(input.value.trim());
+    let total = 0;
+
+    document.querySelectorAll('tbody tr.gs-row').forEach(tr => {
+      const hit = !term || norm(tr.textContent).includes(term);
+      tr.style.display = hit ? '' : 'none';
+      if (hit && term) total++;
+    });
+
+    document.querySelectorAll('.gs-card').forEach(card => {
+      if (card.tagName === 'TR') return;
+      const hit = !term || norm(card.textContent).includes(term);
+      card.style.display = hit ? '' : 'none';
+      if (hit && term) total++;
+    });
+
+    document.querySelectorAll('table').forEach(t => {
+      const visible = [...t.querySelectorAll('tbody tr')].some(tr => tr.style.display !== 'none');
+      t.style.display = visible ? '' : 'none';
+    });
+
+    document.querySelectorAll('.gs-section').forEach(sec => {
+      const visible = [...sec.querySelectorAll('tbody tr, .gs-card, .mermaid')].some(el => el.style.display !== 'none');
+      sec.style.opacity = (visible || !term) ? '1' : '.35';
+    });
+
+    highlight(document.querySelector('main'), term);
+    document.getElementById('matchCount').textContent = term ? total : '–';
+    document.getElementById('matchSummary').textContent = term ? 'untuk \u201C' + input.value.trim() + '\u201D' : 'ketik untuk memfilter tabel & kartu';
+  }
+  input.addEventListener('input', runFilter);
+  runFilter();
+
+  // nav active state
+  const navLinks = [...document.querySelectorAll('#nav a')];
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(a => a.classList.toggle('bg-emerald-900', a.getAttribute('href') === '#' + e.target.id));
+      }
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  document.querySelectorAll('section[id], h3[id]').forEach(el => obs.observe(el));
+</script>
+</body>
+</html>
