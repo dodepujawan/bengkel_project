@@ -140,6 +140,57 @@ class StockOpnameTest extends TestCase
         ]);
     }
 
+    public function test_physical_count_does_not_get_added_to_existing_stock(): void
+    {
+        $this->initializeAccounting();
+        $part = SparePart::create([
+            'sku' => 'OIL-004',
+            'name' => 'Oli transmisi',
+            'unit' => 'botol',
+            'stock' => 2,
+            'minimum_stock' => 1,
+            'purchase_price' => 20000,
+            'selling_price' => 30000,
+        ]);
+
+        $this->post(route('inventory.opname.store'), [
+            'lines' => [
+                ['part_id' => $part->id, 'quantity' => 5, 'unit_cost' => 20000],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(5, $part->fresh()->stock);
+        $this->assertDatabaseHas('inventory_cost_layers', [
+            'spare_part_id' => $part->id,
+            'quantity_received' => 5,
+        ]);
+        $this->assertSame(1, StockMovement::where('spare_part_id', $part->id)->count());
+    }
+
+    public function test_opname_rejects_physical_count_below_system_stock_without_changes(): void
+    {
+        $this->initializeAccounting();
+        $part = SparePart::create([
+            'sku' => 'OIL-005',
+            'name' => 'Oli rem',
+            'unit' => 'botol',
+            'stock' => 5,
+            'minimum_stock' => 1,
+            'purchase_price' => 20000,
+            'selling_price' => 30000,
+        ]);
+
+        $this->from(route('inventory.opname'))->post(route('inventory.opname.store'), [
+            'lines' => [
+                ['part_id' => $part->id, 'quantity' => 3, 'unit_cost' => 20000],
+            ],
+        ])->assertSessionHasErrors('lines');
+
+        $this->assertSame(5, $part->fresh()->stock);
+        $this->assertSame(0, StockMovement::where('spare_part_id', $part->id)->count());
+        $this->assertSame(0, InventoryCostLayer::where('spare_part_id', $part->id)->count());
+    }
+
     public function test_opname_requires_accounting_to_be_started(): void
     {
         $part = SparePart::create([

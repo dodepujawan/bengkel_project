@@ -14,15 +14,24 @@
 |---|---|---|---|
 | 1 | `:61` `POST /parts/{sparePart}/units` | `storeUnit` | `inventory.units.store` |
 | 2 | `:62` `DELETE /parts/{sparePart}/units/{unit}` | `destroyUnit` | `inventory.units.destroy` |
-| 3 | `:64` `POST /inventory/opening-balances/{sparePart}` | `storeOpeningBalance` | `inventory.opening-balances.store` |
-| 4 | `:65` `GET /stock-opname` | `opname` | `inventory.opname` |
-| 5 | `:66` `POST /stock-opname` | `storeOpname` | `inventory.opname.store` |
-| 6 | `:67` `POST /stock-opname-drafts/{draft}/process` | `processOpnameDraft` | `inventory.opname-drafts.process` |
-| 7 | `:68` `DELETE /stock-opname-drafts/{draft}` | `destroyOpnameDraft` | `inventory.opname-drafts.destroy` |
+| 3 | `:64` `POST /inventory/opening-balances/{sparePart}` | `storeOpeningBalance` ✅ Tahap 1 | `inventory.opening-balances.store` |
+| 4 | `:65` `GET /stock-opname` | `opname` ✅ Tahap 1 | `inventory.opname` |
+| 5 | `:66` `POST /stock-opname` | `storeOpname` ✅ Tahap 1 | `inventory.opname.store` |
+| 6 | `:67` `POST /stock-opname-drafts/{draft}/process` | `processOpnameDraft` ✅ Tahap 1 | `inventory.opname-drafts.process` |
+| 7 | `:68` `DELETE /stock-opname-drafts/{draft}` | `destroyOpnameDraft` ✅ Tahap 1 | `inventory.opname-drafts.destroy` |
 | 8 | `:73` `POST /brands` | `storeBrand` | `brands.store` |
 | 9 | `:74` `PUT /brands/{brand}` | `updateBrand` | `brands.update` |
 | 10 | `:75` `DELETE /brands/{brand}` | `destroyBrand` | `brands.destroy` |
 | 11 | `:76` `PUT /settings/hj-names` | `updateHjNames` | `settings.hj-names.update` |
+
+### Progres pengerjaan bertahap
+
+- [x] **Tahap 1 — saldo awal & stok opname (#3–#7):** halaman opname, input master barang baru/yang sudah ada, draft, proses/hapus draft, pembentukan saldo FIFO + jurnal lewat `OpeningBalanceService`, dan pemeriksaan ulang invoice pending.
+- [x] `php artisan test tests/Feature/StockOpnameTest.php` — 8 tes lulus (60 assertions).
+- [x] Skenario rekonsiliasi saldo awal bertahap — lulus (16 assertions).
+- [!] Hitungan opname diperlakukan sebagai **jumlah fisik**; stok yang lebih rendah dari angka sistem ditolak tanpa perubahan karena jurnal/koreksi pengurangan persediaan belum tersedia.
+- [ ] Suite penuh belum hijau: 4 tes `InventoryTest` masih gagal karena method brand/unit/HJ names (#1, #2, #8–#11) memang belum dikerjakan pada tahap ini.
+- [ ] Jangan hapus catatan gotcha dari `mapping-aplikasi.html` sampai seluruh endpoint selesai dan tes penuh hijau.
 
 ## 🚨 Temuan Tambahan (15 Des) — prioritas fitur ini NAIK
 
@@ -63,6 +72,55 @@ Konsekuensi: di database latihan, **semua penjualan busi PENDING selamanya** (24
 - Dua kartu per barang: **fisik** (`spare_parts.stock`, `stock_movements`) vs **modal** (`inventory_cost_layers`, `sale_item_fifo_allocations`) — gotcha #3.
 - Dua pintu lahirnya kartu modal: **saldo awal** (`opening`/`staged_opening`) dan **pembelian** (`purchase`).
 - Fitur ini adalah pintu #1 yang tertinggal: tanpa dia, stok lama tanpa kartu = nota PENDING selamanya (dialami sendiri di Latihan 5).
+
+---
+
+## 🚀 MILESTONE BERIKUTNYA: Direct Print QZ Tray (raw ESC/POS) — nota penjualan
+
+> Kerjakan SETELAH daftar perbaikan di atas selesai. Struk = teks mentah + kode kontrol
+> ESC/POS dikirim via aplikasi QZ Tray yang terpasang di PC kasir (WebSocket localhost:8181).
+> Bukan HTML/PDF — thermal printer mencetak presisi 58/80mm dan bisa kick laci.
+
+### Checklist implementasi
+
+- [ ] **1. QZ Tray di PC kasir** — install (bawa JRE sendiri, tidak perlu install Java terpisah), printer thermal tersambung & terdeteksi di daftar printer QZ
+- [ ] **2. Jalur BER-KEY (profesional, gratis)** — buat pasangan kunci sendiri:
+  ```bash
+  openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 3650 \
+    -keyout storage/app/qz/qz-private-key.pem -out storage/app/qz/qz-certificate.pem \
+    -subj "/CN=FinLedger Workshop/O=Bengkel"
+  ```
+  Tambahkan `storage/app/qz/*.pem` ke `.gitignore` (private key TIDAK BOLEH ke repository).
+- [ ] **3. Dua endpoint keamanan** di `routes/web.php` (grup auth):
+  - `GET /qz/cert` → kembalikan isi `qz-certificate.pem` (text/plain)
+  - `POST /qz/sign` → `openssl_sign($request->getContent(), $sig, $key, OPENSSL_ALGO_SHA256)` → return `base64_encode($sig)`
+- [ ] **4. Endpoint payload struk**: `GET /sales/{sale}/print-raw` → `SalesController@printRaw`
+  → `response(view('sales.print-raw', [...]), 200, ['Content-Type' => 'text/plain'])`
+  Data: $sale + items + payments + user (kasir). Nota PENDING tetap boleh dicetak.
+- [ ] **5. View payload** `resources/views/sales/print-raw.blade.php` — **murni teks, tanpa layout HTML**:
+  - Lebar 32 karakter (58mm) / 42 (80mm), nominal `number_format($x, 0, ',', '.')`, `str_pad` rata kanan
+  - ESC/POS minimal: `\x1B\x40` init · `\x1B\x21\x30` header besar+bold · `\x1B\x21\x00` normal · `\x1D\x56\x42\x00` potong · opsional `\x1B\x70\x00\x19\xFA` buka laci
+  - Isi: nama bengkel (header), no JL, tanggal, customer, per item (nama wrap 2 baris bila panjang, qty×harga, diskon, subtotal), TOTAL, metode, dibayar, kembalian/sisa piutang, kasir, footer
+- [ ] **6. Skrip QZ vendor lokal** — unduh `qz-tray.min.js` ke `public/js/` (BUKAN CDN: kasir harus tetap bisa mencetak saat internet mati). Views project ini tidak pakai Vite.
+- [ ] **7. Tombol + JS** di `resources/views/sales/show.blade.php` (bar `.actions`, samping "Cetak nota"):
+  ```js
+  qz.security.setCertificatePromise((res, rej) => fetch('/qz/cert').then(r => r.text()).then(res, rej));
+  qz.security.setSignaturePromise((toSign) => (res, rej) =>
+    fetch('/qz/sign', { method: 'POST', body: toSign }).then(r => r.text()).then(res, rej));
+  await qz.websocket.connect();
+  const config = qz.configs.create(namaPrinter);          // dari dropdown, disimpan localStorage
+  const payload = await fetch('/sales/{id}/print-raw').then(r => r.text());
+  await qz.print(config, [{ type: 'raw', format: 'command', data: payload }]);
+  ```
+  + dropdown `qz.printers.find()` → pilih printer sekali → `localStorage`.
+- [ ] **8. Pertemuan pertama** — saat connect pertama, QZ Tray menampilkan dialog percayai sertifikat → Allow (sekali, centang remember).
+- [ ] **9. Uji**: printer 58mm → 80mm; struk panjang (multi item + diskon); nota PENDING; posisi kertas terpotong rapi.
+
+### Catatan desain yang sudah diputuskan
+
+- Mode: **raw**, bukan HTML/PDF. Isi struk dibentuk **di server** (payload text/plain), JS hanya meneruskan.
+- Keamanan: jalur **ber-key** sejak awal (self-signed, gratis — bukan beli CA). Dialog "Allow" pertama = momen import sertifikat.
+- Gaya kode: view standalone + Vanilla JS + fetch (tanpa Vite/Alpine), konsisten dengan codebase.
 
 ---
 

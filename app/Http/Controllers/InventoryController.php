@@ -4,14 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\AccountingSetting;
 use App\Models\MasterUnit;
 use App\Models\SparePart;
+use App\Models\StockOpnameDraft;
 use App\Models\StockMovement;
 use App\Models\Supplier;
+use App\Services\OpeningBalanceService;
+use App\Services\PendingSaleReconciliationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -246,6 +251,283 @@ class InventoryController extends Controller
         });
 
         return redirect()->route('inventory.index')->with('success', 'Mutasi stok berhasil dicatat.');
+    }
+
+    public function storeOpeningBalance(Request $request, SparePart $sparePart): RedirectResponse
+    {
+        $data = $request->validate([
+            'additional_quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'unit_cost' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        app(OpeningBalanceService::class)->record(
+            $sparePart,
+            (int) $data['additional_quantity'],
+            $data['unit_cost'],
+            (int) $request->user()->id,
+        );
+        app(PendingSaleReconciliationService::class)->reconcilePendingForPart($sparePart->id, (int) $request->user()->id);
+
+        return redirect()->route('sales.pending-stock')->with('success', 'Saldo awal persediaan berhasil dicatat dan invoice pending telah diperiksa.');
+    }
+
+    public function opname(Request $request): View
+    {
+        $parts = SparePart::query()
+            ->with(['category', 'brandRelation', 'supplier', 'units'])
+            ->orderBy('name')
+            ->get()
+            ->map(fn (SparePart $part) => [
+                'id' => $part->id,
+                'sku' => $part->sku,
+                'name' => $part->name,
+                'unit' => $part->unit,
+                'stock' => $part->stock,
+                'minimum_stock' => $part->minimum_stock,
+                'purchase_price' => $part->purchase_price,
+                'selling_price' => $part->selling_price,
+                'fifo_opening_confirmed' => $part->fifo_opening_confirmed,
+            ])
+            ->values();
+        $drafts = StockOpnameDraft::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'draft')
+            ->latest()
+            ->get();
+        $draft = null;
+        if ($request->filled('draft')) {
+            $draft = $drafts->firstWhere('id', (int) $request->query('draft'));
+            abort_unless($draft, 404);
+        }
+
+        return view('inventory.opname', [
+            'parts' => $parts,
+            'drafts' => $drafts,
+            'draft' => $draft,
+            'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
+            'brands' => Brand::query()->orderBy('name')->get(['id', 'name']),
+            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'accountingEnabled' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function storeOpname(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'intent' => ['nullable', Rule::in(['draft', 'post'])],
+            'draft_id' => ['nullable', 'integer', 'exists:stock_opname_drafts,id'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
+            'lines.*.sku' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:80'],
+            'lines.*.name' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:160'],
+            'lines.*.unit' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:24'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'lines.*.purchase_price' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.selling_price' => ['nullable', 'numeric', 'min:0'],
+            'lines.*.minimum_stock' => ['nullable', 'integer', 'min:0'],
+            'lines.*.category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'lines.*.new_category' => ['nullable', 'string', 'max:100'],
+            'lines.*.brand_id' => ['nullable', 'integer', 'exists:brands,id'],
+            'lines.*.new_brand' => ['nullable', 'string', 'max:100'],
+            'lines.*.supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+            'lines.*.extra_unit_name' => ['nullable', 'string', 'max:24'],
+            'lines.*.extra_unit_conversion' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
+            'lines.*.location' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $lines = array_values($data['lines']);
+        $newSkus = [];
+        foreach ($lines as $line) {
+            if (! empty($line['part_id'])) {
+                continue;
+            }
+            $sku = trim((string) ($line['sku'] ?? ''));
+            $key = mb_strtolower($sku);
+            if (isset($newSkus[$key]) || SparePart::query()->where('sku', $sku)->exists()) {
+                throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah terdaftar atau muncul lebih dari sekali."]);
+            }
+            $newSkus[$key] = true;
+            if (! empty($line['extra_unit_name']) && empty($line['extra_unit_conversion'])) {
+                throw ValidationException::withMessages(['lines' => 'Isi per satuan tambahan wajib diisi jika satuan tambahan digunakan.']);
+            }
+        }
+
+        if (($data['intent'] ?? 'post') === 'draft') {
+            DB::transaction(function () use ($request, $data, $lines) {
+                $draft = null;
+                if (! empty($data['draft_id'])) {
+                    $draft = StockOpnameDraft::query()
+                        ->where('user_id', $request->user()->id)
+                        ->where('status', 'draft')
+                        ->lockForUpdate()
+                        ->findOrFail($data['draft_id']);
+                }
+                $payload = ['lines' => $lines, 'status' => 'draft'];
+                if ($draft) {
+                    $draft->update($payload);
+                } else {
+                    StockOpnameDraft::query()->create([
+                        ...$payload,
+                        'user_id' => $request->user()->id,
+                    ]);
+                }
+            });
+
+            return redirect()->route('inventory.opname')->with('success', 'Draft tersimpan.');
+        }
+
+        if (! AccountingSetting::query()->exists()) {
+            throw ValidationException::withMessages(['accounting' => 'Mulai pembukuan dan atur saldo awal sebelum memproses stok opname.']);
+        }
+
+        DB::transaction(function () use ($request, $lines, $data) {
+            if (! empty($data['draft_id'])) {
+                StockOpnameDraft::query()
+                    ->where('user_id', $request->user()->id)
+                    ->where('status', 'draft')
+                    ->lockForUpdate()
+                    ->findOrFail($data['draft_id'])
+                    ->delete();
+            }
+            $this->applyOpnameLines($lines, (int) $request->user()->id);
+        });
+
+        return redirect()->route('inventory.opname')->with('success', 'Stok opname berhasil diproses sebagai saldo awal.');
+    }
+
+    public function processOpnameDraft(Request $request, StockOpnameDraft $draft): RedirectResponse
+    {
+        if (! AccountingSetting::query()->exists()) {
+            throw ValidationException::withMessages(['accounting' => 'Mulai pembukuan dan atur saldo awal sebelum memproses stok opname.']);
+        }
+
+        DB::transaction(function () use ($request, $draft) {
+            $lockedDraft = StockOpnameDraft::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', 'draft')
+                ->lockForUpdate()
+                ->findOrFail($draft->id);
+            $this->applyOpnameLines($lockedDraft->lines ?? [], (int) $request->user()->id);
+            $lockedDraft->delete();
+        });
+
+        return redirect()->route('inventory.opname')->with('success', 'Draft stok opname berhasil diproses.');
+    }
+
+    public function destroyOpnameDraft(Request $request, StockOpnameDraft $draft): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $draft) {
+            StockOpnameDraft::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', 'draft')
+                ->lockForUpdate()
+                ->findOrFail($draft->id)
+                ->delete();
+        });
+
+        return redirect()->route('inventory.opname')->with('success', 'Draft stok opname berhasil dihapus.');
+    }
+
+    private function applyOpnameLines(array $lines, int $userId): void
+    {
+        Validator::make(['lines' => $lines], [
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
+            'lines.*.sku' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:80'],
+            'lines.*.name' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:160'],
+            'lines.*.unit' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:24'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
+        ])->validate();
+
+        $newSkus = [];
+        $partIds = [];
+        foreach ($lines as $line) {
+            if (! empty($line['part_id'])) {
+                if (isset($partIds[$line['part_id']])) {
+                    throw ValidationException::withMessages(['lines' => 'Barang yang sama hanya boleh dimasukkan satu kali dalam satu sesi opname.']);
+                }
+                $partIds[$line['part_id']] = true;
+            } else {
+                $sku = trim((string) $line['sku']);
+                $key = mb_strtolower($sku);
+                if (isset($newSkus[$key]) || SparePart::query()->where('sku', $sku)->exists()) {
+                    throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah terdaftar atau muncul lebih dari sekali."]);
+                }
+                $newSkus[$key] = true;
+            }
+        }
+
+        foreach ($lines as $line) {
+            $part = null;
+            if (! empty($line['part_id'])) {
+                $part = SparePart::query()->lockForUpdate()->findOrFail($line['part_id']);
+            } else {
+                $categoryId = $line['category_id'] ?? null;
+                if (! empty($line['new_category'])) {
+                    $categoryId = Category::query()->firstOrCreate(['name' => trim($line['new_category'])])->id;
+                }
+                $brandId = $line['brand_id'] ?? null;
+                $brandName = null;
+                if (! empty($line['new_brand'])) {
+                    $brandName = trim($line['new_brand']);
+                    $brandId = Brand::query()->firstOrCreate(['name' => $brandName])->id;
+                } elseif ($brandId) {
+                    $brandName = Brand::query()->whereKey($brandId)->value('name');
+                }
+                $sellingPrice = (float) ($line['selling_price'] ?? 0);
+                $part = SparePart::query()->create([
+                    'sku' => trim($line['sku']),
+                    'name' => trim($line['name']),
+                    'unit' => trim($line['unit']),
+                    'stock' => 0,
+                    'minimum_stock' => (int) ($line['minimum_stock'] ?? 0),
+                    'purchase_price' => $line['purchase_price'] ?? $line['unit_cost'],
+                    'selling_price' => $sellingPrice,
+                    'hj1' => $sellingPrice,
+                    'hj2' => $sellingPrice,
+                    'hj3' => $sellingPrice,
+                    'hj4' => $sellingPrice,
+                    'hj5' => $sellingPrice,
+                    'brand' => $brandName,
+                    'brand_id' => $brandId,
+                    'category_id' => $categoryId,
+                    'supplier_id' => $line['supplier_id'] ?? null,
+                    'location' => $line['location'] ?? null,
+                ]);
+
+                if (! empty($line['extra_unit_name'])) {
+                    $part->units()->create([
+                        'name' => trim($line['extra_unit_name']),
+                        'conversion_quantity' => (int) $line['extra_unit_conversion'],
+                    ]);
+                }
+            }
+
+            $physicalQuantity = (int) $line['quantity'];
+            if ($physicalQuantity < $part->stock) {
+                throw ValidationException::withMessages([
+                    'lines' => "Jumlah fisik {$part->name} lebih kecil dari stok sistem ({$part->stock}). Koreksi stok berkurang belum didukung; jangan proses opname ini.",
+                ]);
+            }
+
+            $additionalQuantity = $physicalQuantity - $part->stock;
+            if ($part->fifo_opening_confirmed && $additionalQuantity > 0) {
+                throw ValidationException::withMessages([
+                    'lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Tambahan stok harus dicatat melalui pembelian atau alur invoice pending.",
+                ]);
+            }
+            if (! $part->fifo_opening_confirmed || $additionalQuantity > 0) {
+                app(OpeningBalanceService::class)->record(
+                    $part,
+                    $additionalQuantity,
+                    $line['unit_cost'],
+                    $userId,
+                );
+            }
+            app(PendingSaleReconciliationService::class)->reconcilePendingForPart($part->id, $userId);
+        }
     }
 
     public function storeCategory(Request $request): RedirectResponse
