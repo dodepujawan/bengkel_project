@@ -7,8 +7,10 @@ use App\Models\Category;
 use App\Models\AccountingSetting;
 use App\Models\MasterUnit;
 use App\Models\SparePart;
+use App\Models\SparePartUnit;
 use App\Models\StockOpnameDraft;
 use App\Models\StockMovement;
+use App\Models\Setting;
 use App\Models\Supplier;
 use App\Services\OpeningBalanceService;
 use App\Services\PendingSaleReconciliationService;
@@ -102,6 +104,56 @@ class InventoryController extends Controller
         return back()->with('success', 'Master satuan berhasil dihapus.');
     }
 
+    public function storeUnit(Request $request, SparePart $sparePart): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:24'],
+            'conversion_quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'hj1' => ['nullable', 'integer', 'min:0'],
+            'hj2' => ['nullable', 'integer', 'min:0'],
+            'hj3' => ['nullable', 'integer', 'min:0'],
+            'hj4' => ['nullable', 'integer', 'min:0'],
+            'hj5' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        DB::transaction(function () use ($data, $sparePart) {
+            SparePart::query()->lockForUpdate()->findOrFail($sparePart->id);
+            if (SparePartUnit::query()->where('spare_part_id', $sparePart->id)->where('name', $data['name'])->exists()) {
+                throw ValidationException::withMessages(['name' => 'Satuan tersebut sudah terdaftar untuk spare part ini.']);
+            }
+
+            $sparePart->units()->create([
+                ...$data,
+                'hj1' => $data['hj1'] ?? 0,
+                'hj2' => $data['hj2'] ?? 0,
+                'hj3' => $data['hj3'] ?? 0,
+                'hj4' => $data['hj4'] ?? 0,
+                'hj5' => $data['hj5'] ?? 0,
+            ]);
+        });
+
+        return back()->with('success', 'Satuan tambahan berhasil ditambahkan.');
+    }
+
+    public function destroyUnit(SparePart $sparePart, SparePartUnit $unit): RedirectResponse
+    {
+        DB::transaction(function () use ($sparePart, $unit) {
+            $lockedPart = SparePart::query()->lockForUpdate()->findOrFail($sparePart->id);
+            $lockedUnit = SparePartUnit::query()
+                ->where('spare_part_id', $lockedPart->id)
+                ->lockForUpdate()
+                ->findOrFail($unit->id);
+
+            if ($lockedUnit->is_default) {
+                throw ValidationException::withMessages(['unit' => 'Satuan utama tidak dapat dihapus.']);
+            }
+
+            $lockedUnit->delete();
+        });
+
+        return back()->with('success', 'Satuan tambahan berhasil dihapus.');
+    }
+
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -125,21 +177,50 @@ class InventoryController extends Controller
             'hj5_description' => ['nullable', 'string', 'max:60'],
             'location' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'exists:brands,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
+            'units' => ['nullable', 'array'],
+            'units.*.name' => ['required', 'string', 'max:24'],
+            'units.*.conversion_quantity' => ['required', 'integer', 'min:1', 'max:4294967295'],
+            'units.*.hj1' => ['nullable', 'integer', 'min:0'],
+            'units.*.hj2' => ['nullable', 'integer', 'min:0'],
+            'units.*.hj3' => ['nullable', 'integer', 'min:0'],
+            'units.*.hj4' => ['nullable', 'integer', 'min:0'],
+            'units.*.hj5' => ['nullable', 'integer', 'min:0'],
         ]);
 
+        $this->assertUniqueUnitNames($data['units'] ?? []);
+
         $data['selling_price'] = $data['hj1'];
+        if (array_key_exists('brand_id', $data)) {
+            $data['brand'] = $data['brand_id']
+                ? Brand::query()->whereKey($data['brand_id'])->value('name')
+                : null;
+        }
         foreach (['hj2', 'hj3', 'hj4', 'hj5'] as $field) {
             $data[$field] = $data[$field] ?? $data['hj1'];
         }
 
         DB::transaction(function () use ($data) {
             $initialStock = $data['initial_stock'];
+            $units = $data['units'] ?? [];
             unset($data['initial_stock']);
+            unset($data['units']);
             $part = SparePart::create([
                 ...$data,
                 'stock' => $initialStock,
             ]);
+
+            foreach ($units as $unit) {
+                $part->units()->create([
+                    ...$unit,
+                    'hj1' => $unit['hj1'] ?? 0,
+                    'hj2' => $unit['hj2'] ?? 0,
+                    'hj3' => $unit['hj3'] ?? 0,
+                    'hj4' => $unit['hj4'] ?? 0,
+                    'hj5' => $unit['hj5'] ?? 0,
+                ]);
+            }
 
             if ($part->stock > 0) {
                 $part->movements()->create([
@@ -177,10 +258,16 @@ class InventoryController extends Controller
             'hj5_description' => ['nullable', 'string', 'max:60'],
             'location' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'exists:categories,id'],
+            'brand_id' => ['nullable', 'exists:brands,id'],
             'supplier_id' => ['nullable', 'exists:suppliers,id'],
         ]);
 
         $data['selling_price'] = $data['hj1'];
+        if (array_key_exists('brand_id', $data)) {
+            $data['brand'] = $data['brand_id']
+                ? Brand::query()->whereKey($data['brand_id'])->value('name')
+                : null;
+        }
         foreach (['hj2', 'hj3', 'hj4', 'hj5'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = $data[$field] ?? $data['hj1'];
@@ -553,6 +640,82 @@ class InventoryController extends Controller
         $category->delete();
 
         return redirect()->route('inventory.index')->with('success', 'Kategori berhasil dihapus.');
+    }
+
+    public function storeBrand(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', 'unique:brands,name'],
+        ]);
+
+        Brand::query()->create($data);
+
+        return back()->with('success', 'Merek berhasil ditambahkan.');
+    }
+
+    public function updateBrand(Request $request, Brand $brand): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', Rule::unique('brands', 'name')->ignore($brand->id)],
+        ]);
+
+        DB::transaction(function () use ($brand, $data) {
+            $lockedBrand = Brand::query()->lockForUpdate()->findOrFail($brand->id);
+            $oldName = $lockedBrand->name;
+            $lockedBrand->update($data);
+            SparePart::query()->where('brand_id', $lockedBrand->id)->update(['brand' => $data['name']]);
+
+            // Barang legacy mungkin hanya menyimpan teks merek, tanpa brand_id.
+            SparePart::query()->whereNull('brand_id')->where('brand', $oldName)->update(['brand' => $data['name']]);
+        });
+
+        return back()->with('success', 'Merek berhasil diperbarui.');
+    }
+
+    public function destroyBrand(Brand $brand): RedirectResponse
+    {
+        DB::transaction(function () use ($brand) {
+            $lockedBrand = Brand::query()->lockForUpdate()->findOrFail($brand->id);
+            SparePart::query()->where('brand_id', $lockedBrand->id)->update([
+                'brand_id' => null,
+                'brand' => null,
+            ]);
+            $lockedBrand->delete();
+        });
+
+        return back()->with('success', 'Merek berhasil dihapus.');
+    }
+
+    public function updateHjNames(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'hj1_name' => ['nullable', 'string', 'max:40'],
+            'hj2_name' => ['nullable', 'string', 'max:40'],
+            'hj3_name' => ['nullable', 'string', 'max:40'],
+            'hj4_name' => ['nullable', 'string', 'max:40'],
+            'hj5_name' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        DB::transaction(function () use ($data) {
+            foreach ($data as $key => $name) {
+                Setting::setSetting($key, trim((string) $name));
+            }
+        });
+
+        return back()->with('success', 'Nama tingkatan harga jual berhasil diperbarui.');
+    }
+
+    private function assertUniqueUnitNames(array $units): void
+    {
+        $seen = [];
+        foreach ($units as $unit) {
+            $name = trim((string) ($unit['name'] ?? ''));
+            $key = mb_strtolower($name);
+            if (isset($seen[$key])) {
+                throw ValidationException::withMessages(['units' => 'Nama satuan tambahan tidak boleh duplikat.']);
+            }
+            $seen[$key] = true;
+        }
     }
 
     public function storeSupplier(Request $request): RedirectResponse

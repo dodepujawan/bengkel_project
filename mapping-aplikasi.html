@@ -218,7 +218,7 @@
 
         <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 mt-4">
           <h3 class="font-bold mb-2 text-emerald-700 dark:text-emerald-400">Prinsip desain</h3>
-          <ul class="text-sm list-disc pl-5 space-y-1">
+          <ul class="text-sm list-disc pl-5 space-y-1.5">
             <li>Dokumen di-<b>denormalisasi</b>: <code>sale_items</code>/<code>purchase_items</code> menyimpan salinan <code>code</code>+<code>name</code> (riwayat aman walau master berubah/dihapus).</li>
             <li><b>FIFO per barang</b>: <code>inventory_cost_layers</code> (source: <code>opening</code>/<code>staged_opening</code>/<code>purchase</code>/<code>sales_return</code>) dikonsumsi jadi <code>sale_item_fifo_allocations</code>.</li>
             <li><b>Polymorphic-lite</b>: <code>journal_entries.source_type + source_id</code> (UNIQUE berpasangan) menautkan jurnal ke dokumen asal.</li>
@@ -475,7 +475,6 @@
               <tr class="gs-row"><td class="p-2 font-semibold">purchases</td><td class="p-2">id · number UK, supplier_id, user_id</td><td class="p-2"><code>status</code> draft/posted, <code>tax_mode</code> exclude/include/non_ppn, <code>tax_rate</code> 11, <code>subtotal/tax_amount/total/paid</code>, <code>posted_at</code></td><td class="p-2">hasMany items, payments, returns</td></tr>
               <tr class="gs-row"><td class="p-2 font-semibold">purchase_items</td><td class="p-2">id · purchase_id, spare_part_id</td><td class="p-2"><code>quantity</code>, <code>unit_cost</code>, <code>discount_percent/amount</code>, <code>subtotal</code></td><td class="p-2">sumber layer FIFO saat posting</td></tr>
               <tr class="gs-row"><td class="p-2 font-semibold">purchase_payments</td><td class="p-2">id · purchase_id, payable_receipt_id</td><td class="p-2"><code>method</code>, <code>amount</code>, <code>paid_at</code></td><td class="p-2">belongsTo Purchase</td></tr>
-              <tr class="gs-row"><td class="p-2 font-semibold">purchase_returns (+items)</td><td class="p-2">id · number UK, purchase_id; item→purchase_item_id</td><td class="p-2"><code>settlement_method</code> supplier_credit/refund_due, <code>subtotal/tax_amount/total</code></td><td class="p-2">belongsTo Purchase</td></tr>
               <tr class="gs-row"><td class="p-2 font-semibold">receivable_receipts (+items)</td><td class="p-2">id · number UK, customer_id; item→sale_id</td><td class="p-2"><code>status</code> draft/posted, <code>bank_account_code</code>, <code>total</code>, <code>paid_at</code></td><td class="p-2">hasMany payments (sale_payments), items</td></tr>
               <tr class="gs-row"><td class="p-2 font-semibold">payable_receipts (+items)</td><td class="p-2">id · number UK, supplier_id; item→purchase_id</td><td class="p-2"><code>status</code>, <code>bank_account_code</code>, <code>total</code>, <code>paid_at</code></td><td class="p-2">hasMany payments (purchase_payments), items</td></tr>
               <tr class="gs-row"><td class="p-2 font-semibold">customers</td><td class="p-2">id · code UK, price_list_id</td><td class="p-2"><code>vehicle_plate/color/year</code></td><td class="p-2">hasMany sales; belongsTo PriceList</td></tr>
@@ -540,7 +539,7 @@
             <tr class="gs-row"><td class="p-2"><code>GET|POST /suppliers</code>, <code>PUT|DELETE /suppliers/{s}</code></td><td class="p-2">SupplierController@…</td><td class="p-2">suppliers/index</td><td class="p-2">CRUD suppliers (delete diblokir jika ada purchases)</td></tr>
             <tr class="gs-row"><td class="p-2"><code>GET|POST /categories</code>, <code>PUT|DELETE /categories/{c}</code></td><td class="p-2">CategoryController@…</td><td class="p-2">categories/index</td><td class="p-2">CRUD categories (name unique)</td></tr>
             <tr class="gs-row"><td class="p-2"><code>GET|POST /units</code>, <code>PUT|DELETE /units/{u}</code></td><td class="p-2">InventoryController@units|storeMasterUnit|updateMasterUnit|destroyMasterUnit</td><td class="p-2">inventory/units</td><td class="p-2">CRUD master_units</td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /brands</code>, <code>PUT|DELETE /brands/{b}</code></td><td class="p-2">InventoryController@storeBrand|updateBrand|destroyBrand 🔴</td><td class="p-2">inventory/index (modal)</td><td class="p-2">CRUD brands — <b>method hilang</b></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /brands</code>, <code>PUT|DELETE /brands/{b}</code></td><td class="p-2">InventoryController@storeBrand|updateBrand|destroyBrand</td><td class="p-2">inventory/index (modal)</td><td class="p-2">CRUD brands; saat dihapus, hubungan merek pada barang dilepas</td></tr>
             <tr class="gs-row"><td class="p-2"><code>GET|POST /pricing</code>, <code>PUT /pricing/{pl}</code>, <code>POST /pricing/{pl}/items</code></td><td class="p-2">PriceListController@index|store|update|updateItem</td><td class="p-2">pricing/index</td><td class="p-2">CRUD price_lists; upsert price_list_items</td></tr>
             <tr class="gs-row"><td class="p-2"><code>POST /services</code>, <code>PUT|DELETE /services/{sv}</code></td><td class="p-2">SalesController@storeService|updateService|destroyService</td><td class="p-2">sales/index (modal)</td><td class="p-2">CRUD services; dipakai di transaksi → cukup <code>is_active=false</code></td></tr>
           </tbody></table>
@@ -554,12 +553,12 @@
             <tr class="gs-row"><td class="p-2"><code>POST /parts</code></td><td class="p-2">InventoryController@store</td><td class="p-2">inventory/index</td><td class="p-2">INSERT spare_parts + stock_movements “Saldo awal”; <code>selling_price=hj1</code></td></tr>
             <tr class="gs-row"><td class="p-2"><code>PUT /parts/{part}</code></td><td class="p-2">InventoryController@update</td><td class="p-2">inventory/index (save-in-place)</td><td class="p-2">UPDATE spare_parts (JSON bila fetch)</td></tr>
             <tr class="gs-row"><td class="p-2"><code>DELETE /parts/{part}</code></td><td class="p-2">InventoryController@destroy</td><td class="p-2">inventory/index</td><td class="p-2">DELETE spare_parts (diblokir jika ada movements)</td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /parts/{part}/units</code>, <code>DELETE /parts/{part}/units/{unit}</code></td><td class="p-2">InventoryController@storeUnit|destroyUnit 🔴</td><td class="p-2">inventory/index</td><td class="p-2">CRUD spare_part_units — <b>method hilang</b></td></tr>
-            <tr class="gs-row"><td class="p-2"><code>POST /parts/{part}/movements</code></td><td class="p-2">InventoryController@storeMovement</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE spare_parts.stock + INSERT stock_movements (<code>masuk/keluar/opname</code>; opname = set stok absolut). <b>Tanpa layer FIFO &amp; tanpa jurnal</b></td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /inventory/opening-balances/{part}</code></td><td class="p-2">InventoryController@storeOpeningBalance 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">OpeningBalanceService::record — <b>service ada, method controller hilang</b></td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>GET|POST /stock-opname</code></td><td class="p-2">InventoryController@opname|storeOpname 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">stock_opname_drafts (JSON) — <b>method hilang</b></td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>POST /stock-opname-drafts/{d}/process</code>, <code>DELETE /stock-opname-drafts/{d}</code></td><td class="p-2">InventoryController@processOpnameDraft|destroyOpnameDraft 🔴</td><td class="p-2">inventory/opname</td><td class="p-2">— <b>method hilang</b></td></tr>
-            <tr class="gs-row gs-missing"><td class="p-2"><code>PUT /settings/hj-names</code></td><td class="p-2">InventoryController@updateHjNames 🔴</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE settings (label HJ1–HJ5) — <b>method hilang</b></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /parts/{part}/units</code>, <code>DELETE /parts/{part}/units/{unit}</code></td><td class="p-2">InventoryController@storeUnit|destroyUnit</td><td class="p-2">inventory/index</td><td class="p-2">CRUD satuan/kemasan tambahan per spare part di <code>spare_part_units</code></td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /parts/{part}/movements</code></td><td class="p-2">InventoryController@storeMovement</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE spare_parts.stock + INSERT stock_movements (<code>masuk/keluar/opname</code>; opname = set stok absolut). <b>Tanpa layer FIFO &amp; tanpa jurnal</b> → sumber utama stok vs layer berbeda.</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /inventory/opening-balances/{part}</code></td><td class="p-2">InventoryController@storeOpeningBalance</td><td class="p-2">sales/pending_stock</td><td class="p-2">OpeningBalanceService::record; membentuk layer staged opening, jurnal saldo awal, lalu mencoba rekonsiliasi pending</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>GET|POST /stock-opname</code></td><td class="p-2">InventoryController@opname|storeOpname</td><td class="p-2">inventory/opname</td><td class="p-2">Simpan hitungan sebagai draft atau proses jumlah fisik sebagai saldo awal FIFO + jurnal; pengurangan stok belum didukung</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>POST /stock-opname-drafts/{d}/process</code>, <code>DELETE /stock-opname-drafts/{d}</code></td><td class="p-2">InventoryController@processOpnameDraft|destroyOpnameDraft</td><td class="p-2">inventory/opname</td><td class="p-2">Proses draft melalui OpeningBalanceService atau hapus draft milik pengguna</td></tr>
+            <tr class="gs-row"><td class="p-2"><code>PUT /settings/hj-names</code></td><td class="p-2">InventoryController@updateHjNames</td><td class="p-2">inventory/index</td><td class="p-2">UPDATE <code>settings</code> (label HJ1–HJ5); tidak mengubah nominal harga barang</td></tr>
           </tbody></table>
         </div>
 
@@ -723,9 +722,9 @@
         <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2">5 · Catatan Penting &amp; Potensi Jebakan</h2>
         <p class="gs-card mt-3 bg-lime-50 dark:bg-lime-950/40 border border-lime-200 dark:border-lime-900 rounded-lg p-3 text-sm"><b>Intinya:</b> daftar “hati-hati sebelum utak-atik”. Tidak perlu hafal — cukup ingat yang merah/oranye, sisanya boleh dibaca ulang saat kejadian.</p>
         <div class="grid md:grid-cols-2 gap-3 mt-4" id="gotchas">
-          <div class="gs-card bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-lg p-4">
-            <p class="font-bold text-red-700 dark:text-red-400 text-sm">🔴 1. 11 route mengarah ke method yang TIDAK ADA di <code>InventoryController</code></p>
-            <p class="text-sm mt-1"><code>storeUnit</code>, <code>destroyUnit</code>, <code>storeOpeningBalance</code>, <code>opname</code>, <code>storeOpname</code>, <code>processOpnameDraft</code>, <code>destroyOpnameDraft</code>, <code>storeBrand</code>, <code>updateBrand</code>, <code>destroyBrand</code>, <code>updateHjNames</code> — error fatal saat URL dibuka, padahal view (<code>inventory/opname</code>), migrasi (<code>stock_opname_drafts</code>, <code>brands</code>, <code>spare_part_units</code>), dan <code>OpeningBalanceService</code> sudah ada. Fitur Stok Opname, satuan per part, merek, dan label HJ saat ini mati.</p>
+          <div class="gs-card bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-lg p-4">
+            <p class="font-bold text-emerald-700 dark:text-emerald-400 text-sm">✅ 1. Endpoint inventori yang sebelumnya tertinggal sudah tersedia</p>
+            <p class="text-sm mt-1">Endpoint saldo awal/opname, draft, satuan per barang, CRUD merek, dan nama label HJ sudah dihubungkan ke <code>InventoryController</code>. Tes fitur terkait lulus; cek <code>REMINDER-PERBAIKAN.md</code> untuk batas opname saat ini: jumlah fisik di bawah stok sistem ditolak karena koreksi pengurangan persediaan belum tersedia.</p>
           </div>
           <div class="gs-card bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-4">
             <p class="font-bold text-amber-700 dark:text-amber-400 text-sm">🟠 2. Kode COA hardcoded di banyak tempat</p>
@@ -847,7 +846,7 @@ php artisan serve               # buka http://127.0.0.1:8000</pre>
               <li>Jual busi lagi (qty 1) → nota tetap jadi, tapi muncul di <b>Penjualan / pending-stock</b> dengan alasan “layer FIFO belum cukup”.</li>
               <li>Sekarang beli busi (Pembelian → posting, 12 @ 13.500) → layer baru lahir… <b>tapi nota PENDING tetap PENDING</b>. Dua penolak di <code>PendingSaleReconciliationService</code>: (1) <code>fifo_opening_confirmed</code> busi masih <code>false</code> — hanya saldo awal/opname yang menyetelnya, pembelian tidak; (2) nota selesai <i>sebelum</i> batch lahir — <code>consume()</code> memakai <code>asOf = finished_at</code>, layer yang lahir kemudian tak terlihat (sistem tidak "makan waktu ke belakang"). Cek <code>/sales/pending-stock</code> → masih terdaftar.</li>
             </ul>
-            <p class="text-xs mt-2">Inilah arti gotcha #3 <b>plus gotcha #1 sekaligus</b>: stok fisik dan kartu modal itu dua catatan terpisah, dan <b>satu-satunya</b> cara memberi kartu pada stok lama adalah fitur saldo awal/opname (<code>storeOpeningBalance</code> + <code>OpeningBalanceService</code>) yang method-nya hilang — lihat <code>REMINDER-PERBAIKAN.md</code>. Di database latihan ini busi memang tak tertolong lewat UI; gunakan <b>oli mesin</b> (terdaftar via saldo awal) untuk latihan retur di Latihan 6.</p>
+            <p class="text-xs mt-2">Inilah arti gotcha #3: stok fisik dan kartu modal adalah dua catatan terpisah. Untuk stok lama, gunakan saldo awal/opname melalui <code>/stock-opname</code> atau form saldo bertahap pada halaman ini; keduanya kini tersedia. Layer yang lahir setelah tanggal invoice tidak dipakai mundur ke masa lalu, jadi ikuti antrean pending dan masukkan saldo lama yang benar. Untuk latihan retur di Latihan 6, gunakan <b>oli mesin</b> yang memang sudah terdaftar.</p>
           </div>
 
           <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
@@ -955,8 +954,8 @@ App\Models\InventoryCostLayer::where('spare_part_id', 3)->where('quantity_remain
           </div>
 
           <div class="gs-card bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
-            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🏁 H. Setup pembukuan &amp; saldo awal stok</p>
-            <p class="text-xs mt-1"><b>Setup (sekali):</b> <code>accounting_settings</code> (id=1) + jurnal <code>SALDO-AWAL</code> (D kas/bank/piutang/persediaan | K modal/utang) + layer <code>'opening'</code> per barang yang diisi + <code>spare_parts.fifo_opening_confirmed=1</code>. <b>Saldo awal bertahap (opname):</b> layer <code>'staged_opening'</code> + jurnal <code>OPEN-{sku}</code> — via <code>OpeningBalanceService::record()</code>. <b>⚠️ Pemicu UI-nya mati</b> (11 method hilang — <code>REMINDER-PERBAIKAN.md</code>): tanpa ini, stok lama tanpa kartu = PENDING selamanya (dibuktikan Latihan 5).</p>
+            <p class="font-bold text-sm text-emerald-700 dark:text-emerald-400">🏁 H. Setup pembukuan &amp; saldo awal</p>
+            <p class="text-xs mt-1"><b>Setup (sekali):</b> <code>accounting_settings</code> (id=1) + jurnal <code>SALDO-AWAL</code> (D kas/bank/piutang/persediaan | K modal/utang) + layer FIFO <code>'opening'</code> per barang yang diisi + <code>spare_parts.fifo_opening_confirmed=1</code>. <b>Saldo awal bertahap (opname):</b> layer <code>'staged_opening'</code> + jurnal <code>OPEN-{sku}</code> — melalui UI <code>/stock-opname</code> atau <code>OpeningBalanceService::record()</code>. Invoice pending dapat dicoba rekonsiliasi setelah stok lama dicatat; layer tidak berlaku mundur terhadap tanggal invoice.</p>
           </div>
 
           <div class="gs-card md:col-span-2 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4">
@@ -992,10 +991,6 @@ SELECT a.code, SUM(jl.debit-jl.credit) AS saldo FROM journal_lines jl
           </div>
         </div>
       </section>
-
-      <footer class="text-xs text-slate-500 pb-8">
-        Dibuat otomatis dari hasil inspeksi kode (routes · migrations · controllers · services · models · views). Tanggal: 12 Des 2026.
-      </footer>
     </div>
   </main>
 </div>

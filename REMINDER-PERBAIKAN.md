@@ -5,24 +5,23 @@
 
 ---
 
-## ❗ Masalah Inti: 11 method controller HILANG
+## ✅ 11 method controller yang sebelumnya hilang — sudah dilengkapi
 
-`routes/web.php` memanggil 11 method yang **tidak ada** di `app/Http/Controllers/InventoryController.php`
-→ semua URL di bawah **error fatal** saat dibuka (diverifikasi via reflection, 12 Des 2026).
+Semua route di bawah sekarang memiliki method terkait di `app/Http/Controllers/InventoryController.php`. Tabel dipertahankan sebagai daftar perubahan dan referensi nama route.
 
 | # | Route (baris di `routes/web.php`) | Method yang harus dibuat | Nama route |
 |---|---|---|---|
-| 1 | `:61` `POST /parts/{sparePart}/units` | `storeUnit` | `inventory.units.store` |
-| 2 | `:62` `DELETE /parts/{sparePart}/units/{unit}` | `destroyUnit` | `inventory.units.destroy` |
+| 1 | `:61` `POST /parts/{sparePart}/units` | `storeUnit` ✅ Tahap 2 | `inventory.units.store` |
+| 2 | `:62` `DELETE /parts/{sparePart}/units/{unit}` | `destroyUnit` ✅ Tahap 2 | `inventory.units.destroy` |
 | 3 | `:64` `POST /inventory/opening-balances/{sparePart}` | `storeOpeningBalance` ✅ Tahap 1 | `inventory.opening-balances.store` |
 | 4 | `:65` `GET /stock-opname` | `opname` ✅ Tahap 1 | `inventory.opname` |
 | 5 | `:66` `POST /stock-opname` | `storeOpname` ✅ Tahap 1 | `inventory.opname.store` |
 | 6 | `:67` `POST /stock-opname-drafts/{draft}/process` | `processOpnameDraft` ✅ Tahap 1 | `inventory.opname-drafts.process` |
 | 7 | `:68` `DELETE /stock-opname-drafts/{draft}` | `destroyOpnameDraft` ✅ Tahap 1 | `inventory.opname-drafts.destroy` |
-| 8 | `:73` `POST /brands` | `storeBrand` | `brands.store` |
-| 9 | `:74` `PUT /brands/{brand}` | `updateBrand` | `brands.update` |
-| 10 | `:75` `DELETE /brands/{brand}` | `destroyBrand` | `brands.destroy` |
-| 11 | `:76` `PUT /settings/hj-names` | `updateHjNames` | `settings.hj-names.update` |
+| 8 | `:73` `POST /brands` | `storeBrand` ✅ Tahap 2 | `brands.store` |
+| 9 | `:74` `PUT /brands/{brand}` | `updateBrand` ✅ Tahap 2 | `brands.update` |
+| 10 | `:75` `DELETE /brands/{brand}` | `destroyBrand` ✅ Tahap 2 | `brands.destroy` |
+| 11 | `:76` `PUT /settings/hj-names` | `updateHjNames` ✅ Tahap 2 | `settings.hj-names.update` |
 
 ### Progres pengerjaan bertahap
 
@@ -30,8 +29,11 @@
 - [x] `php artisan test tests/Feature/StockOpnameTest.php` — 8 tes lulus (60 assertions).
 - [x] Skenario rekonsiliasi saldo awal bertahap — lulus (16 assertions).
 - [!] Hitungan opname diperlakukan sebagai **jumlah fisik**; stok yang lebih rendah dari angka sistem ditolak tanpa perubahan karena jurnal/koreksi pengurangan persediaan belum tersedia.
-- [ ] Suite penuh belum hijau: 4 tes `InventoryTest` masih gagal karena method brand/unit/HJ names (#1, #2, #8–#11) memang belum dikerjakan pada tahap ini.
-- [ ] Jangan hapus catatan gotcha dari `mapping-aplikasi.html` sampai seluruh endpoint selesai dan tes penuh hijau.
+- [x] **Tahap 2 — CRUD master pendukung (#1–#2, #8–#11):** CRUD merek, satuan per barang, penyimpanan satuan/HJ tambahan saat membuat barang, serta pengaturan nama label HJ.
+- [x] `php artisan test tests/Feature/InventoryTest.php` — 12 tes lulus (91 assertions).
+- [x] `php artisan test --compact` — seluruh 59 tes lulus (904 assertions).
+- [ ] Validasi manual di browser belum dilakukan.
+- [x] Perbarui `mapping-aplikasi.html`: hapus keterangan 11 method hilang dan sinkronkan tabel routing serta penjelasan alur.
 
 ## 🚨 Temuan Tambahan (15 Des) — prioritas fitur ini NAIK
 
@@ -61,8 +63,8 @@ Konsekuensi: di database latihan, **semua penjualan busi PENDING selamanya** (24
 
 ## 🎯 Definisi SELESAI
 
-- [ ] `php artisan test --filter=StockOpnameTest` → hijau semua
-- [ ] `php artisan test` → tidak ada regresi
+- [x] `php artisan test --filter=StockOpnameTest` → hijau semua
+- [x] `php artisan test` → tidak ada regresi
 - [ ] Buka `/stock-opname` dan `/inventory/units` di browser → tidak ada error
 - [ ] Halaman Stok Opname bisa: scan SKU → isi jumlah + harga pokok → simpan draft → process → layer muncul + jurnal `OPEN-*` tercatat
 - [ ] Skenario Latihan 5 yang "penumpang gelap" (stok tanpa kartu modal) bisa diselesaikan lewat UI, bukan hanya lewat pembelian
