@@ -29,6 +29,7 @@ Aplikasi manajemen bengkel berbasis **Laravel 12** untuk mengelola persediaan sp
 
 - Nomor invoice urut tahunan dengan awalan `JL`.
 - Transaksi gabungan jasa + spare part, draft otomatis, dan diskon per baris.
+- Cetak nota langsung lewat QZ Tray pada halaman detail penjualan, selain cetak PDF/browser yang sudah tersedia.
 - Pembayaran tunai/transfer/kredit; piutang dapat dibayar bertahap.
 - Rekap dan kartu piutang per customer.
 - Pemotongan stok berbasis FIFO; transaksi masuk antrean pending bila saldo belum cukup.
@@ -113,7 +114,20 @@ tests/                # Pengujian fitur
 
 ```bash
 php artisan test
+node --test tests/js/receipt-layout.test.js
 ```
+
+## Cetak dot-matrix dengan QZ Tray
+
+- Buka transaksi selesai lalu pilih **Cetak Dot Matrix (QZ)**. Tombol **Cetak nota (PDF)** tetap tersedia dan tidak diubah.
+- Pasang dan jalankan QZ Tray pada komputer yang terhubung ke printer; dari dialog pemilihan printer pilih Epson LQ-310. Aplikasi dan browser harus dapat mengakses QZ Tray lokal.
+- Preview tanpa printer dapat dibuka langsung dari `public/receipt-preview.html`. File ini memakai contoh 16 item dan tetap dapat menampilkan layout tanpa koneksi internet. Untuk fungsi tes QZ, aplikasi QZ Tray dan koneksi jaringan diperlukan.
+- Layout mengirim 96 kolom, 33 baris per halaman, continuous form 9.5 × 5.5 inci, dengan asumsi 12 CPI/6 LPI. Nama item panjang dibungkus dan ikut dihitung sebagai baris. Generator yang sama dipakai untuk preview dan kiriman cetak.
+- LQ-310 adalah printer dot-matrix. Jalur yang digunakan adalah raw Epson ESC/P (inisialisasi, 12 CPI, line spacing 1/6 inci, panjang halaman 33 baris, form feed), bukan perintah pemotong ESC/POS. Driver OS harus mengizinkan raw printing. QZ dapat meminta konfirmasi jika penandatanganan belum dipasang.
+
+Untuk mengaktifkan signing QZ yang mengurangi prompt, siapkan sertifikat dan private key QZ yang tepercaya melalui alur resmi QZ Tray. Simpan keduanya di server, jangan di repository: default path adalah `storage/app/qz/digital-certificate.txt` dan `storage/app/qz/private-key.pem`. Alternatifnya isi `QZ_CERTIFICATE_PATH` dan `QZ_PRIVATE_KEY_PATH` di `.env`. Kedua file tersebut sudah dikecualikan dari Git. Endpoint signing hanya tersedia bagi pengguna yang sudah login dan private key tidak pernah dikirim ke browser. Jika file tidak ada, direct print tetap mencoba tanpa signing dan QZ Tray dapat menampilkan dialog izin.
+
+Preview HTML dan tes layout bukan pengganti kalibrasi printer fisik. Sebelum nota dipakai, cetak beberapa kali di printer target untuk memastikan ukuran continuous form, feed/perforasi, margin kiri, kualitas rangkap, dan driver raw. Pengaturan form length dan feed dapat berbeda menurut driver/konfigurasi printer.
 
 ## Lisensi
 

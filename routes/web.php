@@ -113,6 +113,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/receivables/{sale}/payments', [SalesController::class, 'storeReceivablePayment'])->name('receivables.payments.store');
     Route::get('/sales/pending-stock', [SalesController::class, 'pendingStock'])->name('sales.pending-stock');
     Route::post('/sales/{sale}/reconcile-stock', [SalesController::class, 'reconcileStock'])->name('sales.reconcile-stock');
+    Route::get('/sales/{sale}/print-data', [SalesController::class, 'rawPrintData'])->name('sales.print-data');
+    Route::get('/qz/certificate', [SalesController::class, 'qzCertificate'])->name('qz.certificate');
+    Route::post('/qz/signature', [SalesController::class, 'qzSignature'])->middleware('throttle:60,1')->name('qz.signature');
     Route::get('/sales/{sale}/edit', [SalesController::class, 'editDraft'])->name('sales.edit');
     Route::get('/sales/{sale}/returns/create', [ReturnController::class, 'createSale'])->name('sales.returns.create');
     Route::post('/sales/{sale}/returns', [ReturnController::class, 'storeSale'])->name('sales.returns.store');

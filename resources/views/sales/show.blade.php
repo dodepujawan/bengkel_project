@@ -3,6 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Nota {{ $sale->number }} | FinLedger Workshop</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +13,7 @@
     </style>
 </head>
 <body>
-<div class="actions"><a class="btn" href="{{ route('sales.index') }}">Kembali ke penjualan</a><a class="btn" href="{{ route('accounting.index') }}">Keuangan / COA</a>@if ($sale->stock_status === 'PENDING')<a class="btn" href="{{ route('sales.pending-stock') }}">Stok menunggu rekonsiliasi</a>@endif @if ($returnable)<a class="btn btn-primary" href="{{ route('sales.returns.create', $sale) }}">Retur penjualan</a>@endif<button class="btn btn-primary" type="button" onclick="window.print()">Cetak nota</button></div>
+<div class="actions"><a class="btn" href="{{ route('sales.index') }}">Kembali ke penjualan</a><a class="btn" href="{{ route('accounting.index') }}">Keuangan / COA</a>@if ($sale->stock_status === 'PENDING')<a class="btn" href="{{ route('sales.pending-stock') }}">Stok menunggu rekonsiliasi</a>@endif @if ($returnable)<a class="btn btn-primary" href="{{ route('sales.returns.create', $sale) }}">Retur penjualan</a>@endif<button class="btn btn-primary" type="button" onclick="window.print()">Cetak nota (PDF)</button><button class="btn" id="qz-print" type="button" data-payload-url="{{ route('sales.print-data', $sale) }}" data-certificate-url="{{ route('qz.certificate') }}" data-signature-url="{{ route('qz.signature') }}" data-signed="{{ $qzSignedPrintingAvailable ? '1' : '0' }}">Cetak Dot Matrix (QZ)</button><a class="btn" href="{{ asset('receipt-preview.html') }}" target="_blank" rel="noopener">Simulasi 16 item</a><span id="qz-print-status" role="status" aria-live="polite" style="align-self:center;font-size:12px;color:var(--muted)"></span></div>
 @if ($sale->stock_status === 'PENDING')<div class="actions" style="justify-content:flex-start;color:#8f4e29;font-size:13px">Invoice sah; stok dan HPP FIFO belum diposting. Nota pelanggan tetap dapat dicetak.</div>@endif
 <main class="receipt">
     <header class="receipt-head"><div class="brand">@include('partials.workshop-logo', ['width' => '150px'])<small>WORKSHOP CONTROL · BENGKEL KENDARAAN</small></div><div class="receipt-meta"><strong>{{ $sale->number }}</strong>{{ $sale->created_at->format('d/m/Y H:i') }}<br>Kasir: {{ $sale->user?->name ?? 'Pengguna dihapus' }}</div></header>
@@ -23,5 +24,64 @@
     @if ($sale->notes)<div class="notes"><strong>Catatan</strong><br>{{ $sale->notes }}</div>@endif
     <div class="thank">Terima kasih telah mempercayakan perawatan kendaraan Anda kepada FinLedger Workshop.</div>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js"></script>
+<script src="{{ asset('js/receipt-layout.js') }}"></script>
+<script>
+(() => {
+    const button = document.getElementById('qz-print');
+    const status = document.getElementById('qz-print-status');
+    let signingAlgorithm = 'SHA512';
+    const say = (message) => { status.textContent = message; };
+
+    if (!button) return;
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+            if (!window.qz || !window.ReceiptLayout) throw new Error('QZ Tray atau modul layout belum termuat. Periksa koneksi internet.');
+            const response = await fetch(button.dataset.payloadUrl, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Data nota gagal dimuat (' + response.status + ').');
+            const sale = await response.json();
+            const pages = ReceiptLayout.buildPages(sale);
+            const printData = ReceiptLayout.toEscp(pages);
+
+            if (button.dataset.signed === '1') {
+                qz.security.setCertificatePromise((resolve, reject) => {
+                    fetch(button.dataset.certificateUrl, { cache: 'no-store' }).then((res) => res.ok ? res.text() : Promise.reject(new Error('Sertifikat QZ tidak dapat diambil.'))).then(resolve).catch(reject);
+                });
+                qz.security.setSignaturePromise((toSign) => (resolve, reject) => {
+                    fetch(button.dataset.signatureUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '' },
+                        body: JSON.stringify({ request: toSign, algorithm: signingAlgorithm })
+                    }).then((res) => res.ok ? res.text() : Promise.reject(new Error('Penandatanganan QZ gagal.'))).then(resolve).catch(reject);
+                });
+            }
+
+            say('Menghubungkan ke QZ Tray...');
+            if (!qz.websocket.isActive()) await qz.websocket.connect();
+            const qzVersion = await qz.api.getVersion();
+            signingAlgorithm = /^2\.0(?:\.|$)/.test(qzVersion) ? 'SHA1' : 'SHA512';
+            if (button.dataset.signed === '1') qz.security.setSignatureAlgorithm(signingAlgorithm);
+            const printers = await qz.printers.find();
+            if (!printers.length) throw new Error('Printer tidak ditemukan. Pastikan LQ-310 sudah terpasang dan aktif.');
+            const selected = window.prompt('Pilih printer dengan mengetik nomor:\n' + printers.map((name, index) => (index + 1) + '. ' + name).join('\n'), '1');
+            if (selected === null) { say('Cetak dibatalkan.'); return; }
+            const printerIndex = Number(selected) - 1;
+            if (!Number.isInteger(printerIndex) || !printers[printerIndex]) throw new Error('Nomor printer tidak valid.');
+
+            say('Mengirim ' + pages.length + ' halaman ke ' + printers[printerIndex] + '...');
+            const config = qz.configs.create(printers[printerIndex], { encoding: 'CP437', jobName: 'Nota ' + sale.number });
+            await qz.print(config, [{ type: 'raw', format: 'command', flavor: 'plain', data: printData, options: { language: 'ESCP' } }]);
+            say('Berhasil dikirim ke antrean printer.');
+        } catch (error) {
+            console.error(error);
+            say(error.message || 'Cetak gagal.');
+            window.alert(error.message || 'Cetak gagal.');
+        } finally {
+            button.disabled = false;
+        }
+    });
+})();
+</script>
 </body>
 </html>

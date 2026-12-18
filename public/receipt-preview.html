@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulasi Nota Dot Matrix — 9.5 × 5.5 inci</title>
+<style>
+:root{color-scheme:light;--ink:#172522;--muted:#60716b;--green:#176d52;--line:#dce4df;--bg:#edf2ee}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}.top{max-width:1180px;margin:26px auto 16px;padding:0 20px;display:flex;justify-content:space-between;align-items:center;gap:16px}.top h1{margin:0;font-size:22px}.top p{margin:4px 0;color:var(--muted)}.buttons{display:flex;gap:8px;flex-wrap:wrap}button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;background:var(--green);color:white}button.secondary{background:white;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.55;cursor:wait}.hint{max-width:1180px;margin:0 auto 15px;padding:0 20px;color:var(--muted)}#pages{max-width:1180px;margin:auto;padding:0 20px 30px}.page{background:#fff;margin:0 auto 26px;width:min(100%,1050px);box-shadow:0 12px 40px #19372917;border:1px solid #d5ddd7}.page-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#f8faf8;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}.form{padding:18px 22px 15px}.paper-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-size:11px;color:var(--muted)}.paper-title strong{color:var(--ink)}.ruler{display:grid;grid-template-columns:repeat(96,minmax(0,1fr));height:14px;overflow:hidden;font:8px/14px ui-monospace,monospace;color:#718079;border-top:1px dashed #cbd6cf;border-bottom:1px dashed #cbd6cf}.ruler span{text-align:center}.printrow{display:grid;grid-template-columns:30px minmax(0,1fr);height:19px;border-bottom:1px solid #f1f3f1}.lineno{text-align:right;padding-right:7px;color:#99a59f;border-right:1px solid #e8ede9;font:10px/19px ui-monospace,monospace}.rowtext{overflow:hidden;white-space:pre;font:12px/19px ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:0;padding-left:9px}.perf{height:13px;border-top:2px dashed #afbbb3;margin:10px 0 0;position:relative}.perf:after{content:'LIPATAN / PERFORASI KERTAS';position:absolute;left:50%;transform:translate(-50%,-55%);padding:0 8px;background:#fff;color:#849189;font-size:9px;letter-spacing:.08em}.status{max-width:1180px;margin:0 auto 16px;padding:0 20px;color:var(--muted);min-height:20px}@media(max-width:700px){.top{align-items:flex-start;flex-direction:column}.form{padding:12px 8px}.rowtext{font-size:9px;letter-spacing:-.25px}.printrow{height:17px}.lineno{font-size:9px;line-height:17px}.ruler{font-size:6px}}@media print{body{background:#fff}.top,.hint,.status,.page-head{display:none!important}#pages{max-width:none;padding:0}.page{width:9.5in;height:5.5in;box-shadow:none;border:0;margin:0;break-after:page;page-break-after:always}.form{width:8in;margin:0 auto;padding:0}.paper-title,.ruler,.perf{display:none}.printrow{height:0.166666in;border:0}.lineno{display:none}.rowtext{font-size:10pt;line-height:0.166666in;padding:0;letter-spacing:0}@page{size:9.5in 5.5in;margin:0}}
+</style>
+</head>
+<body>
+<header class="top"><div><h1>Simulasi nota dot-matrix</h1><p>Continuous form 9.5 × 5.5 inci · 12 CPI · 6 LPI · 96 kolom · 33 baris</p></div><div class="buttons"><button class="secondary" onclick="window.print()">Print preview browser</button><button id="qz-test">Tes cetak QZ (printer nyata)</button></div></header>
+<p class="hint">Simulasi ini memakai generator layout yang sama dengan tombol cetak transaksi. Nama item yang membungkus dihitung sebagai baris cetak. Tampilan layar hanya simulasi ukuran; hasil mekanis tetap perlu dikalibrasi pada LQ-310.</p>
+<div id="status" class="status" role="status" aria-live="polite"></div>
+<main id="pages" aria-label="Preview halaman nota"></main>
+<script src="js/receipt-layout.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js"></script>
+<script>
+const sample = {
+    workshop:'BENGKEL MAKMUR MOTOR', number:'JL2600016', date:'18/06/2026 14:32',
+    customer:'Budi Santoso', vehicle_model:'Honda Vario 160', vehicle_plate:'B 1234 XYZ', cashier:'Admin Bengkel', payment_label:'TUNAI',
+    subtotal:2450000, discount:200000, total:2250000, paid:2300000, change:50000, remaining:0,
+    items:[
+        {name:'Oli mesin premium 10W-40',quantity:2,unit_price:85000,subtotal:170000},
+        {name:'Filter oli original',quantity:1,unit_price:45000,subtotal:45000},
+        {name:'Jasa ganti oli dan pemeriksaan rutin',quantity:1,unit_price:35000,subtotal:35000},
+        {name:'Kampas rem depan set',quantity:1,unit_price:185000,subtotal:185000},
+        {name:'Kampas rem belakang kualitas premium untuk penggunaan harian',quantity:1,unit_price:165000,subtotal:165000},
+        {name:'Busi iridium NGK',quantity:2,unit_price:95000,subtotal:190000},
+        {name:'Pembersih ruang bakar dan injektor',quantity:1,unit_price:120000,subtotal:120000},
+        {name:'Jasa servis sistem pengereman',quantity:1,unit_price:175000,subtotal:175000},
+        {name:'Aki motor MF 12V 5Ah',quantity:1,unit_price:425000,subtotal:425000},
+        {name:'Lampu depan LED putih terang',quantity:1,unit_price:210000,subtotal:210000},
+        {name:'Jasa pemeriksaan kelistrikan dan pengisian aki',quantity:1,unit_price:90000,subtotal:90000},
+        {name:'O-ring tutup klep mesin',quantity:1,unit_price:38000,subtotal:38000},
+        {name:'Cairan coolant radiator 1 liter',quantity:2,unit_price:55000,subtotal:110000},
+        {name:'Jasa penggantian coolant radiator dan bleeding sistem pendingin',quantity:1,unit_price:135000,subtotal:135000},
+        {name:'Kabel gas original tipe panjang',quantity:1,unit_price:125000,subtotal:125000},
+        {name:'Setelan rantai, pelumasan, dan pengecekan akhir kendaraan',quantity:1,unit_price:232000,subtotal:232000}
+    ]
+};
+const pages = ReceiptLayout.buildPages(sample);
+const container = document.getElementById('pages');
+pages.forEach((page) => {
+    const section = document.createElement('section'); section.className = 'page';
+    const heading = document.createElement('div'); heading.className = 'page-head';
+    heading.innerHTML = '<strong>HALAMAN ' + page.number + (page.isLast ? ' · TERAKHIR' : ' · SAMBUNGAN') + '</strong><span>33 baris cetak · 96 kolom</span>';
+    const form = document.createElement('div'); form.className = 'form';
+    const title = document.createElement('div'); title.className = 'paper-title';
+    title.innerHTML = '<span><strong>FORM CONTINUOUS</strong> · lebar 9.5 in × panjang 5.5 in</span><span>12 CPI / 6 LPI</span>';
+    const ruler = document.createElement('div'); ruler.className = 'ruler';
+    for (let col = 1; col <= 96; col++) { const mark = document.createElement('span'); mark.textContent = col % 10 === 0 ? String(col) : (col % 5 === 0 ? '·' : ''); ruler.appendChild(mark); }
+    form.append(title, ruler);
+    page.rows.forEach((text, index) => {
+        const row = document.createElement('div'); row.className = 'printrow';
+        const num = document.createElement('span'); num.className = 'lineno'; num.textContent = String(index + 1).padStart(2, '0');
+        const content = document.createElement('span'); content.className = 'rowtext'; content.textContent = text;
+        row.append(num, content); form.appendChild(row);
+    });
+    const perf = document.createElement('div'); perf.className = 'perf'; form.appendChild(perf);
+    section.append(heading, form); container.appendChild(section);
+});
+
+document.getElementById('qz-test').addEventListener('click', async (event) => {
+    const button = event.currentTarget; const status = document.getElementById('status'); button.disabled = true;
+    try {
+        if (!window.qz) throw new Error('QZ Tray JS tidak termuat. Preview tetap dapat digunakan offline; QZ perlu koneksi dan aplikasi QZ Tray.');
+        if (!qz.websocket.isActive()) await qz.websocket.connect();
+        const printers = await qz.printers.find();
+        if (!printers.length) throw new Error('Printer tidak ditemukan.');
+        const selected = window.prompt('Pilih printer dengan mengetik nomor:\n' + printers.map((name, i) => (i + 1) + '. ' + name).join('\n'), '1');
+        if (selected === null) return;
+        const index = Number(selected) - 1;
+        if (!Number.isInteger(index) || !printers[index]) throw new Error('Nomor printer tidak valid.');
+        await qz.print(qz.configs.create(printers[index], { encoding:'CP437', jobName:'SIMULASI NOTA DOT MATRIX' }), [
+            { type:'raw', format:'command', flavor:'plain', data:ReceiptLayout.toEscp(pages), options:{language:'ESCP'} }
+        ]);
+        status.textContent = 'Data simulasi dikirim ke antrean printer. QZ dapat meminta konfirmasi keamanan karena halaman ini berdiri sendiri.';
+    } catch (error) { status.textContent = error.message || 'Cetak gagal.'; window.alert(status.textContent); }
+    finally { button.disabled = false; }
+});
+</script>
+</body>
+</html>

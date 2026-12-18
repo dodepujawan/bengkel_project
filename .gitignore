@@ -17,6 +17,8 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/app/qz/*.pem
+/storage/app/qz/digital-certificate.txt
 /storage/pail
 /vendor
 Homestead.json

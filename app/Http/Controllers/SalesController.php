@@ -971,9 +971,71 @@ class SalesController extends Controller
         return view('sales.show', [
             'sale' => $sale->load(['items', 'user', 'returns.items.saleItem']),
             'discountTotal' => $sale->items()->sum('discount_amount'),
+            'qzSignedPrintingAvailable' => is_readable(config('services.qz.certificate_path'))
+                && is_readable(config('services.qz.private_key_path')),
             'returnable' => $sale->stock_status === 'POSTED'
                 && JournalEntry::query()->where('source_type', 'sale')->where('source_id', $sale->id)->exists(),
         ]);
+    }
+
+    public function rawPrintData(Sale $sale): JsonResponse
+    {
+        abort_if($sale->status !== 'finished', 404);
+
+        $sale->loadMissing(['items', 'user']);
+        $discountTotal = (float) $sale->items->sum('discount_amount');
+
+        return response()->json([
+            'workshop' => 'FINLEDGER WORKSHOP',
+            'number' => $sale->number,
+            'date' => $sale->created_at?->format('d/m/Y H:i') ?? '-',
+            'customer' => $sale->customer_name ?: 'Pelanggan umum',
+            'vehicle_model' => $sale->vehicle_model,
+            'vehicle_plate' => $sale->vehicle_plate,
+            'cashier' => $sale->user?->name ?? 'Pengguna dihapus',
+            'payment_label' => strtoupper($sale->payment_method),
+            'subtotal' => (float) $sale->total + $discountTotal,
+            'discount' => $discountTotal,
+            'total' => (float) $sale->total,
+            'paid' => (float) $sale->paid,
+            'change' => (float) $sale->change,
+            'remaining' => (float) $sale->remaining,
+            'items' => $sale->items->map(fn ($item) => [
+                'name' => $item->name,
+                'code' => $item->code,
+                'quantity' => $item->quantity,
+                'unit_price' => (float) $item->unit_price,
+                'subtotal' => (float) $item->subtotal,
+            ])->values(),
+        ]);
+    }
+
+    public function qzCertificate(): \Illuminate\Http\Response
+    {
+        $path = config('services.qz.certificate_path');
+        abort_unless(is_string($path) && is_readable($path), 503, 'Sertifikat QZ Tray belum dikonfigurasi.');
+
+        return response(file_get_contents($path), 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+    }
+
+    public function qzSignature(Request $request): \Illuminate\Http\Response
+    {
+        $validated = $request->validate([
+            'request' => ['required', 'string', 'size:64', 'regex:/\A[a-f0-9]{64}\z/i'],
+            'algorithm' => ['required', Rule::in(['SHA1', 'SHA512'])],
+        ]);
+        $path = config('services.qz.private_key_path');
+        abort_unless(is_string($path) && is_readable($path), 503, 'Kunci privat QZ Tray belum dikonfigurasi.');
+
+        $privateKey = openssl_pkey_get_private(file_get_contents($path));
+        abort_unless($privateKey !== false, 503, 'Kunci privat QZ Tray tidak valid.');
+        $signature = '';
+        $algorithm = $validated['algorithm'] === 'SHA1' ? OPENSSL_ALGO_SHA1 : OPENSSL_ALGO_SHA512;
+        $signed = openssl_sign($validated['request'], $signature, $privateKey, $algorithm);
+        openssl_free_key($privateKey);
+        abort_unless($signed, 500, 'Pesan QZ Tray gagal ditandatangani.');
+
+        return response(base64_encode($signature), 200, ['Content-Type' => 'text/plain; charset=utf-8']);
     }
 
     private function validatedDraft(Request $request, bool $creating): array

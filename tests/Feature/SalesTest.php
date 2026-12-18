@@ -237,6 +237,7 @@ class SalesTest extends TestCase
         ])->assertOk();
 
         $sale = Sale::firstOrFail();
+        $this->getJson(route('sales.print-data', $sale))->assertNotFound();
         $this->assertSame(2, $part->fresh()->stock);
         $this->assertSame(0, StockMovement::count());
 
@@ -253,7 +254,15 @@ class SalesTest extends TestCase
         $this->assertSame('PENDING', $sale->fresh()->stock_status);
         $this->assertDatabaseHas('journal_entries', ['source_type' => 'sale', 'source_id' => $sale->id]);
         $this->assertDatabaseMissing('journal_entries', ['source_type' => 'sale_cogs', 'source_id' => $sale->id]);
-        $this->get(route('sales.show', $sale))->assertOk()->assertSee('Stok menunggu rekonsiliasi');
+        $this->getJson(route('sales.print-data', $sale))
+            ->assertOk()
+            ->assertJsonPath('number', $sale->number)
+            ->assertJsonPath('items.0.name', 'Kampas rem')
+            ->assertJsonPath('items.0.quantity', 3);
+        $this->get(route('sales.show', $sale))
+            ->assertOk()
+            ->assertSee('Stok menunggu rekonsiliasi')
+            ->assertSee('Cetak Dot Matrix (QZ)');
         $this->get(route('sales.pending-stock'))->assertOk()->assertSee($sale->number)->assertSee('Saldo awal barang belum dikonfirmasi');
 
         $this->post(route('inventory.opening-balances.store', $part), [
@@ -872,6 +881,33 @@ class SalesTest extends TestCase
             }
         } finally {
             Carbon::setTestNow();
+        }
+    }
+
+    public function test_qz_signature_endpoint_signs_messages_without_exposing_the_private_key(): void
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $this->assertNotFalse($key);
+        $privateKeyPath = tempnam(sys_get_temp_dir(), 'qz-test-key-');
+        $this->assertNotFalse($privateKeyPath);
+
+        try {
+            $this->assertTrue(openssl_pkey_export($key, $privateKeyPem));
+            file_put_contents($privateKeyPath, $privateKeyPem);
+            config(['services.qz.private_key_path' => $privateKeyPath]);
+            $message = hash('sha256', 'qz signing test message');
+
+            $response = $this->postJson(route('qz.signature'), [
+                'request' => $message,
+                'algorithm' => 'SHA512',
+            ])->assertOk();
+
+            $signature = base64_decode($response->getContent(), true);
+            $publicKey = openssl_pkey_get_details($key)['key'];
+            $this->assertNotFalse($signature);
+            $this->assertSame(1, openssl_verify($message, $signature, $publicKey, OPENSSL_ALGO_SHA512));
+        } finally {
+            @unlink($privateKeyPath);
         }
     }
 }
