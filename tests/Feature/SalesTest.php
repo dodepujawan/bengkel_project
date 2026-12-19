@@ -262,7 +262,9 @@ class SalesTest extends TestCase
         $this->get(route('sales.show', $sale))
             ->assertOk()
             ->assertSee('Stok menunggu rekonsiliasi')
-            ->assertSee('Cetak Dot Matrix (QZ)');
+            ->assertSee('Cetak Dot Matrix (QZ)')
+            ->assertSee('qz-printer-select')
+            ->assertDontSee('window.prompt');
         $this->get(route('sales.pending-stock'))->assertOk()->assertSee($sale->number)->assertSee('Saldo awal barang belum dikonfirmasi');
 
         $this->post(route('inventory.opening-balances.store', $part), [
@@ -909,5 +911,25 @@ class SalesTest extends TestCase
         } finally {
             @unlink($privateKeyPath);
         }
+    }
+
+    public function test_default_printer_is_saved_and_updated_only_for_the_authenticated_user(): void
+    {
+        $currentUser = User::query()->orderBy('id')->firstOrFail();
+        $otherUser = User::factory()->create();
+
+        $this->putJson(route('qz.printer-preference.update'), [
+            'printer_name' => 'EPSON LQ-310',
+        ])->assertOk()->assertJsonPath('printer_name', 'EPSON LQ-310');
+
+        $this->assertSame('EPSON LQ-310', $currentUser->fresh()->default_printer_name);
+        $this->assertNull($otherUser->fresh()->default_printer_name);
+
+        $this->putJson(route('qz.printer-preference.update'), [
+            'printer_name' => 'EPSON LX-310',
+        ])->assertOk()->assertJsonPath('printer_name', 'EPSON LX-310');
+
+        $this->assertSame('EPSON LX-310', $currentUser->fresh()->default_printer_name);
+        $this->assertNull($otherUser->fresh()->default_printer_name);
     }
 }

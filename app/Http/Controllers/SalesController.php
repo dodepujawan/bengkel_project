@@ -962,7 +962,7 @@ class SalesController extends Controller
         return redirect()->route('sales.show', $sale)->with('success', $message);
     }
 
-    public function show(Sale $sale): View|RedirectResponse
+    public function show(Request $request, Sale $sale): View|RedirectResponse
     {
         if ($sale->status === 'draft') {
             return redirect()->route('sales.edit', $sale);
@@ -973,6 +973,7 @@ class SalesController extends Controller
             'discountTotal' => $sale->items()->sum('discount_amount'),
             'qzSignedPrintingAvailable' => is_readable(config('services.qz.certificate_path'))
                 && is_readable(config('services.qz.private_key_path')),
+            'defaultPrinterName' => $request->user()?->default_printer_name,
             'returnable' => $sale->stock_status === 'POSTED'
                 && JournalEntry::query()->where('source_type', 'sale')->where('source_id', $sale->id)->exists(),
         ]);
@@ -1007,6 +1008,22 @@ class SalesController extends Controller
                 'unit_price' => (float) $item->unit_price,
                 'subtotal' => (float) $item->subtotal,
             ])->values(),
+        ]);
+    }
+
+    public function saveDefaultPrinter(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'printer_name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $request->user()->forceFill([
+            'default_printer_name' => trim($validated['printer_name']),
+        ])->save();
+
+        return response()->json([
+            'printer_name' => $request->user()->default_printer_name,
+            'message' => 'Printer default berhasil disimpan untuk user ini.',
         ]);
     }
 

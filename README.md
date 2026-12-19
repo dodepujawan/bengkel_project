@@ -121,6 +121,7 @@ node --test tests/js/receipt-layout.test.js
 
 - Buka transaksi selesai lalu pilih **Cetak Dot Matrix (QZ)**. Tombol **Cetak nota (PDF)** tetap tersedia dan tidak diubah.
 - Pasang dan jalankan QZ Tray pada komputer yang terhubung ke printer; dari dialog pemilihan printer pilih Epson LQ-310. Aplikasi dan browser harus dapat mengakses QZ Tray lokal.
+- Pada cetak pertama, pilih printer yang terdeteksi lalu tekan **Simpan printer**. Pilihan disimpan per user; cetakan berikutnya langsung memakai printer tersebut. Tombol **Pilih/ganti printer** dapat dipakai untuk memperbarui pilihan. Jika printer tersimpan tidak terdeteksi, pilih printer pengganti dan simpan kembali.
 - Preview tanpa printer dapat dibuka langsung dari `public/receipt-preview.html`. File ini memakai contoh 16 item dan tetap dapat menampilkan layout tanpa koneksi internet. Untuk fungsi tes QZ, aplikasi QZ Tray dan koneksi jaringan diperlukan.
 - Layout mengirim 96 kolom, 33 baris per halaman, continuous form 9.5 × 5.5 inci, dengan asumsi 12 CPI/6 LPI. Nama item panjang dibungkus dan ikut dihitung sebagai baris. Generator yang sama dipakai untuk preview dan kiriman cetak.
 - LQ-310 adalah printer dot-matrix. Jalur yang digunakan adalah raw Epson ESC/P (inisialisasi, 12 CPI, line spacing 1/6 inci, panjang halaman 33 baris, form feed), bukan perintah pemotong ESC/POS. Driver OS harus mengizinkan raw printing. QZ dapat meminta konfirmasi jika penandatanganan belum dipasang.

@@ -114,6 +114,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/sales/pending-stock', [SalesController::class, 'pendingStock'])->name('sales.pending-stock');
     Route::post('/sales/{sale}/reconcile-stock', [SalesController::class, 'reconcileStock'])->name('sales.reconcile-stock');
     Route::get('/sales/{sale}/print-data', [SalesController::class, 'rawPrintData'])->name('sales.print-data');
+    Route::put('/qz/printer-preference', [SalesController::class, 'saveDefaultPrinter'])->name('qz.printer-preference.update');
     Route::get('/qz/certificate', [SalesController::class, 'qzCertificate'])->name('qz.certificate');
     Route::post('/qz/signature', [SalesController::class, 'qzSignature'])->middleware('throttle:60,1')->name('qz.signature');
     Route::get('/sales/{sale}/edit', [SalesController::class, 'editDraft'])->name('sales.edit');
