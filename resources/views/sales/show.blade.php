@@ -24,7 +24,7 @@
     @if ($sale->notes)<div class="notes"><strong>Catatan</strong><br>{{ $sale->notes }}</div>@endif
     <div class="thank">Terima kasih telah mempercayakan perawatan kendaraan Anda kepada FinLedger Workshop.</div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/qz-tray@2.2.5/qz-tray.js"></script>
+<script src="{{ asset('js/qz-tray.js') }}"></script>
 <script src="{{ asset('js/receipt-layout.js') }}"></script>
 <script>
 (() => {

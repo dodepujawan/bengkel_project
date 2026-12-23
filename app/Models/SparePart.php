@@ -10,7 +10,7 @@ class SparePart extends Model
 {
     protected $fillable = [
         'sku', 'name', 'brand', 'brand_id', 'vehicle_model', 'unit', 'stock', 'minimum_stock',
-        'purchase_price', 'selling_price', 'hj1', 'hj1_description', 'hj2', 'hj2_description', 'hj3', 'hj3_description', 'hj4', 'hj4_description', 'hj5', 'hj5_description', 'location', 'category_id', 'supplier_id', 'fifo_opening_confirmed', 'image_path',
+        'purchase_price', 'selling_price', 'service_price', 'hj1', 'hj1_description', 'hj2', 'hj2_description', 'hj3', 'hj3_description', 'hj4', 'hj4_description', 'hj5', 'hj5_description', 'location', 'category_id', 'supplier_id', 'fifo_opening_confirmed', 'image_path',
     ];
 
     protected function casts(): array
@@ -20,6 +20,7 @@ class SparePart extends Model
             'minimum_stock' => 'integer',
             'purchase_price' => 'decimal:2',
             'selling_price' => 'decimal:2',
+            'service_price' => 'decimal:2',
             'hj1' => 'decimal:0',
             'hj2' => 'decimal:0',
             'hj3' => 'decimal:0',

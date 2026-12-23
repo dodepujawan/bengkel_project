@@ -82,7 +82,7 @@
                             <td>{{ $part->location ?: '—' }}</td>
                             <td><div class="row-actions">
                                 <button class="icon-btn" type="button" title="Catat mutasi" aria-label="Catat mutasi {{ $part->name }}" data-movement-id="{{ $part->id }}" data-movement-name="{{ $part->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14m-7-7h14"/><circle cx="12" cy="12" r="9"/></svg></button>
-                                <button class="icon-btn" type="button" title="Edit spare part" aria-label="Edit {{ $part->name }}" data-edit-part data-id="{{ $part->id }}" data-sku="{{ $part->sku }}" data-name="{{ $part->name }}" data-brand-id="{{ $part->brand_id }}" data-vehicle="{{ $part->vehicle_model }}" data-unit="{{ $part->unit }}" data-stock="{{ $part->stock }}" data-minimum="{{ $part->minimum_stock }}" data-purchase="{{ $part->purchase_price }}" data-selling="{{ $part->selling_price }}" data-hj1="{{ $part->hj1 }}" data-hj2="{{ $part->hj2 }}" data-hj3="{{ $part->hj3 }}" data-hj4="{{ $part->hj4 }}" data-hj5="{{ $part->hj5 }}" data-hj1-description="{{ $part->hj1_description }}" data-hj2-description="{{ $part->hj2_description }}" data-hj3-description="{{ $part->hj3_description }}" data-hj4-description="{{ $part->hj4_description }}" data-hj5-description="{{ $part->hj5_description }}" data-location="{{ $part->location }}" data-category="{{ $part->category_id }}" data-supplier="{{ $part->supplier_id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/></svg></button>
+                                <button class="icon-btn" type="button" title="Edit spare part" aria-label="Edit {{ $part->name }}" data-edit-part data-id="{{ $part->id }}" data-sku="{{ $part->sku }}" data-name="{{ $part->name }}" data-brand-id="{{ $part->brand_id }}" data-vehicle="{{ $part->vehicle_model }}" data-unit="{{ $part->unit }}" data-stock="{{ $part->stock }}" data-minimum="{{ $part->minimum_stock }}" data-purchase="{{ $part->purchase_price }}" data-service-price="{{ $part->service_price }}" data-selling="{{ $part->selling_price }}" data-hj1="{{ $part->hj1 }}" data-hj2="{{ $part->hj2 }}" data-hj3="{{ $part->hj3 }}" data-hj4="{{ $part->hj4 }}" data-hj5="{{ $part->hj5 }}" data-hj1-description="{{ $part->hj1_description }}" data-hj2-description="{{ $part->hj2_description }}" data-hj3-description="{{ $part->hj3_description }}" data-hj4-description="{{ $part->hj4_description }}" data-hj5-description="{{ $part->hj5_description }}" data-location="{{ $part->location }}" data-category="{{ $part->category_id }}" data-supplier="{{ $part->supplier_id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/></svg></button>
                                 <form method="POST" action="{{ route('inventory.destroy', $part) }}" onsubmit="return confirm('Hapus {{ addslashes($part->name) }}?')">@csrf @method('DELETE')<button class="icon-btn" type="submit" title="Hapus" aria-label="Hapus {{ $part->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></form>
                             </div></td>
                         </tr>
@@ -112,6 +112,7 @@
         <div class="form-field"><label for="minimumStock">Batas stok minimum *</label><input id="minimumStock" name="minimum_stock" type="number" min="0" step="1" value="5" required></div>
         <div class="form-field"><label for="location">Lokasi penyimpanan</label><input id="location" name="location" maxlength="120" placeholder="Contoh: Rak A-02"></div>
         <div class="form-field"><label for="purchasePrice">Harga beli (<span class="unit-label">pcs</span>) *</label><input id="purchasePrice" name="purchase_price" type="number" min="0" step="100" value="0" required></div>
+        <div class="form-field"><label for="servicePrice">Harga jasa (opsional)</label><input id="servicePrice" name="service_price" type="number" min="0" step="0.01" placeholder="Kosongkan jika tidak ada"></div>
         <div class="form-field full">
             <label>Harga jual (HJ1–HJ5)</label>
             <div class="hj-group">
@@ -275,6 +276,7 @@
         if (window.syncUnitLabels) window.syncUnitLabels();
         document.getElementById('minimumStock').value = data.minimum;
         document.getElementById('purchasePrice').value = data.purchase;
+        document.getElementById('servicePrice').value = data.servicePrice || '';
         document.getElementById('hj1').value = data.hj1;
         document.getElementById('hj2').value = data.hj2;
         document.getElementById('hj3').value = data.hj3;

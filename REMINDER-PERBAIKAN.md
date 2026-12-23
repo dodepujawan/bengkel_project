@@ -3,6 +3,24 @@
 > Dibuat: 15 Des 2026 · Setelah selesai belajar alur via `mapping-aplikasi.html`, kembali ke file ini.
 > Konteks lengkap: buka `mapping-aplikasi.html` → **Bagian 3 (Inventori/Stok)** dan **Bagian 5 (Gotcha #1)**.
 
+## ⚠️ Catatan migrasi data desktop — arti kolom harga sparepart
+
+Data sparepart dari aplikasi desktop akan diimpor dari database lokal. Perlakukan kolom harga berikut sesuai arti bisnisnya; jangan menganggap semua HJ sebagai harga yang interchangeable:
+
+| Kolom | Arti |
+|---|---|
+| `purchase_price` | Harga beli / modal barang. |
+| `selling_price` | Harga jual utama; nilainya sama dengan `hj1`. |
+| `service_price` | Harga jasa untuk barang tersebut. Ini bukan harga beli atau harga jual sparepart. |
+| `hj1` | Harga ecer. |
+| `hj2` | Harga ecer tertinggi. |
+| `hj3` | Harga grosir. |
+| `hj4` | Harga ecer (`hj1`) ditambah harga jasa (`service_price`): `hj4 = hj1 + service_price`. |
+
+Saat mengerjakan impor, form, perhitungan harga, atau laporan, pertahankan pemetaan ini. `hj4` mewakili total ecer + jasa, sedangkan `service_price` tetap nilai jasa tersendiri. Jangan mengubah data lokal atau menggabungkan service menjadi baris sparepart baru tanpa konfirmasi; di aplikasi desktop service memang berada di tabel sparepart. Pastikan juga nilai `selling_price` tetap sinkron dengan `hj1`.
+
+**Data tabel `services` dari aplikasi lama juga harus dipertahankan dan diimpor.** Tabel service tetap dibutuhkan untuk transaksi jasa tanpa pembelian barang, misalnya customer hanya minta servis ringan atau membawa sparepart sendiri untuk dipasangkan di bengkel. Bedakan dengan `hj4`: `hj4` adalah harga barang + jasa pemasangan ketika customer membeli sparepart di bengkel; jika tidak membeli barang, gunakan service dari tabel `services` untuk menagihkan jasa saja. Jangan menghapus tabel/data service atau menganggap `service_price`/`hj4` menggantikan katalog service.
+
 ---
 
 ## ✅ 11 method controller yang sebelumnya hilang — sudah dilengkapi
@@ -79,6 +97,14 @@ Konsekuensi: di database latihan, **semua penjualan busi PENDING selamanya** (24
 
 ## 🚀 MILESTONE BERIKUTNYA: Direct Print QZ Tray (raw ESC/POS) — nota penjualan
 
+> **STATUS 20 Des:** langkah 2–5 & 7 sudah DIBANGUN (routes `/qz/certificate`, `/qz/signature`,
+> `/sales/{sale}/print-data` + tombol "Cetak Dot Matrix (QZ)" di `sales/show`). Pasangan sertifikat
+> sendiri sudah digenerate (`storage/app/qz/`, CN "FinLedger Workshop", fingerprint SHA1
+> `CE:6B:5E:34:43:55:92:C3:CE:7F:B3:3C:77:E4:A5:70:65:C0:0F:E9`) — key demo publik sudah
+> DIGANTI, dan private key dipindah dari `public/qztray/` (dulu bisa diunduh siapa saja!)
+> ke `storage/app/qz/`. Yang tersisa: langkah 6 (vendor qz-tray.js lokal), 8 (dialog trust
+> pertama di PC kasir → Allow), dan 9 (uji cetak).
+
 > Kerjakan SETELAH daftar perbaikan di atas selesai. Struk = teks mentah + kode kontrol
 > ESC/POS dikirim via aplikasi QZ Tray yang terpasang di PC kasir (WebSocket localhost:8181).
 > Bukan HTML/PDF — thermal printer mencetak presisi 58/80mm dan bisa kick laci.
@@ -123,6 +149,7 @@ Konsekuensi: di database latihan, **semua penjualan busi PENDING selamanya** (24
 - Mode: **raw**, bukan HTML/PDF. Isi struk dibentuk **di server** (payload text/plain), JS hanya meneruskan.
 - Keamanan: jalur **ber-key** sejak awal (self-signed, gratis — bukan beli CA). Dialog "Allow" pertama = momen import sertifikat.
 - Gaya kode: view standalone + Vanilla JS + fetch (tanpa Vite/Alpine), konsisten dengan codebase.
+- ⚠️ **VERSI HARUS SAMA**: qz-tray.js (halaman) dan aplikasi QZ Tray (Windows) wajib versi sama. Kasus nyata 20 Des: QZ Tray **2.3.0** terpasang, halaman memuat qz-tray.js **2.2.5** (CDN) → Java menghitung ulang hash dengan cara 2.3.0, JS menandatangani cara 2.2.5 → **"Invalid Signature" di setiap request** walau sertifikat sudah trusted. Fix: vendor `public/js/qz-tray.js` = versi 2.3.0 (sudah dilakukan) — saat upgrade QZ Tray, selalu ganti qz-tray.js dari release yang sama.
 
 ---
 
