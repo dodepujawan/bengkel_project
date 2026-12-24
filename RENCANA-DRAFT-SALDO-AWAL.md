@@ -1,0 +1,632 @@
+# Rancangan PR1 dan PR2: Saldo Awal dan Harga Sales
+
+Status: rancangan untuk implementasi bertahap. Dokumen ini tidak berarti kode PR1 atau PR2 sudah dikerjakan.
+
+## Urutan PR
+
+- **PR1 — Draft dan Proses Saldo Awal:** draft saldo kas/bank/piutang/utang total dan proses stok awal per batch. Ini adalah rancangan awal dokumen.
+- **PR2 — Pilihan Harga Customer dan Harga Manual Sales:** memanfaatkan daftar harga pelanggan yang sudah ada, menambahkan pilihan sumber harga dan edit harga per item pada transaksi.
+- **PR3 — HJ4 Barang + Pemasangan:** menampilkan komponen HJ4 sebagai kelompok sparepart dan pemasangan dengan qty terpisah, lalu mem-posting pendapatan ke akun yang sesuai.
+- Kerjakan dan tes PR1 terlebih dahulu. PR2 adalah perubahan terpisah setelah PR1 selesai; jangan gabungkan kedua PR dalam satu implementasi besar.
+- Kerjakan PR3 hanya setelah PR2 selesai karena PR3 memakai `price_source` dan edit harga per baris dari PR2.
+- Di setiap PR, eksekutor hanya mengerjakan satu milestone per sesi dan melaporkan hasil tes sebelum lanjut.
+
+## Tujuan PR1
+
+Memudahkan bengkel memulai pembukuan tanpa harus menyiapkan seluruh data stok dalam satu hari. Saldo awal non-persediaan bisa disimpan dan diperiksa sebelum pembukuan dimulai. Saldo awal barang bisa dicatat dalam beberapa batch draft, lalu tiap batch diproses ketika siap.
+
+Rancangan ini ditulis agar dapat dikerjakan oleh AI coding secara bertahap. Kerjakan hanya satu milestone dalam satu sesi, baca kode yang disebutkan sebelum mengubahnya, jalankan tes terkait, lalu laporkan hasilnya sebelum lanjut.
+
+## Keputusan Produk
+
+- Saldo kas, bank, total piutang, dan total utang pada setup adalah angka total akuntansi, bukan rincian transaksi.
+- Saldo awal piutang/utang per pelanggan atau pemasok, impor nota lama, dan riwayat kas/bank lama tidak termasuk scope.
+- Saldo awal non-persediaan dapat disimpan sebagai draft yang dapat dilanjutkan dan diedit sebelum diproses.
+- Tombol **Mulai Pembukuan** memproses saldo awal non-persediaan tepat satu kali dan membuat `accounting_settings`.
+- Saldo awal persediaan masuk lewat beberapa batch. Tiap batch draft dapat dibuka, diedit, atau dihapus sebelum diproses.
+- Satu batch dapat berisi banyak barang. Saat diproses, satu batch mendapat satu nomor transaksi dan satu jurnal gabungan; layer FIFO dan mutasi stok tetap dibuat per barang.
+- Draft tidak membuat jurnal, layer FIFO, mutasi stok, nomor transaksi final, atau perubahan stok.
+- Versi pertama hanya mendukung satu harga pokok pembuka per barang dalam satu batch/layer. Harga pembelian historis dengan beberapa lapisan per SKU adalah fitur lanjutan.
+- Batch yang sudah diproses menjadi arsip dan tidak diedit langsung. Koreksi setelah posting bukan bagian dari scope ini.
+- Pembelian/penjualan dan fitur lain yang sudah berjalan harus tetap bekerja. Jangan menambah keharusan merinci piutang/utang lama per pihak.
+
+## Istilah dan Status
+
+### Saldo awal pembukuan
+
+Draft global berisi tanggal mulai, kas, bank, total piutang, dan total utang. Tombol `Mulai Pembukuan` hanya tersedia jika draft valid dan akuntansi belum dimulai.
+
+### Batch stok awal
+
+Satu kumpulan baris barang yang disimpan sebagai draft. Status minimal:
+
+| Status | Arti |
+|---|---|
+| `draft` | Belum mengubah stok/FIFO/jurnal; dapat diedit atau dihapus. |
+| `posted` | Sudah diproses, memiliki nomor transaksi dan jurnal; hanya-baca. |
+
+Jangan memberi nomor transaksi final kepada draft. Nomor dibuat di dalam proses posting.
+
+## Gambaran Alur Pengguna
+
+1. Pengguna membuka setup akuntansi dan mengisi tanggal mulai, kas, bank, total piutang, serta total utang.
+2. Pengguna menyimpan draft saldo awal. Pengguna dapat kembali dan mengubahnya selama pembukuan belum dimulai.
+3. Pengguna menyiapkan batch stok hari ini, misalnya 20 barang, lalu memilih `Simpan Draft`.
+4. Batch draft dapat dibuka kembali untuk melanjutkan atau memperbaiki input.
+5. Setelah angka saldo non-persediaan diperiksa, pengguna memilih `Mulai Pembukuan`. Ini mem-posting jurnal saldo awal non-persediaan sekali saja dan mengaktifkan akuntansi.
+6. Setelah akuntansi aktif, pengguna memilih `Proses Batch Stok` pada satu batch. Sistem memberi nomor batch, membuat satu jurnal gabungan, membuat layer FIFO/mutasi per barang, lalu menyimpan status batch sebagai `posted`.
+7. Hari berikutnya pengguna membuat batch baru, misalnya 15 barang. Batch kedua mendapat nomor berbeda saat diproses.
+8. Tabel menampilkan barang yang belum dimasukkan, barang yang ada di draft, dan barang yang saldo FIFO-nya sudah dikonfirmasi. Daftar batch menampilkan draft dan arsip posted.
+
+Pembukuan dapat aktif sebelum seluruh stok awal selesai dicatat. Pertahankan perilaku pending-stock/reconciliation yang sudah ada untuk penjualan yang belum mendapat layer FIFO. Jangan diam-diam menganggap barang yang belum diproses sudah memiliki FIFO.
+
+## Kondisi Kode Saat Ini
+
+Periksa ulang implementasi sebelum mulai; file dapat berubah setelah rancangan ini dibuat.
+
+| Area | File saat ini | Perilaku yang perlu diperhatikan |
+|---|---|---|
+| Setup akuntansi | `app/Http/Controllers/AccountingController.php`, method `setup` dan `storeOpeningBalances` | Setup langsung membuat setting/jurnal; bila sudah aktif diarahkan keluar dari halaman setup. Form juga menerima `stock_costs`. |
+| Form setup | `resources/views/accounting/setup.blade.php` | Meminta saldo kas/bank/piutang/utang dan biaya per unit untuk stok yang sudah tercatat. |
+| Pengaturan akuntansi | `database/migrations/2026_11_19_000000_create_accounting_tables.php` | `accounting_settings` dan jurnal adalah gerbang posting. `journal_entries` memiliki unique `(source_type, source_id)`. |
+| Pembentukan FIFO pembuka | `app/Services/OpeningBalanceService.php` | `record()` mengunci barang, memeriksa status FIFO/pending sale, membuat mutasi/layer dan saat ini mem-posting jurnal per barang. Tanggal layer memakai `accounting_settings.start_date`. |
+| Pembuatan jurnal | `app/Services/AccountingService.php` | `post()` memvalidasi debit/kredit seimbang dan membuat jurnal/baris. Controller/service pemanggil harus menggunakannya, bukan menulis jurnal secara terpisah. |
+| Draft opname | `app/Models/StockOpnameDraft.php`, `database/migrations/2026_11_25_000000_create_stock_opname_drafts_table.php` | Draft saat ini menyimpan `lines` JSON dan `user_id`. Proses yang ada menghapus draft sesudah diproses. |
+| UI opname | `app/Http/Controllers/InventoryController.php`, `resources/views/inventory/opname.blade.php`, `routes/web.php` | Sudah ada simpan draft/proses/hapus draft. Proses butuh akuntansi aktif; jumlah fisik di bawah stok sistem ditolak; FIFO yang sudah dikonfirmasi tidak dapat dibuka sebagai saldo awal lagi. |
+| Tes terkait | `tests/Feature/StockOpnameTest.php`, `tests/Feature/AccountingAndReturnsTest.php`, `tests/Feature/SalesTest.php`, `tests/Feature/PurchaseTest.php` | Helper setup saat ini mengirim `stock_costs`; perubahan setup harus menyesuaikan tes tanpa merusak skenario lama. |
+| Harga customer | `app/Models/PriceList.php`, `app/Models/PriceListItem.php`, `app/Models/Customer.php`, `app/Http/Controllers/PriceListController.php`, `app/Http/Controllers/CustomerController.php` | Tabel dan relasi daftar harga sudah ada. Customer dapat dikaitkan ke satu `price_list_id`; daftar harga dapat berisi harga per sparepart maupun jasa. |
+| Harga POS | `app/Http/Controllers/SalesController.php`, `resources/views/sales/create.blade.php`, `app/Models/Sale.php`, `app/Models/SaleItem.php` | POS memilih satu `price_level` transaksi, menghitung ulang harga di server dan menyimpan `unit_price` pada baris draft. Input harga manual per baris dan sumber harga transaksi belum disimpan sebagai field tersendiri. |
+
+### Gotcha yang wajib ditinjau sebelum implementasi
+
+- Setup saldo awal saat ini memakai akun ekuitas `31000000`, sedangkan `OpeningBalanceService` memakai `39000000` untuk saldo awal stok. Periksa COA aktual, seeder, dan tes. Tentukan akun yang benar secara eksplisit; jangan mengganti kode atau jurnal historis secara otomatis.
+- `OpeningBalanceService::record()` membuat jurnal per barang. Target rancangan adalah satu jurnal gabungan per batch. Jangan memanggil `record()` berkali-kali lalu mengklaim hasilnya satu jurnal batch. Buat orkestrasi batch yang tetap memakai pola validasi/layer dengan benar, dan pertahankan perilaku service lama untuk route lain jika masih dipakai.
+- Lapisan stok awal harus menggunakan tanggal efektif `accounting_settings.start_date`, bukan tanggal pengguna menekan tombol proses beberapa hari kemudian. Ini diperlukan untuk FIFO dan rekonsiliasi penjualan pending.
+- Draft saat ini dihapus setelah proses. Untuk kebutuhan audit dan daftar status, batch posted perlu dipertahankan sebagai arsip dengan nomor, waktu proses, dan pengguna pemroses.
+- Saldo awal total piutang/utang dari setup bukan saldo per pelanggan/pemasok. Jangan mengklaim atau mengimplementasikan alokasi per pihak dalam scope ini.
+- Jangan membuat tabel baru untuk daftar harga customer pada PR2: `price_lists`, `price_list_items`, dan `customers.price_list_id` sudah tersedia.
+- Data `Harga Umum` yang dibuat migration adalah daftar default dan dapat kosong. Harga khusus baru terlihat setelah daftar harga diisi dan dikaitkan ke customer.
+- Catatan bisnis `REMINDER-PERBAIKAN.md` memetakan HJ1 sampai HJ4 berbeda dari label hard-coded POS saat ini. HJ4 adalah HJ1 ditambah `service_price`; HJ5 ada di schema/POS saat ini tetapi disebut belum digunakan. PR2 memverifikasi pilihan/nilai harga, PR3 memisahkan komponen barang dan pasang, dan keduanya menyembunyikan HJ5 dari pilihan baru tanpa menghapus kolom/data/migration.
+- Harga customer khusus, tingkat HJ yang dipilih untuk transaksi, dan harga manual satu invoice adalah tiga sumber yang berbeda. PR2 harus menerapkan aturan prioritas eksplisit di server dan UI.
+
+## Milestone 0 — Verifikasi dan Baseline
+
+- [ ] Baca `AGENTS.md`, aturan project, controller/service/model/migration/view yang dirujuk di atas.
+- [ ] Periksa `git status` dan jangan menghapus atau menimpa perubahan kerja yang sudah ada.
+- [ ] Jalankan tes dasar yang relevan: `php artisan test tests/Feature/StockOpnameTest.php`, `php artisan test tests/Feature/AccountingAndReturnsTest.php`, serta `php artisan test tests/Feature/SalesTest.php`.
+- [ ] Catat hasil tes awal dan kegagalan yang sudah ada sebelum mengubah kode.
+- [ ] Verifikasi kode COA yang dipakai untuk modal/saldo awal dari seeder dan database test. Catat perbedaan `31000000` vs `39000000` dan pilih konvensi tanpa mengubah jurnal lama.
+- [ ] Tentukan dengan membaca penggunaan aktual apakah `StockOpnameDraft` dapat diperluas tanpa mengubah perilaku opname yang bukan bagian dari setup. Jangan menebak dari nama model saja.
+
+Kriteria selesai: ada laporan singkat kondisi awal, hasil tes, keputusan COA, dan pilihan implementasi draft/batch sebelum coding fitur.
+
+## Milestone 1 — Draft Saldo Awal Non-Persediaan
+
+Scope: tanggal mulai, saldo kas, saldo bank, total piutang, total utang. Jangan simpan atau posting biaya stok di draft global ini; biaya stok masuk batch terpisah.
+
+- [ ] Buat penyimpanan persisten untuk satu draft setup global (maksimal satu row aktif, kunci singleton seperti `id=1`). Simpan `user_id`, `status`, timestamps, dan setelah diproses `posted_at`/`posted_by`.
+- [ ] Draft harus tetap ada setelah logout/reload dan dapat dibuka kembali selama `accounting_settings` belum ada.
+- [ ] Tambahkan aksi simpan draft dan edit draft. Simpan draft tidak membuat `accounting_settings` atau jurnal.
+- [ ] Muat kembali nilai draft ke form. Validasi server tetap wajib; validasi browser hanya bantuan UX.
+- [ ] Batasi hanya field scope yang disepakati. Jangan menambahkan input detail transaksi kas, pelanggan, pemasok, atau nota historis.
+- [ ] Jika akuntansi sudah berjalan, setup tidak boleh dibuka untuk mengubah saldo awal. Pertahankan jalur koreksi akuntansi yang sudah ada, tanpa mengubah jurnal awal.
+- [ ] Pertahankan data produksi yang telah memiliki `accounting_settings`; migration tidak boleh menginisialisasi ulang atau menghapus jurnal.
+
+Tes minimum:
+
+- [ ] Draft baru dapat disimpan, dibuka kembali, dan diperbarui.
+- [ ] Simpan/edit draft tidak membuat `accounting_settings`, `journal_entries`, atau `journal_lines`.
+- [ ] Input invalid ditolak oleh server dan draft lama tidak rusak.
+- [ ] Setup tetap terkunci untuk instalasi yang sudah aktif.
+
+## Milestone 2 — Draft Batch Stok
+
+Scope: penyimpanan banyak barang per draft, satu biaya awal per barang, daftar draft, edit, lanjutkan, dan hapus sebelum proses.
+
+- [ ] Putuskan berdasarkan Milestone 0 apakah aman memperluas `stock_opname_drafts` atau perlu tabel khusus `opening_stock_batches`. Pilih solusi terkecil yang tidak merusak alur opname yang sudah dipakai.
+- [ ] Draft batch dapat disimpan walaupun akuntansi belum dimulai; pemrosesan tetap menunggu `accounting_settings`.
+- [ ] Setiap draft memiliki baris barang dan biaya/unit. Untuk barang yang sudah ada, simpan ID barang dan informasi stok sistem saat draft dibuat agar perubahan stok yang membuat hitungan kedaluwarsa dapat dikenali.
+- [ ] Barang baru boleh tetap disimpan sebagai data draft; jangan membuat master barang/stok/layer/jurnal sebelum proses jika perilaku lama memungkinkan.
+- [ ] Periksa duplikasi SKU dalam satu draft dan antar draft aktif. Jangan mengizinkan satu barang dikonfirmasi sebagai saldo pembuka berulang kali.
+- [ ] Draft hanya dapat dibuka/diubah/dihapus oleh pemilik draft sesuai pola otorisasi yang sudah ada. Jangan menambah sistem role/permission baru.
+- [ ] Validasi biaya: jumlah stok positif memerlukan biaya pokok positif; jumlah nol mengikuti aturan bisnis existing dan tidak boleh menghasilkan jurnal nilai nol.
+- [ ] Tabel memberi badge yang jelas: `Belum diinput`, `Draft`, atau `Sudah diproses`. Badge draft harus diturunkan dari data draft tersimpan, bukan sekadar state browser.
+- [ ] Tampilkan daftar batch secara terpisah dari status per barang, karena satu batch dapat berisi banyak barang.
+
+Tes minimum:
+
+- [ ] Simpan draft 20 barang lalu reload halaman; seluruh baris dan biaya kembali.
+- [ ] Edit draft yang sama tidak membuat draft duplikat.
+- [ ] Simpan/hapus draft tidak mengubah stok, `fifo_opening_confirmed`, mutasi, layer, jurnal, atau nomor transaksi.
+- [ ] Draft tanpa akuntansi aktif dapat dibuat tetapi belum dapat diproses.
+- [ ] User lain tidak dapat mengedit, memproses, atau menghapus draft milik user pertama.
+- [ ] SKU/barang yang sama tidak dapat muncul di dua draft aktif yang dapat diproses.
+
+## Milestone 3 — Proses Mulai Pembukuan
+
+Scope: proses saldo umum draft tepat satu kali, tanpa memasukkan biaya/layer persediaan dari batch stok.
+
+- [ ] Tambahkan tombol/aksi `Mulai Pembukuan` dengan ringkasan konfirmasi tanggal, kas, bank, piutang total, dan utang total.
+- [ ] Proses hanya untuk draft valid, saat `accounting_settings` belum ada, dan sesuai guard existing saat belum ada jurnal apa pun.
+- [ ] Buat jurnal saldo awal non-persediaan memakai `AccountingService::post()`. Debit/kredit harus seimbang dan memakai kode COA yang disepakati di Milestone 0.
+- [ ] Buat `accounting_settings` dalam proses yang sama. Jurnal dan setting tidak boleh terpisah sukses/gagal.
+- [ ] Setelah berhasil, ubah row draft yang sama menjadi `posted`, simpan `posted_at`/`posted_by`, pertahankan sebagai arsip hanya-baca, dan jangan izinkan submit ulang.
+- [ ] Jangan menambahkan saldo persediaan ke jurnal ini; setiap batch stok memiliki jurnal terpisah.
+- [ ] Jika semua saldo nol, ikuti aturan existing terkait jurnal kosong; tetap buat setting satu kali bila setup valid.
+
+Tes minimum:
+
+- [ ] Mulai pembukuan membuat setting dan jurnal yang seimbang sesuai input.
+- [ ] Jurnal saldo umum tidak mengandung nilai inventory; tidak membuat FIFO/mutasi barang.
+- [ ] Klik/submission ulang tidak membuat jurnal atau setting kedua.
+- [ ] Jika pembuatan jurnal gagal, setting tidak tertinggal; jika pembuatan setting gagal, jurnal tidak tertinggal.
+- [ ] Perhitungan nilai memakai helper integer cents (`AccountingService::cents`), bukan penjumlahan float.
+
+## Milestone 4 — Proses dan Arsip Batch Stok
+
+Scope: satu nomor dan satu jurnal gabungan per batch, layer FIFO dan mutasi per barang.
+
+- [ ] Proses hanya jika akuntansi aktif dan batch masih berstatus `draft` milik user.
+- [ ] Buat nomor transaksi batch saat proses saja. Gunakan namespace/sequence terpisah; jangan memakai atau mengubah sequence nomor jual/beli.
+- [ ] Simpan nomor unik pada batch dan gunakan nomor itu sebagai reference jurnal. Ikat jurnal ke `source_type`/`source_id` unik batch, bukan hanya ID mutasi satu barang.
+- [ ] Buat satu jurnal gabungan: debit persediaan total batch dan kredit akun saldo awal yang telah diverifikasi. Nilai total adalah jumlah qty layer dikali biaya per unit, dengan validasi overflow.
+- [ ] Buat satu mutasi fisik dan layer FIFO untuk setiap barang yang memerlukan saldo pembuka. `inventory_cost_layers` tetap memakai source unik per mutasi/baris sesuai constraint tabel.
+- [ ] Pakai tanggal efektif tanggal mulai pembukuan untuk layer dan jurnal saldo awal, walaupun batch diproses belakangan.
+- [ ] Gunakan `OpeningBalanceService`/`FifoInventoryService` semaksimal mungkin, tetapi hindari jurnal ganda per barang. Bila perlu, refactor kecil agar batch dapat menyiapkan mutasi/layer lalu mem-posting jurnal agregat satu kali.
+- [ ] Pertahankan guard: jangan membuat layer ganda untuk SKU yang sudah dikonfirmasi; jumlah fisik di bawah stok sistem tetap ditolak karena koreksi pengurangan belum termasuk scope.
+- [ ] Sebelum proses, bandingkan stok barang existing dengan snapshot draft. Jika stok berubah sehingga hasil hitung tidak aman, tolak proses dengan pesan jelas agar pengguna memuat ulang/menghitung ulang.
+- [ ] Rekonsiliasi sale pending setelah layer dibuat menggunakan service existing, dalam transaksi database yang sama bila service mendukungnya.
+- [ ] Ubah batch menjadi `posted`, simpan nomor, `posted_at`, dan `posted_by`; jangan menghapus draft yang sudah berhasil diproses.
+- [ ] Proses ulang batch `posted` harus ditolak atau bersifat idempotent; tidak boleh menambah stok/layer/jurnal dua kali.
+
+### Aturan `DB::transaction` dan penguncian
+
+Posting batch adalah satu unit akuntansi dan stok. Bungkus langkah-langkah berikut dalam satu top-level `DB::transaction(...)`:
+
+1. Lock batch draft dengan `lockForUpdate()` dan validasi status/ownership.
+2. Lock baris `spare_parts` yang akan diproses dengan urutan ID konsisten.
+3. Pastikan pembukuan aktif, SKU tidak duplikat, snapshot stok masih berlaku, dan FIFO barang belum diproses.
+4. Buat master barang baru jika memang diperlukan, mutasi stok, layer FIFO, dan tandai `fifo_opening_confirmed`.
+5. Buat satu jurnal batch melalui `AccountingService::post()`.
+6. Simpan nomor batch dan status `posted` beserta waktu/user.
+7. Rekonsiliasi transaksi pending yang relevan.
+
+Jika langkah mana pun gagal, seluruh perubahan dalam batch harus rollback: tidak boleh ada stok berubah tanpa layer/jurnal, dan tidak boleh ada jurnal tanpa batch posted. Tambahkan unique constraint sebagai pertahanan kedua untuk nomor batch dan hubungan sumber jurnal. Jangan menangkap error lalu melanjutkan seolah posting sukses.
+
+Tes minimum:
+
+- [ ] Draft batch 20 barang diproses menjadi satu nomor batch, satu jurnal seimbang, dan layer/mutasi yang benar per barang.
+- [ ] Draft batch 15 barang berikutnya mendapat nomor lain; total saldo/jurnal kedua batch benar.
+- [ ] Nomor belum ada saat draft dibuat dan dibuat hanya saat proses.
+- [ ] Batch gagal di tengah proses rollback semua perubahan.
+- [ ] Request proses ganda/bersamaan tidak menghasilkan duplikasi.
+- [ ] Layer memakai `accounting_settings.start_date` dan pending sale mengikuti FIFO/reconciliation existing.
+- [ ] Barang yang sudah punya layer/flag saldo awal tidak dapat diproses lagi sebagai saldo pembuka.
+- [ ] Barang yang stok sistemnya turun di bawah kuantitas fisik draft ditolak tanpa perubahan.
+- [ ] Arsip posted tidak bisa diedit/dihapus melalui endpoint draft.
+
+## Milestone 5 — Form, Status, dan Debugging
+
+Semua kontrol form yang disentuh harus dapat ditemukan dari Browser Inspect dan pencarian global VS Code. Gunakan ID unik, deskriptif, stabil, serta label `for` yang sesuai. `name` tetap mengikuti nama payload/backend; jangan mengganti nama field backend hanya untuk keperluan selector.
+
+Konvensi selector:
+
+| Elemen | `id`/selector contoh |
+|---|---|
+| Form setup | `opening-balances-form` |
+| Tanggal mulai | `opening-start-date` |
+| Saldo kas | `opening-cash` (`name="cash"`) |
+| Saldo bank | `opening-bank` (`name="bank"`) |
+| Piutang total | `opening-receivables` (`name="receivables"`) |
+| Utang total | `opening-payables` (`name="payables"`) |
+| Simpan draft umum | `opening-save-draft` |
+| Mulai pembukuan | `opening-start-accounting` |
+| Form batch stok | `opening-stock-batch-form` |
+| Simpan draft batch | `stock-batch-save-draft` |
+| Proses batch | `stock-batch-process-{draftId}` |
+| Biaya barang | `stock-cost-{sparePartId}`; sertakan `data-part-id` |
+
+- [ ] Jangan membuat dua elemen dengan `id` sama dalam satu halaman.
+- [ ] ID input harus unik saat baris tabel dirender berulang.
+- [ ] Tambahkan `data-testid` bila tes browser memerlukannya; jangan mengandalkan class CSS, teks tombol, atau posisi DOM sebagai selector utama tes.
+- [ ] Tampilkan error validasi dekat form/field dan gunakan error key yang konsisten dengan `name`.
+- [ ] Tabel batch menunjukkan nomor (hanya posted), status, jumlah baris, nilai total bila tersedia, waktu proses, dan pengguna pemroses.
+- [ ] Draft memiliki aksi `Lanjutkan`, `Proses`, dan `Hapus` sesuai status. Posted hanya memiliki aksi `Lihat`.
+- [ ] Jangan tampilkan data sensitif/nominal penuh ke console browser atau atribut debug.
+
+Format laporan error yang dapat dipakai pemilik aplikasi:
+
+```text
+Halaman/URL:
+Langkah untuk mengulang:
+Yang saya harapkan:
+Yang terjadi:
+Label field/tombol:
+id / name / data-testid:
+Pesan error terlihat:
+Console atau Network (jika ada):
+```
+
+## Milestone 6 — Integrasi, Regresi, dan Manual QA
+
+- [ ] Jalankan tes feature yang ditambahkan.
+- [ ] Jalankan `php artisan test tests/Feature/StockOpnameTest.php`.
+- [ ] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php`.
+- [ ] Jalankan `php artisan test tests/Feature/SalesTest.php` dan `php artisan test tests/Feature/PurchaseTest.php`.
+- [ ] Jalankan seluruh suite `php artisan test` jika lingkungan/dependensi memungkinkan.
+- [ ] Verifikasi `git diff --check` dan tinjau `git diff` hanya pada file yang terkait.
+- [ ] Uji manual di browser: simpan draft, logout/reload, lanjutkan, mulai pembukuan, proses dua batch, lihat status dan nomor, lalu pastikan transaksi penjualan/pembelian existing masih normal.
+- [ ] Pastikan draft tidak membuat laporan berubah; setelah posting saldo laporan berubah tepat satu kali.
+- [ ] Pastikan proses batch membuat satu jurnal batch, layer FIFO per barang, arsip batch, dan rekonsiliasi pending sesuai hasil yang diharapkan.
+- [ ] Laporkan tes yang gagal atau tidak dapat dijalankan; jangan menyebut tes lulus tanpa hasil perintah.
+
+## Di Luar Scope
+
+- [ ] Rincian saldo piutang/utang awal per pelanggan/pemasok atau impor nota lama.
+- [ ] Riwayat transaksi kas/bank dari periode sebelum aplikasi digunakan.
+- [ ] Banyak layer harga historis per SKU pada saldo pembuka.
+- [ ] Koreksi/edit bebas terhadap batch atau jurnal yang sudah posted.
+- [ ] Penyesuaian stok negatif/pengurangan stok opname.
+- [ ] Perombakan sistem role/permission, desain ulang modul akuntansi, atau refactor transaksi penjualan/pembelian yang tidak diperlukan.
+
+## Template Instruksi ke AI Coding
+
+Salin template ini dan isi milestone yang sedang dikerjakan. Jangan minta AI melanjutkan milestone berikutnya dalam prompt yang sama.
+
+```text
+Baca RENCANA-DRAFT-SALDO-AWAL.md dan kerjakan hanya PR <1, 2, atau 3>, Milestone <nomor>.
+Sebelum mengedit, periksa git status dan baca file terkait. Jangan menghapus atau
+menimpa perubahan yang sudah ada. Ikuti semua keputusan produk, aturan transaksi,
+dan batas scope di dokumen. Gunakan patch terkecil yang benar. Jangan mengerjakan
+milestone berikutnya atau fitur di luar scope. Jalankan tes yang tertulis untuk
+milestone ini dan laporkan file berubah, ringkasan perubahan, hasil tes, serta
+risiko atau keputusan yang belum dapat diverifikasi. Jangan menyatakan tes lulus
+jika perintahnya tidak berhasil dijalankan.
+```
+
+## Definisi Selesai PR1
+
+- [ ] Saldo umum dapat disimpan sebagai draft dan diedit sebelum `Mulai Pembukuan`.
+- [ ] `Mulai Pembukuan` membuat setting dan jurnal saldo umum tepat satu kali.
+- [ ] Stok awal dapat disimpan dalam draft terpisah dan dilanjutkan lintas hari.
+- [ ] Satu batch yang diproses mendapat satu nomor dan satu jurnal; detail layer/mutasi tetap per barang.
+- [ ] Draft tidak mengubah stok/FIFO/jurnal; posted menjadi arsip yang tidak dapat diedit bebas.
+- [ ] Transaksi lama dan alur pending-stock tidak regresi.
+- [ ] Semua tes terkait lulus atau kegagalan yang tersisa didokumentasikan.
+- [ ] Semua form/tombol baru atau yang diubah memiliki selector unik dan konsisten.
+
+## PR 2 — Pilihan Harga Customer dan Harga Manual Sales
+
+### Tujuan dan Batas Scope
+
+Memungkinkan kasir memilih harga customer atau HJ1-HJ4, memakai harga khusus dari daftar customer bila tersedia, dan mengubah harga per baris hanya untuk invoice/draft saat ini. Harga final transaksi harus divalidasi dan dihitung server-side.
+
+Termasuk:
+
+- Memakai daftar harga customer yang sudah ada; jangan membuat ulang sistem/tabel harga customer.
+- Pilihan sumber harga pada sales: harga khusus customer bila tersedia, atau HJ1, HJ2, HJ3, HJ4.
+- Saat customer dengan daftar harga khusus dipilih, sumber harga default menjadi daftar khusus customer tersebut.
+- Harga per baris dapat diedit manual untuk transaksi saat ini.
+- Draft menyimpan sumber harga yang dipilih dan penanda harga manual agar konsisten setelah reload.
+- Harga pada invoice yang sudah selesai adalah snapshot; perubahan master harga berikutnya tidak mengubah invoice lama.
+
+Di luar scope:
+
+- HJ5 pada pilihan POS baru; jangan menghapus field/database lama.
+- Memecah HJ4 menjadi baris sparepart dan pemasangan; itu scope PR3.
+- Mengubah otomatis master `PriceListItem` dari edit harga pada transaksi.
+- Periode berlaku, diskon volume, mata uang lain, atau approval harga bertingkat.
+- Membuat tabel baru untuk daftar harga pelanggan.
+
+### Perilaku Harga yang Disepakati
+
+Gunakan `price_source` pada transaksi dengan nilai yang tervalidasi: `customer`, `hj1`, `hj2`, `hj3`, atau `hj4`.
+
+1. Jika customer mempunyai daftar harga aktif non-default, default `price_source` adalah `customer`. Tampilkan nama daftar harga yang digunakan, misalnya `Harga Khusus - Bengkel A`.
+2. Jika customer tidak dipilih atau tidak memiliki daftar khusus aktif, default adalah `hj1`/harga umum.
+3. Jika kasir memilih `hj1` sampai `hj4`, pilihan tersebut eksplisit dan melewati daftar khusus customer untuk sparepart. Untuk HJ1-HJ3, jika nilai terpilih kosong/nol, fallback ke HJ1 lalu `selling_price`. Untuk HJ4, gunakan `hj4`; jika kosong/nol, verifikasi dan gunakan formula `hj1 + service_price` sesuai pemetaan bisnis, bukan fallback diam-diam ke HJ1.
+4. Jika kasir memilih `customer`, gunakan harga `price_list_items` untuk item yang memiliki harga dalam daftar customer. Jika harga sparepart tidak ditemukan, fallback ke `hj1`, lalu `selling_price`. Untuk jasa, gunakan harga daftar customer bila ada, selain itu `services.price`.
+5. Selector HJ berlaku untuk sparepart. Jasa tetap memakai `services.price` atau harga jasa di daftar customer; jangan membaca HJ sparepart untuk jasa.
+6. Harga `hj4` mengikuti definisi bisnis di `REMINDER-PERBAIKAN.md`: `hj1 + service_price`. Pada PR2, HJ4 masih ditampilkan sebagai satu harga total. Pemecahan menjadi baris pemasangan adalah PR3; jangan membuat baris katalog `Services` otomatis.
+7. HJ5 tidak ditampilkan pada selector PR2 karena belum digunakan pada bengkel ini. Jangan menghapus/menimpa `hj5` dari database atau proses impor.
+8. Kasir dapat mengubah harga pada baris item. Harga manual hanya berlaku pada invoice/draft itu, tidak memperbarui master barang atau daftar harga customer.
+9. Harga manual yang sudah diubah tetap dipertahankan ketika customer/sumber harga berubah. Sediakan aksi per baris untuk `Kembalikan ke sumber harga` agar kasir dapat menghapus override manual secara sengaja.
+10. Daftar default `Harga Umum` (`is_default=true`) tidak dengan sendirinya dianggap harga khusus customer. Jika daftar default sudah berisi `price_list_items`, audit dulu tujuan datanya dan jangan mengabaikan/mengubah nilainya diam-diam.
+11. Jika daftar harga khusus customer tidak aktif atau customer tidak lagi memiliki daftar tersebut, tampilkan pemberitahuan dan gunakan default `hj1`; jangan diam-diam menerapkan harga dari daftar nonaktif.
+
+Perubahan sumber harga memperbarui baris non-manual yang sudah ada, serta item baru. Baris manual tidak berubah sampai kasir memilih `Kembalikan ke sumber harga` pada baris tersebut. Tampilkan sumber harga atau badge `Manual` agar kasir tahu angka yang sedang berlaku.
+
+### Cara Menyiapkan Harga Khusus yang Sudah Ada
+
+1. Buka **Master > Multi harga** (`/pricing`).
+2. Buat daftar harga, misalnya kode `bengkel-a`, nama `Harga Bengkel A`.
+3. Di kartu daftar itu, pilih jenis `Spare part`, pilih item, isi harga, lalu simpan. Daftar juga mendukung jenis `Jasa`.
+4. Buka **Master Customer**, tambah/edit customer, lalu pilih daftar di field **Daftar harga**.
+5. Kembali ke transaksi sales dan pilih customer tersebut. Harga sumber default seharusnya menampilkan daftar yang dipasangkan.
+
+Daftar harga yang hanya berisi sebagian barang valid. Item yang belum punya harga khusus mengikuti fallback yang didefinisikan di atas. Customer dengan harga unik masing-masing dapat memiliki daftar terpisah; beberapa customer boleh memakai daftar yang sama.
+
+### Kondisi Kode Sales yang Perlu Ditangani
+
+- `price_lists` dan `price_list_items` dibuat di `database/migrations/2026_11_21_000000_create_price_lists.php`.
+- Halaman pengelolaan daftar harga ada di `resources/views/pricing/index.blade.php`; route dimulai dari `GET /pricing` (`pricing.index`).
+- Assignment daftar ke customer ada di `resources/views/customers/index.blade.php` dan divalidasi di `CustomerController`.
+- `SalesController::catalogPrice()` mencari harga daftar customer. `persistDraft()` menerapkan `price_level` lalu override daftar customer; saat ini customer override tetap menang walaupun HJ dipilih.
+- `searchCatalog()` menerima `customer_id`, tetapi UI sales belum mengirimkannya pada request cari katalog. Preview hasil pencarian dapat berbeda sementara dari harga hasil simpan draft.
+- `validatedDraft()` menerima `price_level` global, tetapi belum menerima harga manual per item. Server menghitung ulang harga saat setiap draft disimpan.
+- `SaleItem.unit_price` sudah menyimpan harga final pada baris. Belum ada penanda bahwa harga baris adalah manual; `Sale` juga belum menyimpan sumber harga transaksi.
+- Nama HJ POS saat ini hard-coded dan tidak sama dengan peta bisnis pada `REMINDER-PERBAIKAN.md`. PR2 harus mengganti label/opsi berdasarkan pemetaan yang disetujui, bukan sekadar mengganti angka harga.
+
+### Milestone PR2.0 — Audit dan Baseline Harga
+
+- [ ] Baca `REMINDER-PERBAIKAN.md` bagian arti harga, `PriceListController`, `CustomerController`, `SalesController`, `PriceList`, `PriceListItem`, `Customer`, `Sale`, `SaleItem`, view pricing/customer/sales, migration, dan tes terkait.
+- [ ] Jalankan tes dasar `php artisan test tests/Feature/SalesTest.php` dan catat hasil sebelum perubahan.
+- [ ] Verifikasi daftar HJ yang dipakai dari data impor dan master. Pastikan HJ1-HJ4 mengikuti definisi yang disepakati; jangan mengarang label HJ4.
+- [ ] Verifikasi apakah nilai HJ4 di data hasil impor sudah berupa `hj1 + service_price`. Jika kolom HJ4 kosong, pastikan formula fallback sebelum mengimplementasikannya.
+- [ ] Verifikasi `price_lists` default dan harga customer tersimpan pada customer yang benar. Tidak perlu migration tabel daftar harga.
+- [ ] Uji manual konfigurasi `/pricing` dan assignment customer untuk menjelaskan kenapa daftar default kosong tidak menunjukkan harga khusus.
+- [ ] Jika daftar `is_default=true` sudah memiliki item harga atau sedang dipakai customer, jangan ubah resolver lama secara diam-diam. Catat contoh data dan hentikan implementasi PR2.1 sampai aturan migrasi/perilaku existing diputuskan.
+- [ ] Gunakan migration minimum yang ditentukan: nullable string `sales.price_source` untuk sumber harga draft/transaksi dan boolean `sale_items.is_manual_price` default `false` untuk override baris. Jangan membuat tabel harga baru.
+- [ ] Biarkan `sales.price_source` transaksi lama tetap `NULL`; jangan mengarang sumber harga untuk invoice lama.
+- [ ] Untuk baris dari draft lama yang belum memiliki sumber harga, pertahankan `unit_price` saat ini dengan menandai baris draft tersebut sebagai override tersimpan. Tampilkan sebagai `Harga tersimpan`, bukan mengubah harga diam-diam. Invoice posted lama tidak diubah.
+
+Kriteria selesai: prioritas harga, pemetaan HJ, nilai fallback, serta struktur minimum penyimpanan draft disepakati sebelum implementasi.
+
+### Milestone PR2.1 — Selector Sumber Harga dan Harga Customer
+
+- [ ] Tambahkan selector sumber harga di sales dengan opsi `Harga Khusus - {nama daftar}` bila customer memiliki daftar khusus aktif, lalu `HJ1`, `HJ2`, `HJ3`, `HJ4`.
+- [ ] Customer tanpa daftar khusus mendapatkan default HJ1/harga umum; opsi customer khusus tidak ditampilkan atau disabled dengan alasan jelas.
+- [ ] Saat customer berubah, muat daftar harganya dan pilih daftar aktif non-default sebagai default bila tersedia. Daftar `is_default=true` tidak menampilkan label `Harga Khusus`; tetap izinkan kasir memilih HJ1-HJ4 secara eksplisit.
+- [ ] Sertakan `customer_id` dan `price_source` pada pencarian katalog, baik pencarian biasa maupun pencarian kode/barcode exact. Preview harus memakai resolver harga yang sama dengan penyimpanan draft.
+- [ ] Buat satu resolver server-side yang dipakai oleh pencarian katalog dan `persistDraft()`. Jangan menggandakan aturan prioritas di dua tempat.
+- [ ] Dalam mode `customer`, gunakan `PriceListItem` untuk sparepart/jasa dan fallback yang telah didefinisikan.
+- [ ] Dalam mode `hj1`-`hj4`, gunakan HJ terpilih untuk sparepart dan abaikan harga khusus customer; jasa tetap menggunakan harga jasa.
+- [ ] Render label HJ berdasarkan peta bisnis. HJ5 tidak boleh muncul pada selector PR2 tetapi datanya tetap utuh.
+- [ ] Gunakan `Setting::hjPriceNames()` jika label yang tersimpan cocok dengan peta bisnis; jika tidak, perbaiki sumber label/config yang tepat dan jangan hard-code label berbeda di view POS.
+- [ ] Simpan `price_source` pada draft `Sale` dan pulihkan pilihan tersebut saat draft dibuka kembali.
+- [ ] Tambahkan `price_source` ke `$fillable`/validasi model sesuai kebutuhan. Gunakan string tervalidasi, bukan SQL enum, untuk menjaga kompatibilitas SQLite/test.
+- [ ] Draft baru tanpa customer daftar khusus memulai dengan `hj1`; draft baru dengan customer daftar khusus aktif memulai dengan `customer`.
+- [ ] Draft lama dengan `price_source=NULL` tetap menampilkan harga item yang tersimpan; untuk item baru gunakan sumber awal sesuai customer aktif atau `hj1`.
+- [ ] Update sumber harga harus tersimpan bersama harga baris dalam transaksi database draft yang sama; gunakan transaction boundary existing `persistDraft()`.
+
+Tes minimum:
+
+- [ ] Customer dengan daftar khusus default ke daftar tersebut pada halaman sales.
+- [ ] Customer tanpa daftar khusus default ke HJ1.
+- [ ] Customer yang hanya terhubung ke daftar `is_default=true` tidak ditampilkan sebagai customer dengan harga khusus.
+- [ ] Mode customer menggunakan harga khusus per item dan fallback HJ1/`selling_price` jika item tidak memiliki row khusus.
+- [ ] Mode HJ2/HJ3/HJ4 menggunakan harga terpilih meskipun customer punya daftar khusus.
+- [ ] Jasa tidak berubah harga hanya karena selector HJ sparepart berubah.
+- [ ] Pencarian katalog, draft tersimpan, dan total preview menghasilkan harga yang konsisten.
+- [ ] Draft yang dibuka ulang mempertahankan sumber harga.
+- [ ] Pada PR2 saja, HJ4 memakai harga total tanpa membuat baris pemasangan. Pemecahan HJ4 menjadi dua baris baru diuji di PR3.
+- [ ] HJ4 yang kosong menggunakan fallback yang sudah diverifikasi (`hj1 + service_price`), bukan harga HJ1 tanpa jasa.
+
+### Milestone PR2.2 — Harga Manual per Baris
+
+- [ ] Ganti tampilan harga unit baris menjadi input uang yang dapat diedit, dengan nilai awal dari resolver sumber harga.
+- [ ] Setiap edit manual menandai baris sebagai manual dan menampilkan badge `Manual`.
+- [ ] Tambahkan aksi per baris `Kembalikan ke sumber harga`; aksi ini menghitung ulang harga berdasarkan sumber harga draft saat ini.
+- [ ] Saat sumber/customer berubah, harga baris non-manual dihitung ulang; harga manual tetap.
+- [ ] Kirim harga unit hanya untuk baris manual. Server wajib memvalidasi nilainya (numeric, minimum 0, batas maksimum yang sesuai schema) dan menandai baris manual.
+- [ ] Untuk baris non-manual, server mengabaikan harga kiriman browser dan menghitung harga dari master/list customer. Jangan mempercayai harga atau subtotal client sebagai otoritas.
+- [ ] Server selalu hitung ulang `discount_amount`, `subtotal`, dan `sales.total` dari harga unit tervalidasi, qty, dan diskon.
+- [ ] Simpan harga unit final pada `sale_items.unit_price` dan status manual pada `sale_items.is_manual_price`. Tambahkan field ke `$fillable` dan casts. Gunakan migration dengan default `false` untuk baris lama.
+- [ ] Migration menandai hanya `sale_items` milik sales yang masih berstatus `draft` dan sumbernya belum diketahui sebagai harga tersimpan/override, agar autosave pasca-upgrade tidak mengganti nilai baris. Jangan mengubah `unit_price`, total, atau status invoice posted.
+- [ ] Pastikan draft reload mengembalikan harga manual dan badge-nya. Simpan `price_source` transaction-level supaya harga katalog bisa diterapkan kembali saat draft diedit.
+- [ ] Harga invoice yang sudah selesai menjadi snapshot; perubahan HJ/PriceList berikutnya tidak boleh mengubah `sale_items.unit_price` atau total invoice lama.
+- [ ] Perubahan harga manual di POS tidak boleh memanggil `PriceListItem::updateOrCreate()` atau mengubah `SparePart`.
+
+Tes minimum:
+
+- [ ] Harga manual dapat disimpan pada draft dan bertahan setelah reload/edit draft.
+- [ ] Harga manual per baris mengubah subtotal/total server dengan tepat.
+- [ ] Harga negatif, terlalu besar, atau format invalid ditolak; tidak ada jurnal/invoice yang terposting dari data invalid.
+- [ ] Harga kiriman client pada baris non-manual diabaikan; server menghitung dari sumber harga.
+- [ ] Aksi reset manual mengembalikan harga ke sumber yang dipilih.
+- [ ] Mengubah customer/sumber tidak menimpa harga manual; baris non-manual mengikuti sumber baru.
+- [ ] Edit harga transaksi tidak mengubah master daftar harga atau harga master sparepart.
+- [ ] Transaksi lama tetap mempertahankan harga snapshot setelah daftar harga master diubah.
+
+### Milestone PR2.3 — Label, Selector Debug, dan Regresi
+
+- [ ] Gunakan selector DOM unik dan konsisten: `sale-price-source`, `sale-customer-select`, `sale-line-price-{lineKey}`, `sale-line-price-reset-{lineKey}`.
+- [ ] Label form harga manual terhubung melalui atribut `for`; baris dinamis memiliki `data-item-type` dan `data-item-id`.
+- [ ] Gunakan `data-testid` untuk tes browser bila diperlukan; jangan mengandalkan class CSS sebagai selector test.
+- [ ] Tampilkan nama sumber harga dan fallback dengan jelas; jangan hanya menampilkan kode internal `hj1`/`customer`.
+- [ ] Pertahankan input harga dan tabel tetap dapat digunakan di layar mobile.
+- [ ] Jalankan seluruh `SalesTest.php`, lalu `InventoryTest.php` dan tes lain yang menyentuh HJ/PriceList.
+- [ ] Jalankan `php artisan test` jika lingkungan memungkinkan; laporkan tes yang gagal/tidak dijalankan.
+- [ ] Uji manual: customer tanpa list, customer dengan list kosong, list dengan satu item, memilih HJ2, mengubah satu harga manual, reset satu baris, simpan/reopen draft, dan selesaikan invoice.
+- [ ] Verifikasi invoice lama tidak berubah setelah edit master harga dan perubahan harga manual hanya memengaruhi transaksi saat ini.
+
+### Definisi Selesai PR2
+
+- [ ] Harga khusus memakai tabel/list existing; tidak ada tabel customer pricing duplikat.
+- [ ] Customer dengan daftar khusus otomatis memilih mode customer ketika transaksi baru dibuat/draft customer diganti.
+- [ ] Kasir tetap dapat memilih HJ1-HJ4 dan mode pilihan memengaruhi harga sesuai aturan di dokumen.
+- [ ] Harga unit tiap baris dapat diedit manual dan hanya memengaruhi transaksi saat ini.
+- [ ] Sumber harga dan override manual tetap benar setelah draft disimpan dan dibuka kembali.
+- [ ] Harga final, diskon, subtotal, total, dan invoice dihitung/dikunci di server.
+- [ ] HJ5 tidak ditawarkan di UI baru dan tidak dihapus dari data.
+- [ ] Transaksi lama tidak berubah dan tes harga terkait lulus.
+
+## PR 3 — HJ4 sebagai Sparepart dan Pemasangan
+
+### Tujuan dan Ketergantungan
+
+Memecah harga HJ4 yang merupakan harga barang + pemasangan menjadi dua komponen yang terlihat dan dapat dihitung terpisah, tanpa menambah kolom lebar pada tabel cart. PR3 harus dikerjakan setelah PR2 karena memakai `price_source`, daftar harga customer, serta override harga manual per baris.
+
+Definisi bisnis:
+
+- `hj4 = hj1 + service_price`.
+- `service_price` adalah komponen biaya pemasangan untuk sparepart itu.
+- HJ4 adalah total barang + pasang; HJ4 bukan harga jasa umum dan bukan row katalog `services`.
+- Katalog `services` tetap terpisah dan berisi jasa umum yang bisa dijual tanpa pembelian sparepart.
+
+Scope PR3:
+
+- Hanya mode sumber harga `hj4` yang otomatis membentuk komponen pemasangan dari sparepart.
+- Sparepart dan pemasangan ditampilkan dalam satu kelompok visual, tetapi dipersist sebagai dua baris penjualan supaya akun pendapatan dan HPP benar.
+- Qty barang dan qty pemasangan bisa berbeda; qty pemasangan nol berarti barang tidak dipasang.
+- Satu tombol X di baris utama menghapus seluruh kelompok sparepart+pemasangan.
+- Jasa umum dari katalog `services` tetap menjadi baris transaksi terpisah dengan tombol X sendiri.
+
+Di luar scope:
+
+- Mengubah definisi HJ1-HJ4 atau menghitung ulang/mengubah master impor secara massal.
+- Membuat row `services` baru dari `spare_parts.service_price`.
+- Membuat harga pemasangan bertingkat/customer-specific untuk HJ4. Mode `customer` dan HJ1-HJ3 adalah harga barang saja pada PR3; pemasangan hanya ditambahkan bila mode HJ4 dipilih.
+- Mengubah mekanisme FIFO/COGS untuk jasa.
+
+### Tampilan Tabel yang Disepakati
+
+Jangan menambah kolom `Qty Pasang`/`Harga Pasang` ke semua baris. Gunakan baris turunan tepat di bawah baris barang dengan header kolom cart existing (`Item`, `Qty`, `Harga`, `Diskon`, `Subtotal`, aksi):
+
+```text
+Sparepart   Barang A                 Qty 2   Rp100.000   ...   Rp200.000   [X]
+  Pasang    Pemasangan Barang A      Qty 1   Rp10.000    ...   Rp10.000
+```
+
+- Baris utama tetap berupa item sparepart dan memiliki satu tombol X di kanan.
+- Baris pemasangan diberi indentasi/warna latar yang berbeda dan label `Pemasangan`; tidak memiliki tombol X.
+- Kolom Qty/Harga/Subtotal yang sama dipakai ulang pada baris pemasangan, sehingga tidak membuat tabel makin lebar.
+- Qty, harga unit, diskon, dan subtotal pemasangan dapat ditampilkan/edit terpisah dari sparepart.
+- Saat HJ1, HJ2, HJ3, atau `customer` dipakai, baris pemasangan turunan tidak ditampilkan dan tidak ditagihkan.
+- Saat HJ4 dipilih, setiap baris sparepart yang memiliki `service_price > 0` menampilkan baris pemasangan turunan. Jika biaya pasang nol, jangan membuat charge pemasangan nol di invoice.
+- Baris jasa katalog biasa tetap tampil menggunakan pola baris transaksi yang sudah ada dan tetap punya X sendiri.
+- Tabel harus tetap terbaca di mobile; gunakan pola responsive/horizontal overflow yang sudah dipakai halaman sales, jangan menambah kolom khusus HJ4.
+
+### Aturan Jumlah, Harga, dan Perubahan Mode
+
+Untuk setiap sparepart dalam mode HJ4:
+
+1. Hitung harga unit barang dari `hj4 - service_price`. Verifikasi bahwa nilainya sama dengan `hj1` sesuai data. Jika HJ4 kosong, gunakan fallback formula yang sudah diverifikasi di PR2. Jika komponen negatif atau data tidak konsisten, jangan diam-diam menghasilkan harga; beri validasi yang bisa ditindaklanjuti.
+2. Harga unit pemasangan dimulai dari `service_price`.
+3. Qty pemasangan awal mengikuti qty sparepart saat barang pertama kali ditambahkan ke cart atau saat mode HJ4 diaktifkan.
+4. Qty pemasangan adalah integer minimal `0`; qty sparepart tetap mengikuti validasi existing minimal `1`.
+5. Qty pemasangan dapat diubah bebas tanpa otomatis mengubah qty sparepart. Contoh: 2 barang dan 1 pemasangan tetap valid.
+6. Jika qty pemasangan `0`, barang tetap dijual, tidak ada biaya pasang, dan jangan buat sale item jasa berqty nol.
+7. Harga unit pemasangan dapat diedit secara manual untuk transaksi itu saja. Gunakan validasi dan penanda manual dari PR2.
+8. `subtotal` cart dan `sales.total` adalah penjumlahan komponen barang, pemasangan, dan baris jasa lain setelah diskon. Server menghitung semua total; jangan mempercayai subtotal browser.
+9. Selector sumber harga `customer` memakai harga sparepart customer sebagai harga barang saja dan tidak otomatis menambahkan `service_price`. Untuk menjual dengan pemasangan bawaan per sparepart, kasir memilih HJ4. Jasa umum dapat ditambahkan terpisah dari katalog `services`.
+10. Jika kasir berpindah dari HJ4 ke sumber lain, tampilkan konfirmasi bahwa semua komponen pemasangan HJ4 akan dilepas dari total. Jika dikonfirmasi, sembunyikan/hapus komponen turunan; bila dibatalkan, pertahankan HJ4. Bila HJ4 dipilih lagi, inisialisasi qty pemasangan mengikuti qty barang.
+
+### Bentuk Data dan Persistensi
+
+Cart browser menyimpan satu object utama untuk setiap sparepart. Komponen pemasangan menjadi property turunan, bukan item katalog mandiri yang dapat terlepas dari barang:
+
+```text
+part item:
+  type = part
+  id = spare_part_id
+  quantity = qty barang
+  price_source = hj4 (sumber di level Sale)
+  installation:
+    quantity = qty pasang (boleh 0)
+    unit_price = service_price atau harga manual
+    is_manual_price = true/false
+```
+
+- Satu klik X pada object sparepart menghapus barang dan semua data pemasangan di dalam object itu.
+- Qty pasang `0` adalah cara membatalkan pemasangan tetapi mempertahankan sparepart; tidak perlu tombol X kedua.
+- Row jasa dari katalog `services` tetap memakai payload `type=service` dan `service_id` seperti saat ini. Jangan samakan payload ini dengan child pemasangan.
+- Pada server, simpan parent sebagai `sale_items.item_type='part'` dengan `spare_part_id`.
+- Jika qty pasang lebih dari nol, simpan child sebagai `sale_items.item_type='service'`, `service_id=NULL`, dengan nama/kode snapshot seperti `Pemasangan Barang A` dan `parent_sale_item_id` mengarah ke row sparepart.
+- Child pemasangan tidak boleh membuat row baru di tabel `services`; `service_id` null membedakannya dari jasa katalog.
+- Tambahkan nullable self-reference `sale_items.parent_sale_item_id` dengan foreign key yang menghapus child bila parent dihapus. Pastikan perilakunya diuji di SQLite test database.
+- Tambahkan nullable integer `sale_items.installation_quantity` pada parent sparepart agar pilihan qty `0` tetap tersimpan ketika draft di-reload. Nilai null berarti belum pernah dipilih/komponen tidak aktif; nilai `0` berarti kasir sengaja tidak memasang.
+- Parent menyimpan harga barang final di `unit_price`; child menyimpan harga pemasangan final di `unit_price`. `is_manual_price` dari PR2 berlaku per row.
+- `persistDraft()` harus menyimpan parent dan child dalam transaction database yang sama. Saat update draft, hapus/rebuild child secara aman dan jangan meninggalkan child tanpa parent.
+- Saat memuat draft, identifikasi child melalui `parent_sale_item_id`, rangkai kembali ke object cart parent, lalu render sebagai baris turunan.
+- Jangan memuat child pemasangan sebagai standalone item hanya karena `item_type='service'`; gunakan relasi parent untuk membedakannya dari katalog jasa.
+
+### Akuntansi, Stok, Nota, dan Retur
+
+- `AccountingService::recordSale()` saat ini membukukan `item_type='part'` ke akun pendapatan sparepart `41000000` dan `item_type='service'` ke akun pendapatan jasa `41100000`. Gunakan pemisahan yang sudah ada; jangan mem-posting jurnal tambahan khusus untuk pemasangan.
+- `PendingSaleReconciliationService` dan HPP/FIFO hanya memproses `item_type='part'`. Pastikan child pemasangan tidak pernah mengubah stok, membuat FIFO allocation, atau menghitung HPP.
+- Jasa dari tabel `services` tetap masuk akun jasa dan tidak menyentuh stok.
+- Nota/print data harus menampilkan barang dan pemasangan sebagai dua baris yang jelas, termasuk qty dan subtotal masing-masing.
+- Retur sparepart mengikuti FIFO existing. Retur/refund child pemasangan tidak boleh menambah/mengurangi stok; tes jalur retur karena child mempunyai `service_id=NULL` tetapi `item_type='service'`.
+- `ReturnController`/laporan yang menganggap semua `item_type='service'` harus memiliki `service_id` perlu disesuaikan untuk child pemasangan. Gunakan `parent_sale_item_id` agar asal child jelas.
+
+### Milestone PR3.0 — Audit dan Kontrak Data
+
+- [ ] Baca ulang bagian PR2 dan `REMINDER-PERBAIKAN.md`; PR2 harus selesai/lulus sebelum PR3.
+- [ ] Periksa `sales/create.blade.php`, JavaScript cart/rendering, `SalesController::validatedDraft()`/`persistDraft()`, migration/model `SaleItem`, `AccountingService::recordSale()`, `PendingSaleReconciliationService`, receipt/print, dan `ReturnController`.
+- [ ] Verifikasi pada data test/hasil impor bahwa `hj4 = hj1 + service_price`. Bila ada mismatch, hentikan posting HJ4 dan catat contoh; jangan mengubah master data otomatis.
+- [ ] Sepakati field migration `parent_sale_item_id` dan `installation_quantity`; jangan membuat tabel service atau tipe HJ baru.
+- [ ] Pastikan kontrak payload memisahkan object sparepart dengan property installation dari jasa katalog biasa.
+- [ ] Jalankan baseline `php artisan test tests/Feature/SalesTest.php`, `php artisan test tests/Feature/AccountingAndReturnsTest.php`, dan `php artisan test tests/Feature/InventoryTest.php`.
+
+Kriteria selesai: data model, visual baris turunan, aturan X/qty nol, akun, dan perilaku retur ditentukan sebelum implementasi.
+
+### Milestone PR3.1 — UI Cart HJ4
+
+- [ ] Selector `price_source=hj4` merender baris sparepart dan baris pemasangan turunan menggunakan kolom tabel existing; jangan menambah kolom khusus HJ4.
+- [ ] HJ1-HJ3/customer hanya menampilkan baris sparepart; row jasa katalog biasa selalu independen.
+- [ ] Baris pemasangan memakai indent/label visual, input qty dan harga sendiri, diskon sesuai perilaku per-baris existing, serta subtotal sendiri.
+- [ ] Saat HJ4 dipilih, set qty pasang awal sama dengan qty sparepart. Jika qty sparepart berubah sesudahnya, jangan diam-diam menimpa qty pasang yang sudah diedit; sediakan aksi/saran untuk menyamakan bila perlu.
+- [ ] Qty pasang boleh 0. Saat 0, total pemasangan menjadi nol dan row dapat terlihat nonaktif selama mode HJ4 agar pengguna dapat menaikkan qty lagi.
+- [ ] X hanya tampil pada baris utama sparepart dan menghapus object beserta pemasangan turunan. Tidak ada X pada row pemasangan.
+- [ ] Menghapus pemasangan saja dilakukan dengan qty pasang `0`; jangan menghapus sparepart.
+- [ ] Pindah dari HJ4 ke HJ1-HJ3/customer meminta konfirmasi sebelum melepas biaya pasang yang sudah diedit; batalkan selector change jika pengguna memilih tidak.
+- [ ] Tampilkan harga unit barang dan jasa dari nilai komponen terverifikasi, bukan menampilkan HJ4 total sebagai harga barang sekaligus menambah service_price lagi.
+- [ ] Tambahkan ID/debug selector unik, misalnya `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-line-remove-{lineKey}`; pastikan hanya parent punya selector remove.
+- [ ] Di mobile, row turunan tetap terbaca dan tidak membuat X parent sulit ditemukan.
+
+Tes UI/feature minimum:
+
+- [ ] HJ1 menampilkan barang tanpa row pemasangan.
+- [ ] HJ4 menampilkan row pemasangan di bawah part dan menghitung harga komponen yang benar.
+- [ ] Qty 2 barang dan qty 1 pasang menghasilkan subtotal barang untuk dua unit dan subtotal jasa untuk satu unit.
+- [ ] Qty pasang 0 menghasilkan total jasa 0 tanpa menghapus baris barang.
+- [ ] X parent menghapus barang dan turunannya sekaligus.
+- [ ] Jasa katalog biasa tetap memiliki X sendiri dan tidak terikat ke part.
+- [ ] Pindah dari HJ4 menampilkan konfirmasi; cancel mempertahankan row dan total, confirm melepas biaya pasang.
+
+### Milestone PR3.2 — Penyimpanan dan Jurnal
+
+- [ ] Validasi server: `installation` hanya diperbolehkan pada part ketika `price_source=hj4`; qty integer `0..batas sistem`; harga komponen derived server-side kecuali harga manual tervalidasi.
+- [ ] Hitung `goods_unit_price = hj4 - service_price`; pastikan tidak negatif dan nilai HJ4 konsisten sesuai hasil audit.
+- [ ] Server membuat child jasa hanya jika `installation_quantity > 0` dan `service_price`/harga manual bernilai valid.
+- [ ] Qty 0 tetap disimpan sebagai `sale_items.installation_quantity=0` pada parent, tetapi tidak membuat sale item jasa berqty nol.
+- [ ] Sumber harga selain HJ4 tidak membuat child pemasangan; jangan menerima child pemasangan buatan browser pada mode lain.
+- [ ] Persist parent dan child atomik di dalam transaction existing. Gagal menyimpan child harus rollback perubahan parent, total, dan semua baris draft.
+- [ ] Hitung total sale sebagai penjumlahan subtotal parent part, child installation, jasa katalog, dan baris lain setelah diskon.
+- [ ] `recordSale()` mencatat total parent ke pendapatan part dan child ke pendapatan jasa. Karena fungsi saat ini sudah mengelompokkan `item_type`, pastikan child `service_id=NULL` tetap ikut akun `41100000`.
+- [ ] Pastikan COGS/FIFO/pending reconciliation hanya memproses parent part. Child tidak mempunyai allocation dan tidak mengubah stok.
+- [ ] Sesuaikan invoice show/raw print agar dua komponen tampil terpisah.
+- [ ] Sesuaikan validasi/retur untuk child jasa terkait: refund jasa boleh dicatat tanpa stok/FIFO; retur parent sparepart tetap memakai FIFO. Jasa katalog biasa tidak berubah.
+
+Tes minimum:
+
+- [ ] HJ4 membuat tepat satu parent `part` dan satu child `service` saat qty pasang positif.
+- [ ] Parent menyimpan `installation_quantity`; child memiliki `parent_sale_item_id`, `service_id=NULL`, qty/harga/subtotal yang benar.
+- [ ] Qty 0 menyimpan parent dengan qty instalasi 0 dan tanpa child.
+- [ ] HJ1-HJ3/customer tidak membuat child pemasangan.
+- [ ] Kegagalan pada penulisan child rollback seluruh draft update.
+- [ ] Jurnal kredit akun `41000000` sebesar komponen barang dan `41100000` sebesar komponen pemasangan + jasa katalog.
+- [ ] HPP dan FIFO hanya menghitung qty part; tidak ada allocation untuk pemasangan.
+- [ ] Nota menampilkan dua baris, qty, harga, dan subtotal masing-masing.
+- [ ] Retur pemasangan tidak menyentuh stok; retur part mengurangi/mengembalikan stok sesuai FIFO existing.
+
+### Milestone PR3.3 — QA dan Selesai PR3
+
+- [ ] Jalankan `php artisan test tests/Feature/SalesTest.php`.
+- [ ] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php` dan `php artisan test tests/Feature/InventoryTest.php`.
+- [ ] Jalankan `php artisan test` jika waktu/lingkungan memungkinkan; laporkan kegagalan yang sudah ada secara terpisah.
+- [ ] Jalankan `git diff --check` dan tinjau migration khususnya foreign key self-reference pada SQLite dan database target.
+- [ ] Uji manual HJ1, HJ4 qty 1/1, HJ4 qty 2/1, HJ4 qty pasang 0, edit harga pasang, hapus kelompok X, batal konfirmasi perpindahan HJ4, jasa katalog, checkout, cetak, retur jasa, dan retur sparepart.
+- [ ] Pastikan tidak ada jasa pasang ganda, harga nol tak disengaja, stok jasa berkurang, atau HPP jasa tercatat.
+- [ ] Pastikan PR3 tidak mengubah data master impor, harga di invoice lama, atau jasa pada tabel `services`.
+
+Definisi selesai PR3:
+
+- [ ] HJ4 terlihat sebagai kelompok dua baris dengan qty/harga/subtotal terpisah, tanpa kolom baru yang selalu memenuhi tabel.
+- [ ] Satu X menghapus seluruh kelompok; qty pasang 0 menghilangkan biaya pasang tanpa menghapus sparepart.
+- [ ] Parent part dan child service terhubung di database; child tidak menjadi item katalog palsu.
+- [ ] Jurnal pendapatan dan FIFO/COGS tepat; service tidak menyentuh stok.
+- [ ] Jasa umum tetap berfungsi terpisah dari biaya pemasangan sparepart.
+- [ ] Draft reload, nota, dan retur mempertahankan hubungan dan nilai dua komponen.
+- [ ] Tes terkait lulus atau kegagalan residual terdokumentasi.
