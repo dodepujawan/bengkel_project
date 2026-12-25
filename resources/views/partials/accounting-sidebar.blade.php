@@ -51,6 +51,7 @@
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.balance-sheet') ? 'active' : '' }}" href="{{ route('accounting.balance-sheet') }}">Neraca</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.ledger') ? 'active' : '' }}" href="{{ route('accounting.ledger') }}">Buku besar</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.trial-balance') }}">Neraca saldo</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal</a>
             </div>
         </section>
         <section class="accounting-menu-group">

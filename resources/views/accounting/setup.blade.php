@@ -10,24 +10,365 @@
         .accounting-sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:24px 16px;background:#172522;color:#e8eee8}.accounting-brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none}.accounting-brand-mark{width:36px;height:36px;display:grid;place-items:center;border-radius:9px;background:#d8f16a;color:#172522;font-weight:700}.accounting-brand strong,.accounting-brand small{display:block}.accounting-brand small{margin-top:3px;color:#a6b3ac;font-size:11px}.accounting-menu-label{margin:34px 10px 10px;color:#a6b3ac;font-size:11px;font-weight:700;letter-spacing:.08em}.accounting-sidebar nav{display:grid;gap:5px}.accounting-nav-link{display:block;padding:11px;border-radius:6px;color:#c3cec7;text-decoration:none;font-size:14px}.accounting-nav-link:hover,.accounting-nav-link.active{background:#2c4239;color:#fff}.accounting-content{max-width:960px;margin:24px 0 0 220px;padding:20px}@media(max-width:640px){.accounting-sidebar{position:static;width:auto;padding:12px 14px;display:flex;align-items:center;gap:20px}.accounting-menu-label{display:none}.accounting-sidebar nav{display:flex;flex-wrap:wrap;gap:4px}.accounting-nav-link{padding:9px}.accounting-content{max-width:none;margin:0;padding:12px}.accounting-brand small{display:none}}
     </style>
     <style>@media(min-width:781px){.accounting-sidebar{height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50645b transparent}}</style>
+    <style>
+        .stock-search{display:grid;gap:8px;margin:14px 0}.stock-search input,.stock-search select,.new-sku-fields input{height:38px;padding:7px;border:1px solid #dfe6e0;border-radius:5px}.stock-search-filters{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(240px,1.3fr);gap:8px}.stock-search-results{display:grid;gap:6px}.stock-search-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px;border:1px solid #e4e9e5;border-radius:5px}.stock-search-result button,.remove-line{border:1px solid #dfe6e0;background:#fff;border-radius:5px;padding:6px 9px;cursor:pointer}.stock-search-result button:disabled{color:#75817c}.new-sku-dialog{width:min(460px,calc(100% - 24px));border:1px solid #dfe6e0;border-radius:8px;padding:18px}.new-sku-dialog::backdrop{background:#17252288}.new-sku-fields{display:grid;gap:10px;margin:14px 0}.new-sku-actions{display:flex;justify-content:flex-end;gap:8px}.line-fields{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:5px}.line-fields input{width:100%;height:34px;padding:5px;border:1px solid #dfe6e0;border-radius:4px}.line-actions{display:flex;align-items:center;gap:6px}.small-help{font-size:12px;color:#75817c}
+        @media(max-width:640px){.line-fields,.stock-search-filters{grid-template-columns:1fr}.stock-search-result{align-items:flex-start;flex-direction:column}.new-sku-dialog{max-height:90vh;overflow:auto}}
+    </style>
 </head>
 <body>
     @include('partials.accounting-sidebar')
     <main class="wrap accounting-content">
-    <h1>Saldo awal pembukuan</h1><p class="help">Isi nilai saldo pada tanggal mulai. Transaksi lama tidak dibuatkan jurnal otomatis; masukkan saldo piutang dan utang berjalan di bawah. Untuk barang yang saldo stok dan biayanya sudah siap, masukkan harga pokok per unit. Baris biaya boleh dikosongkan dan dilengkapi bertahap nanti dari menu Transaksi Pending Stok. Selisih aset dan utang akan dicatat sebagai modal awal.</p>
+    <h1>Saldo awal pembukuan</h1>
+    <p class="help">Simpan draft saldo kas, bank, piutang, dan utang untuk dilanjutkan nanti. Draft belum memulai pembukuan atau membuat jurnal.</p>
+    @if (session('success'))<div class="error" style="background:#edf8f1;color:#176d52">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="error" role="alert">{{ $errors->first() }}</div>@endif
-    <form method="POST" action="{{ route('accounting.opening.store') }}">@csrf
+    <form id="opening-balances-form" method="POST" action="{{ route('accounting.opening-draft.store') }}">
+        @csrf
         <section class="panel"><h2>Tanggal &amp; saldo awal</h2><div class="grid">
-            <div class="field"><label for="start_date">Mulai pembukuan</label><input id="start_date" name="start_date" type="date" value="{{ old('start_date', now()->toDateString()) }}" required></div>
-            <div class="field"><label for="cash">Saldo kas (Rp)</label><input id="cash" name="cash" type="number" min="0" step="0.01" value="{{ old('cash', 0) }}" required></div>
-            <div class="field"><label for="bank">Saldo bank (Rp)</label><input id="bank" name="bank" type="number" min="0" step="0.01" value="{{ old('bank', 0) }}" required></div>
-            <div class="field"><label for="receivables">Piutang pelanggan (Rp)</label><input id="receivables" name="receivables" type="number" min="0" step="0.01" value="{{ old('receivables', 0) }}" required></div>
-            <div class="field"><label for="payables">Utang supplier (Rp)</label><input id="payables" name="payables" type="number" min="0" step="0.01" value="{{ old('payables', 0) }}" required></div>
+            <div class="field">
+                <label for="opening-start-date">Mulai pembukuan</label>
+                <input id="opening-start-date" name="start_date" type="date" value="{{ old('start_date', optional($openingDraft?->start_date)->toDateString() ?: now()->toDateString()) }}" required>
+            </div>
+            <div class="field">
+                <label for="opening-cash">Saldo kas (Rp)</label>
+                <input id="opening-cash" name="cash" type="number" min="0" step="0.01" value="{{ old('cash', $openingDraft->cash ?? 0) }}" required>
+            </div>
+            <div class="field">
+                <label for="opening-bank">Saldo bank (Rp)</label>
+                <input id="opening-bank" name="bank" type="number" min="0" step="0.01" value="{{ old('bank', $openingDraft->bank ?? 0) }}" required>
+            </div>
+            <div class="field">
+                <label for="opening-receivables">Piutang pelanggan (Rp)</label>
+                <input id="opening-receivables" name="receivables" type="number" min="0" step="0.01" value="{{ old('receivables', $openingDraft->receivables ?? 0) }}" required>
+            </div>
+            <div class="field">
+                <label for="opening-payables">Utang supplier (Rp)</label>
+                <input id="opening-payables" name="payables" type="number" min="0" step="0.01" value="{{ old('payables', $openingDraft->payables ?? 0) }}" required>
+            </div>
         </div></section>
-        <section class="panel"><h2>Biaya awal stok</h2><div style="overflow:auto"><table class="table"><thead><tr><th>SKU / BARANG</th><th class="right">STOK</th><th class="right">HARGA POKOK / UNIT</th></tr></thead><tbody>
-            @forelse ($parts as $part)<tr><td>{{ $part->sku }} · {{ $part->name }}</td><td class="right">{{ $part->stock }}</td><td class="right"><input class="cost" type="number" min="0" step="0.01" name="stock_costs[{{ $part->id }}]" value="{{ old('stock_costs.'.$part->id) }}" aria-label="Harga pokok awal {{ $part->name }}"></td></tr>
-            @empty<tr><td colspan="3">Belum ada stok awal.</td></tr>@endforelse
-        </tbody></table></div></section>
-        <button class="btn" type="submit">Simpan saldo awal &amp; mulai akuntansi</button>
+        <button id="opening-save-draft" class="btn" type="submit">Simpan draft saldo awal</button>
     </form>
-</main></body></html>
+
+    <section class="panel">
+        <h2>Batch stok awal</h2>
+        <p class="help">Simpan satu atau beberapa batch barang. Draft tidak mengubah stok, FIFO, jurnal, atau nomor transaksi. Cari master hanya memuat hasil bertahap; baris draft tetap berada di tabel saat hasil pencarian berubah.</p>
+        @if ($selectedStockBatch)<p class="help"><strong>Melanjutkan batch #{{ $selectedStockBatch->id }}.</strong> Perubahan baru disimpan saat tombol simpan ditekan.</p>@endif
+        <form id="opening-stock-batch-form" method="POST" action="{{ route('accounting.opening-stock-batches.store') }}">
+            @csrf
+            @if ($selectedStockBatch)<input type="hidden" name="batch_id" value="{{ $selectedStockBatch->id }}">@endif
+            <input id="stock-lines-payload" type="hidden" name="lines_payload" value="">
+            <div class="field" style="margin-bottom:12px"><label for="stock-batch-notes">Catatan batch</label><input id="stock-batch-notes" name="notes" value="{{ old('notes', $selectedStockBatch->notes ?? '') }}" maxlength="255"></div>
+            <div class="stock-search" id="stock-catalog" data-search-url="{{ route('accounting.opening-stock-batches.catalog') }}">
+                <strong>Tambah barang dari master</strong>
+                <div class="stock-search-filters">
+                    <label class="field" for="stock-catalog-category">Kategori
+                        <select id="stock-catalog-category">
+                            <option value="all">Semua kategori</option>
+                            <option value="uncategorized">Belum dikategorikan / non kategori</option>
+                            @foreach ($stockCategories as $category)
+                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    <label class="field" for="stock-catalog-query">SKU / nama barang
+                        <input id="stock-catalog-query" type="search" autocomplete="off" placeholder="Cari SKU atau nama (minimal 2 karakter)">
+                    </label>
+                </div>
+                <div id="stock-catalog-results" class="stock-search-results" aria-live="polite"></div>
+                <button id="stock-catalog-more" class="btn" type="button" hidden>Muat 20 hasil berikutnya</button>
+                <span id="stock-catalog-status" class="small-help" role="status">Ketik SKU atau nama untuk mencari barang.</span>
+            </div>
+            <button id="stock-add-new-sku" class="remove-line" type="button">Tambah SKU yang belum ada di master</button>
+            <div style="overflow:auto">
+                <table class="table">
+                    <thead><tr><th>SKU / BARANG</th><th class="right">STOK SISTEM</th><th class="right">JUMLAH FISIK</th><th class="right">HARGA POKOK / UNIT</th><th>STATUS</th><th></th></tr></thead>
+                    <tbody id="opening-stock-lines">
+                    @forelse ($draftLines as $index => $line)
+                        @php
+                            $part = !empty($line['part_id']) ? $draftParts->get($line['part_id']) : null;
+                            $sku = $part?->sku ?? ($line['sku'] ?? '');
+                            $name = $part?->name ?? ($line['name'] ?? '');
+                            $unit = $part?->unit ?? ($line['unit'] ?? '');
+                        @endphp
+                        <tr data-draft-line data-part-id="{{ $part?->id ?? '' }}" data-sku="{{ mb_strtolower($sku) }}">
+                            <td>
+                                @if ($part)
+                                    {{ $sku }} · {{ $name }}
+                                    <input type="hidden" data-line-field="part_id" value="{{ $part->id }}">
+                                @else
+                                    <div class="line-fields">
+                                        <input aria-label="SKU barang baru" data-line-field="sku" value="{{ old('lines.'.$index.'.sku', $sku) }}" placeholder="SKU" maxlength="80">
+                                        <input aria-label="Nama barang baru" data-line-field="name" value="{{ old('lines.'.$index.'.name', $name) }}" placeholder="Nama barang" maxlength="160">
+                                        <input aria-label="Satuan barang baru" data-line-field="unit" value="{{ old('lines.'.$index.'.unit', $unit) }}" placeholder="Satuan" maxlength="24">
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="right">{{ $part?->stock ?? ($line['system_stock_snapshot'] ?? 0) }}</td>
+                            <td class="right"><input data-line-field="quantity" type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off"></td>
+                            <td class="right">
+                                <input data-line-field="unit_cost" class="cost" type="text" inputmode="decimal" value="{{ old('lines.'.$index.'.unit_cost', $line['unit_cost'] ?? '') }}" autocomplete="off">
+                            </td>
+                            <td>{{ $part?->fifo_opening_confirmed ? 'Sudah diproses' : 'Draft' }}</td>
+                            <td><button class="remove-line" type="button" data-remove-line>Hapus</button></td>
+                        </tr>
+                    @empty
+                        <tr data-empty-lines><td colspan="6">Belum ada barang di batch ini. Cari dan tambahkan barang di atas.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <button id="stock-batch-save-draft" class="btn" type="submit">Simpan draft batch</button>
+        </form>
+    </section>
+
+    <dialog id="new-stock-sku-dialog" class="new-sku-dialog">
+        <h2>Tambah SKU baru ke draft</h2>
+        <p class="help">SKU ini disimpan di draft saja; belum membuat master barang atau mengubah stok.</p>
+        <div class="new-sku-fields">
+            <label class="field">SKU<input id="new-stock-sku" maxlength="80" required></label>
+            <label class="field">Nama barang<input id="new-stock-name" maxlength="160" required></label>
+            <label class="field">Satuan<input id="new-stock-unit" maxlength="24" required></label>
+        </div>
+        <div class="new-sku-actions"><button class="remove-line" id="cancel-new-stock-sku" type="button">Batal</button><button class="btn" id="confirm-new-stock-sku" type="button">Tambahkan ke tabel</button></div>
+    </dialog>
+
+    <section class="panel">
+        <h2>Daftar batch stok</h2>
+        <div style="overflow:auto">
+            <table class="table">
+                <thead><tr><th>NOMOR</th><th>STATUS</th><th>BARIS</th><th>WAKTU DIPROSES</th><th>DIPROSES OLEH</th><th>AKSI</th></tr></thead>
+                <tbody>
+                @forelse ($stockBatches as $batch)
+                    <tr>
+                        <td>{{ $batch->transaction_number ?? 'Belum ada nomor' }}</td>
+                        <td>{{ $batch->status === 'posted' ? 'Posted' : 'Draft' }}</td>
+                        <td>{{ count($batch->lines ?? []) }}</td>
+                        <td>{{ $batch->posted_at?->format('d/m/Y H:i') ?? '-' }}</td>
+                        <td>{{ $batch->poster?->name ?? '-' }}</td>
+                        <td>
+                            @if ($batch->status === 'draft')
+                                <a href="{{ route('accounting.setup', ['batch' => $batch->id]) }}">Lanjutkan</a>
+                                <form method="POST" action="{{ route('accounting.opening-stock-batches.destroy', $batch) }}" style="display:inline" onsubmit="return confirm('Hapus draft batch ini?')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit">Hapus</button>
+                                </form>
+                            @else
+                                <span>Arsip</span>
+                            @endif
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">Belum ada batch stok.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+<script>
+    const batchForm = document.getElementById('opening-stock-batch-form');
+    const linesBody = document.getElementById('opening-stock-lines');
+    const catalog = document.getElementById('stock-catalog');
+    const catalogQuery = document.getElementById('stock-catalog-query');
+    const catalogCategory = document.getElementById('stock-catalog-category');
+    const catalogResults = document.getElementById('stock-catalog-results');
+    const catalogStatus = document.getElementById('stock-catalog-status');
+    const catalogMore = document.getElementById('stock-catalog-more');
+    const skuDialog = document.getElementById('new-stock-sku-dialog');
+    let searchTimer;
+    let searchController;
+    let searchPage = 1;
+    let lastSearchPage = 1;
+
+    function renumberLines() {
+        const rows = [...linesBody.querySelectorAll('[data-draft-line]')];
+        const empty = linesBody.querySelector('[data-empty-lines]');
+        if (empty) empty.hidden = rows.length > 0;
+    }
+
+    function hasPart(id) {
+        return [...linesBody.querySelectorAll('[data-draft-line]')].some((row) => row.dataset.partId === String(id));
+    }
+
+    function appendLine(item, isNewSku = false) {
+        const row = document.createElement('tr');
+        row.dataset.draftLine = '';
+        row.dataset.partId = isNewSku ? '' : String(item.id);
+        row.dataset.sku = String(item.sku).trim().toLocaleLowerCase();
+
+        const detailsCell = document.createElement('td');
+        if (isNewSku) {
+            const fields = document.createElement('div');
+            fields.className = 'line-fields';
+            [['sku', item.sku, 'SKU barang baru'], ['name', item.name, 'Nama barang baru'], ['unit', item.unit, 'Satuan barang baru']].forEach(([key, value, label]) => {
+                const field = document.createElement('input');
+                field.dataset.lineField = key;
+                field.value = value;
+                field.maxLength = key === 'sku' ? 80 : key === 'name' ? 160 : 24;
+                field.placeholder = label;
+                field.setAttribute('aria-label', label);
+                fields.append(field);
+            });
+            detailsCell.append(fields);
+        } else {
+            detailsCell.textContent = `${item.sku} · ${item.name}`;
+            const partId = document.createElement('input');
+            partId.type = 'hidden';
+            partId.dataset.lineField = 'part_id';
+            partId.value = item.id;
+            detailsCell.append(partId);
+        }
+
+        const stockCell = document.createElement('td');
+        stockCell.className = 'right';
+        stockCell.textContent = isNewSku ? '0' : String(item.stock);
+
+        const quantityCell = document.createElement('td');
+        quantityCell.className = 'right';
+        const quantity = document.createElement('input');
+        quantity.dataset.lineField = 'quantity';
+        quantity.type = 'text';
+        quantity.inputMode = 'numeric';
+        quantity.value = '0';
+        quantity.autocomplete = 'off';
+        quantityCell.append(quantity);
+
+        const costCell = document.createElement('td');
+        costCell.className = 'right';
+        const cost = document.createElement('input');
+        cost.dataset.lineField = 'unit_cost';
+        cost.className = 'cost';
+        cost.type = 'text';
+        cost.inputMode = 'decimal';
+        cost.autocomplete = 'off';
+        costCell.append(cost);
+
+        const statusCell = document.createElement('td');
+        statusCell.textContent = 'Belum disimpan';
+        const actionsCell = document.createElement('td');
+        const remove = document.createElement('button');
+        remove.className = 'remove-line';
+        remove.type = 'button';
+        remove.dataset.removeLine = '';
+        remove.textContent = 'Hapus';
+        actionsCell.append(remove);
+
+        row.append(detailsCell, stockCell, quantityCell, costCell, statusCell, actionsCell);
+        linesBody.append(row);
+        renumberLines();
+    }
+
+    function renderCatalogItems(items, append) {
+        if (!append) catalogResults.replaceChildren();
+        items.forEach((item) => {
+            const result = document.createElement('div');
+            result.className = 'stock-search-result';
+            const label = document.createElement('span');
+            label.textContent = `${item.sku} · ${item.name} · ${item.category || 'Belum dikategorikan'} · Stok ${item.stock} ${item.unit}`;
+            const add = document.createElement('button');
+            add.type = 'button';
+            add.textContent = hasPart(item.id) ? 'Sudah di batch' : 'Tambah';
+            add.disabled = hasPart(item.id);
+            add.addEventListener('click', () => {
+                if (hasPart(item.id)) return;
+                appendLine(item);
+                add.textContent = 'Sudah di batch';
+                add.disabled = true;
+                catalogStatus.textContent = `${item.sku} ditambahkan ke tabel; tekan Simpan draft batch untuk menyimpan.`;
+            });
+            result.append(label, add);
+            catalogResults.append(result);
+        });
+    }
+
+    async function searchCatalog(page = 1, append = false) {
+        const term = catalogQuery.value.trim();
+        const category = catalogCategory.value;
+        if (term.length < 2 && category === 'all') {
+            catalogResults.replaceChildren();
+            catalogMore.hidden = true;
+            catalogStatus.textContent = 'Pilih kategori atau ketik minimal 2 karakter untuk mencari barang.';
+            return;
+        }
+
+        searchController?.abort();
+        searchController = new AbortController();
+        catalogStatus.textContent = 'Mencari barang...';
+        const url = new URL(catalog.dataset.searchUrl, window.location.origin);
+        url.searchParams.set('q', term);
+        url.searchParams.set('category', category);
+        url.searchParams.set('page', String(page));
+
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' }, signal: searchController.signal });
+            if (!response.ok) throw new Error('Pencarian barang gagal. Coba ulangi.');
+            const data = await response.json();
+            if (catalogQuery.value.trim() !== term) return;
+            renderCatalogItems(data.data, append);
+            searchPage = data.current_page;
+            lastSearchPage = data.last_page;
+            catalogMore.hidden = searchPage >= lastSearchPage;
+            catalogStatus.textContent = data.data.length ? `${data.data.length} hasil · halaman ${searchPage} dari ${lastSearchPage}. Baris draft tetap tersimpan di tabel.` : 'Barang tidak ditemukan di filter ini.';
+        } catch (error) {
+            if (error.name !== 'AbortError') catalogStatus.textContent = error.message;
+        }
+    }
+
+    function queueCatalogSearch() {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => searchCatalog(1), 250);
+    }
+    catalogQuery.addEventListener('input', queueCatalogSearch);
+    catalogCategory.addEventListener('change', () => searchCatalog(1));
+    catalogQuery.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            clearTimeout(searchTimer);
+            searchCatalog(1);
+        }
+    });
+    catalogMore.addEventListener('click', () => searchCatalog(searchPage + 1, true));
+    linesBody.addEventListener('click', (event) => {
+        if (event.target.closest('[data-remove-line]')) {
+            event.target.closest('[data-draft-line]').remove();
+            renumberLines();
+        }
+    });
+    batchForm.addEventListener('submit', renumberLines);
+    batchForm.addEventListener('submit', () => {
+        const lines = [...linesBody.querySelectorAll('[data-draft-line]')].map((row) => {
+            const line = {};
+            row.querySelectorAll('[data-line-field]').forEach((field) => {
+                line[field.dataset.lineField] = field.value;
+            });
+            return line;
+        });
+        document.getElementById('stock-lines-payload').value = JSON.stringify(lines);
+    });
+
+    document.getElementById('stock-add-new-sku').addEventListener('click', () => skuDialog.showModal());
+    document.getElementById('cancel-new-stock-sku').addEventListener('click', () => skuDialog.close());
+    document.getElementById('confirm-new-stock-sku').addEventListener('click', () => {
+        const sku = document.getElementById('new-stock-sku').value.trim();
+        const name = document.getElementById('new-stock-name').value.trim();
+        const unit = document.getElementById('new-stock-unit').value.trim();
+        if (!sku || !name || !unit) {
+            catalogStatus.textContent = 'SKU, nama, dan satuan wajib diisi untuk barang baru.';
+            return;
+        }
+        const duplicate = [...linesBody.querySelectorAll('[data-draft-line]')].some((row) => row.dataset.sku === sku.toLocaleLowerCase());
+        if (duplicate) {
+            catalogStatus.textContent = 'SKU tersebut sudah ada di tabel batch ini.';
+            return;
+        }
+        appendLine({ sku, name, unit }, true);
+        skuDialog.close();
+        document.getElementById('new-stock-sku').value = '';
+        document.getElementById('new-stock-name').value = '';
+        document.getElementById('new-stock-unit').value = '';
+        catalogStatus.textContent = `${sku} ditambahkan ke tabel; tekan Simpan draft batch untuk menyimpan.`;
+    });
+
+    renumberLines();
+</script>
+</body></html>

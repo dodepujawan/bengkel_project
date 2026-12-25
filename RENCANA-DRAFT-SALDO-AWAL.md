@@ -123,6 +123,43 @@ Tes minimum:
 
 Scope: penyimpanan banyak barang per draft, satu biaya awal per barang, daftar draft, edit, lanjutkan, dan hapus sebelum proses.
 
+### [BUG DITEMUKAN] Edit draft yang berisi SKU baru
+
+Pesan `SKU, nama, dan satuan wajib diisi untuk barang baru.` berasal dari validasi server saat baris yang diterima tidak memiliki `part_id` dan salah satu dari `sku`, `name`, atau `unit` kosong. Untuk kasus katalog saat ini, akar penyebabnya terverifikasi: ada 3.356 barang master, form mengirim sekitar tiga field per barang (qty, biaya, `part_id`), sedangkan PHP memakai `max_input_vars = 1000`. PHP memotong input POST setelah batas itu; baris terakhir yang terpotong dapat berisi qty tanpa `part_id`, lalu keliru masuk ke validasi barang baru. Banyaknya baris juga membuat HTML dan payload Network besar/lambat.
+
+Penyebab tambahan yang tetap harus ditangani: `AccountingController::setup()` mengambil seluruh master `spare_parts` tanpa pagination, lalu Blade me-render semuanya. Draft SKU yang benar-benar belum ada di master juga belum dipulihkan karena view hanya me-render daftar master. Saat form edit dikirim, data SKU baru yang tersimpan bisa hilang atau masuk ke validasi barang baru tanpa metadata.
+
+Bedakan status batch dari kelengkapan isinya: `status = draft` hanya berarti batch belum diproses. Itu bukan bukti bahwa qty atau harga sudah diisi/tersimpan. Nilai tersimpan `quantity = 0` dan `unit_cost = null` harus ditampilkan sebagai qty nol dan biaya belum diisi. Jangan sekadar menaikkan `max_input_vars` sebagai solusi permanen; kirim hanya baris yang relevan dan cari/pilih master barang secara server-side agar jumlah input tidak tumbuh mengikuti seluruh katalog.
+
+Perbaikan saat ini: halaman hanya memuat baris draft terpilih; kandidat master dicari lewat endpoint server-side berhalaman 20 hasil dengan filter kategori, termasuk pilihan `Belum dikategorikan` untuk `category_id = null`. Mencari halaman berikutnya tidak mengganti baris draft di layar. Form merangkai baris terpilih sebagai satu field `lines_payload` JSON agar jumlah baris tidak menghabiskan `max_input_vars`; server mendekode lalu tetap memvalidasi tiap baris sebelum transaksi. SKU baru yang belum ada di master dapat ditambahkan lewat dialog dan tetap disimpan sebagai baris draft, bukan langsung dibuat menjadi master.
+
+### Semantik `Lanjutkan`: tambah barang ke batch yang sama
+
+`Lanjutkan` membuka editor untuk batch draft yang sama. Pengguna boleh menambahkan barang master yang belum ada di batch itu; saat disimpan, barang tersebut menjadi baris tambahan pada batch yang sama, bukan batch baru. Bedakan dua kasus: barang master yang belum ada di batch dikirim dengan `part_id`; SKU yang belum ada di master dikirim tanpa `part_id`, tetapi harus mengisi SKU, nama, dan satuan melalui kontrol tambah barang baru.
+
+Simpan batch saat ini mengganti seluruh `lines` dengan baris yang dikirim, bukan menambahkan payload ke daftar lama secara otomatis. Karena itu:
+
+- Form edit harus memulihkan dan mengirim ulang semua baris yang masih ada di batch, termasuk baris SKU baru (`part_id = null`), lalu menyertakan baris tambahan yang baru dipilih. Jangan sampai menambah satu barang menghilangkan baris draft lama.
+- Baris master dengan qty `0` dan biaya kosong tidak termasuk daftar baris tersimpan setelah disimpan. Tampilkan hal ini dengan jelas agar pengguna tahu baris tersebut kosong/tidak masuk batch; jangan menghapus baris draft berisi qty/biaya secara diam-diam.
+- Penambahan barang tidak membuat master barang, stok, FIFO, jurnal, mutasi, atau nomor transaksi. Barang master baru dibuat hanya pada proses batch sesuai aturan posting.
+- Tolak SKU/barang duplikat dalam batch yang sama maupun di draft aktif lain, dan tampilkan error yang menyebut konflik tersebut. Jangan diam-diam memindahkan barang dari batch lain.
+- Setelah simpan, tetap gunakan ID batch yang sama. Jika pengguna memang ingin kelompok batch terpisah, ia harus membuat draft batch baru, bukan memakai `Lanjutkan`.
+
+### Mini-brief backend dan pilihan model
+
+Alur sederhananya: route menerima POST form; `AccountingController` memvalidasi input, membedakan barang master lewat `part_id` dari SKU baru, menormalisasi semua baris, lalu dalam transaksi database membuat atau memperbarui satu `OpeningStockBatch`. Model `OpeningStockBatch` memetakan tabel `opening_stock_batches` dan meng-cast kolom JSON `lines` menjadi array PHP. Blade hanya merender data dan nama field; menyimpan draft tidak memanggil proses stok/FIFO/jurnal.
+
+Pertahankan model untuk identitas data dan relasi, serta controller untuk validasi request dan alur CRUD draft yang sederhana. Jangan memindahkan validasi form atau transaksi bisnis ke model hanya demi pola. Saat proses posting stok dibuat, pindahkan orkestrasi yang melibatkan stok, FIFO, jurnal, dan rollback ke service agar dapat diuji terpisah. JSON `lines` masih sesuai selama batch dibaca/disimpan sebagai satu kesatuan; pertimbangkan tabel/model baris terpisah hanya jika perlu query, relasi foreign key, constraint unik, atau edit baris secara independen.
+
+Aturan implementasi perbaikan:
+
+- Jangan render/kirim seluruh katalog (saat investigasi ada 3.356 master barang). Gunakan pencarian/pagination server-side untuk kandidat barang; payload simpan hanya memuat baris yang sudah ada di batch dan barang yang dipilih untuk ditambahkan.
+- Saat membuka draft, render juga semua `lines` yang tersimpan di batch, termasuk baris dengan `part_id = null`; pulihkan SKU, nama, satuan, jumlah, dan biaya/unit dari data draft.
+- Untuk baris barang baru, kirim `sku`, `name`, dan `unit` dengan nama field `lines[index][sku]`, `lines[index][name]`, dan `lines[index][unit]`. Jangan kirim `part_id` palsu atau membuat master barang hanya untuk bisa mengedit draft.
+- Pertahankan hidden `part_id` untuk baris barang yang memang sudah ada di master. Jangan sampai mengubah baris master menjadi cabang barang baru ketika draft disimpan ulang.
+- Saat batch yang sama disimpan ulang, pertahankan baris baru yang tidak diubah dan perbarui batch itu, bukan membuat batch duplikat. Tetap tampilkan nilai input lama bila validasi gagal.
+- Tambahkan tes feature yang membuka draft berisi barang baru, memastikan nilai SKU/nama/satuan/qty/biaya tampil kembali, lalu mengedit dan menyimpan batch yang sama tanpa error; pastikan master `spare_parts` tetap tidak bertambah. Tes server yang hanya menyimpan SKU baru sekali belum menguji kasus edit/reload ini.
+
 - [ ] Putuskan berdasarkan Milestone 0 apakah aman memperluas `stock_opname_drafts` atau perlu tabel khusus `opening_stock_batches`. Pilih solusi terkecil yang tidak merusak alur opname yang sudah dipakai.
 - [ ] Draft batch dapat disimpan walaupun akuntansi belum dimulai; pemrosesan tetap menunggu `accounting_settings`.
 - [ ] Setiap draft memiliki baris barang dan biaya/unit. Untuk barang yang sudah ada, simpan ID barang dan informasi stok sistem saat draft dibuat agar perubahan stok yang membuat hitungan kedaluwarsa dapat dikenali.
@@ -137,6 +174,10 @@ Tes minimum:
 
 - [ ] Simpan draft 20 barang lalu reload halaman; seluruh baris dan biaya kembali.
 - [ ] Edit draft yang sama tidak membuat draft duplikat.
+- [ ] Lanjutkan batch berisi barang A, tambahkan barang master B yang belum ada di draft, lalu pastikan batch yang sama menyimpan A dan B.
+- [ ] Lanjutkan batch dengan SKU baru, tambah/ubah baris lain, lalu pastikan SKU baru tetap ada setelah reload dan master barang belum dibuat.
+- [ ] Penambahan barang yang SKU/part-nya sudah berada di draft aktif lain ditolak dengan pesan konflik yang jelas.
+- [ ] Dengan katalog lebih dari 1.000 barang, simpan beberapa baris terpilih tanpa request terpotong oleh batas `max_input_vars` dan tanpa mengirim seluruh katalog.
 - [ ] Simpan/hapus draft tidak mengubah stok, `fifo_opening_confirmed`, mutasi, layer, jurnal, atau nomor transaksi.
 - [ ] Draft tanpa akuntansi aktif dapat dibuat tetapi belum dapat diproses.
 - [ ] User lain tidak dapat mengedit, memproses, atau menghapus draft milik user pertama.

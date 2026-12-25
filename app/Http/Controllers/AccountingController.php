@@ -3,15 +3,19 @@
 namespace App\Http\Controllers;
 
 use App\Models\AccountingSetting;
+use App\Models\Category;
 use App\Models\ChartOfAccount;
 use App\Models\InventoryCostLayer;
 use App\Models\JournalEntry;
 use App\Models\JournalLine;
 use App\Models\OperatingExpense;
+use App\Models\OpeningBalanceDraft;
+use App\Models\OpeningStockBatch;
 use App\Models\SparePart;
 use App\Models\Sale;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -195,15 +199,126 @@ class AccountingController extends Controller
         return back()->with('success', 'Draft jurnal penyesuaian dihapus.');
     }
 
-    public function setup(): View|RedirectResponse
+    public function setup(Request $request): View|RedirectResponse
     {
         if (AccountingSetting::query()->exists()) {
             return redirect()->route('accounting.index');
         }
 
+        $stockBatches = OpeningStockBatch::query()
+            ->where('user_id', $request->user()->id)
+            ->latest()
+            ->get();
+        $selectedStockBatch = null;
+        if ($request->filled('batch')) {
+            $selectedStockBatch = $stockBatches->firstWhere('id', (int) $request->query('batch'));
+            abort_unless($selectedStockBatch, 404);
+            abort_unless($selectedStockBatch->status === 'draft', 404);
+        }
+
+        $draftLines = old('lines', $selectedStockBatch?->lines ?? []);
+        $draftPartIds = collect($draftLines)
+            ->pluck('part_id')
+            ->filter()
+            ->unique()
+            ->values();
+        $draftParts = $draftPartIds->isEmpty()
+            ? collect()
+            : SparePart::query()
+                ->whereIn('id', $draftPartIds)
+                ->get(['id', 'sku', 'name', 'unit', 'stock', 'fifo_opening_confirmed'])
+                ->keyBy('id');
+
         return view('accounting.setup', [
-            'parts' => SparePart::query()->where('stock', '>', 0)->orderBy('name')->get(['id', 'sku', 'name', 'stock']),
+            'openingDraft' => OpeningBalanceDraft::query()->find(1),
+            'stockBatches' => $stockBatches,
+            'selectedStockBatch' => $selectedStockBatch,
+            'draftLines' => $draftLines,
+            'draftParts' => $draftParts,
+            'stockCategories' => Category::query()->orderBy('name')->get(['id', 'name']),
         ]);
+    }
+
+    public function searchOpeningStockParts(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q'));
+        $category = (string) $request->query('category', 'all');
+        if ($category !== 'all' && $category !== 'uncategorized') {
+            if (! ctype_digit($category) || ! Category::query()->whereKey((int) $category)->exists()) {
+                return response()->json(['message' => 'Kategori tidak valid.'], 422);
+            }
+        }
+
+        if (mb_strlen($term) < 2 && $category === 'all') {
+            return response()->json(['data' => [], 'current_page' => 1, 'last_page' => 1]);
+        }
+
+        $parts = SparePart::query()
+            ->with('category:id,name')
+            ->when($category === 'uncategorized', fn ($query) => $query->whereNull('category_id'))
+            ->when(ctype_digit($category), fn ($query) => $query->where('category_id', (int) $category))
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->where('sku', 'like', "%{$term}%")
+                ->orWhere('name', 'like', "%{$term}%")))
+            ->orderBy('name')
+            ->orderBy('id')
+            ->paginate(20);
+
+        return response()->json([
+            'data' => $parts->getCollection()->map(fn (SparePart $part) => [
+                'id' => $part->id,
+                'sku' => $part->sku,
+                'name' => $part->name,
+                'unit' => $part->unit,
+                'stock' => $part->stock,
+                'category' => $part->category?->name,
+            ])->values(),
+            'current_page' => $parts->currentPage(),
+            'last_page' => $parts->lastPage(),
+        ]);
+    }
+
+    public function storeOpeningBalanceDraft(Request $request): RedirectResponse
+    {
+        if (AccountingSetting::query()->exists() || JournalEntry::query()->exists()) {
+            throw ValidationException::withMessages([
+                'accounting' => 'Saldo awal hanya dapat disimpan sebelum pembukuan dimulai.',
+            ]);
+        }
+
+        $data = $request->validate([
+            'start_date' => ['required', 'date', 'before_or_equal:today'],
+            'cash' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'bank' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'receivables' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+            'payables' => ['required', 'numeric', 'min:0', 'max:999999999999.99'],
+        ]);
+
+        DB::transaction(function () use ($request, $data): void {
+            if (AccountingSetting::query()->lockForUpdate()->exists() || JournalEntry::query()->exists()) {
+                throw ValidationException::withMessages([
+                    'accounting' => 'Saldo awal hanya dapat disimpan sebelum pembukuan dimulai.',
+                ]);
+            }
+
+            OpeningBalanceDraft::query()->updateOrCreate(
+                ['id' => 1],
+                [
+                    'id' => 1,
+                    'user_id' => $request->user()->id,
+                    'status' => 'draft',
+                    'start_date' => $data['start_date'],
+                    'cash' => $data['cash'],
+                    'bank' => $data['bank'],
+                    'receivables' => $data['receivables'],
+                    'payables' => $data['payables'],
+                    'posted_at' => null,
+                    'posted_by' => null,
+                ],
+            );
+        });
+
+        return redirect()->route('accounting.setup')->with('success', 'Draft saldo awal berhasil disimpan.');
     }
 
     public function storeOpeningBalances(Request $request): RedirectResponse
@@ -632,6 +747,171 @@ class AccountingController extends Controller
             ],
             'initialized' => AccountingSetting::query()->exists(),
         ]);
+    }
+
+    public function storeOpeningStockBatch(Request $request): RedirectResponse
+    {
+        if ($request->exists('lines_payload')) {
+            $lines = json_decode((string) $request->input('lines_payload'), true);
+            if (! is_array($lines) || ! array_is_list($lines)) {
+                throw ValidationException::withMessages(['lines' => 'Data baris batch tidak terbaca. Muat ulang draft lalu coba simpan kembali.']);
+            }
+            $request->merge(['lines' => $lines]);
+        }
+
+        $data = $request->validate([
+            'batch_id' => ['nullable', 'integer'],
+            'notes' => ['nullable', 'string', 'max:255'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
+            'lines.*.sku' => ['nullable', 'string', 'max:80'],
+            'lines.*.name' => ['nullable', 'string', 'max:160'],
+            'lines.*.unit' => ['nullable', 'string', 'max:24'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'lines.*.unit_cost' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+        ]);
+
+        $normalized = [];
+        $seenPartIds = [];
+        $seenSkus = [];
+
+        foreach (array_values($data['lines']) as $line) {
+            $quantity = (int) $line['quantity'];
+            $unitCost = $line['unit_cost'] ?? null;
+
+            if (! empty($line['part_id']) && $quantity === 0 && ($unitCost === null || $unitCost === '')) {
+                continue;
+            }
+
+            if (! empty($line['part_id'])) {
+                $partId = (int) $line['part_id'];
+                if (isset($seenPartIds[$partId])) {
+                    throw ValidationException::withMessages(['lines' => 'Satu barang tidak boleh muncul lebih dari satu kali dalam satu draft batch.']);
+                }
+                $seenPartIds[$partId] = true;
+
+                $part = SparePart::query()->findOrFail($partId);
+                $skuKey = mb_strtolower(trim($part->sku));
+                if (isset($seenSkus[$skuKey])) {
+                    throw ValidationException::withMessages(['lines' => 'SKU yang sama tidak boleh muncul lebih dari satu kali dalam satu draft batch.']);
+                }
+                $seenSkus[$skuKey] = true;
+
+                if ($quantity > 0 && (! is_numeric($unitCost) || (float) $unitCost <= 0)) {
+                    throw ValidationException::withMessages(['lines' => "Harga pokok {$part->name} wajib lebih dari nol untuk jumlah stok positif."]);
+                }
+
+                $normalized[] = [
+                    'part_id' => $partId,
+                    'sku' => $part->sku,
+                    'name' => $part->name,
+                    'unit' => $part->unit,
+                    'quantity' => $quantity,
+                    'unit_cost' => $quantity > 0 ? $unitCost : null,
+                    'system_stock_snapshot' => (int) $part->stock,
+                    'fifo_opening_confirmed' => (bool) $part->fifo_opening_confirmed,
+                ];
+            } else {
+                $sku = trim((string) ($line['sku'] ?? ''));
+                $name = trim((string) ($line['name'] ?? ''));
+                $unit = trim((string) ($line['unit'] ?? ''));
+                if ($sku === '' || $name === '' || $unit === '') {
+                    throw ValidationException::withMessages(['lines' => 'SKU, nama, dan satuan wajib diisi untuk barang baru.']);
+                }
+
+                $skuKey = mb_strtolower($sku);
+                if (isset($seenSkus[$skuKey])) {
+                    throw ValidationException::withMessages(['lines' => 'SKU yang sama tidak boleh muncul lebih dari satu kali dalam satu draft batch.']);
+                }
+                if (SparePart::query()->whereRaw('LOWER(sku) = ?', [$skuKey])->exists()) {
+                    throw ValidationException::withMessages(['lines' => 'SKU ini sudah ada di master barang. Cari dan pilih barang master tersebut.']);
+                }
+                $seenSkus[$skuKey] = true;
+
+                if ($quantity > 0 && (! is_numeric($unitCost) || (float) $unitCost <= 0)) {
+                    throw ValidationException::withMessages(['lines' => "Harga pokok SKU {$sku} wajib lebih dari nol untuk jumlah stok positif."]);
+                }
+
+                $normalized[] = [
+                    'part_id' => null,
+                    'sku' => $sku,
+                    'name' => $name,
+                    'unit' => $unit,
+                    'quantity' => $quantity,
+                    'unit_cost' => $quantity > 0 ? $unitCost : null,
+                    'system_stock_snapshot' => 0,
+                    'fifo_opening_confirmed' => false,
+                ];
+            }
+        }
+
+        DB::transaction(function () use ($request, $data, $normalized): void {
+            $batch = null;
+            if (! empty($data['batch_id'])) {
+                $batch = OpeningStockBatch::query()
+                    ->where('user_id', $request->user()->id)
+                    ->where('status', 'draft')
+                    ->lockForUpdate()
+                    ->findOrFail((int) $data['batch_id']);
+            }
+
+            $currentPartIds = [];
+            $currentSkus = [];
+            foreach ($normalized as $line) {
+                if (! empty($line['part_id'])) {
+                    $currentPartIds[] = (int) $line['part_id'];
+                }
+                $currentSkus[] = mb_strtolower((string) $line['sku']);
+            }
+
+            $activeBatches = OpeningStockBatch::query()
+                ->where('status', 'draft')
+                ->where('id', '!=', $batch?->id ?? 0)
+                ->lockForUpdate()
+                ->get(['id', 'lines']);
+
+            foreach ($activeBatches as $activeBatch) {
+                foreach ((array) $activeBatch->lines as $activeLine) {
+                    if (! empty($activeLine['part_id']) && in_array((int) $activeLine['part_id'], $currentPartIds, true)) {
+                        throw ValidationException::withMessages(['lines' => 'Barang yang sama sudah ada pada draft batch aktif lain.']);
+                    }
+                    if (isset($activeLine['sku']) && in_array(mb_strtolower((string) $activeLine['sku']), $currentSkus, true)) {
+                        throw ValidationException::withMessages(['lines' => 'SKU yang sama sudah ada pada draft batch aktif lain.']);
+                    }
+                }
+            }
+
+            $payload = [
+                'status' => 'draft',
+                'lines' => $normalized,
+                'notes' => $data['notes'] ?? null,
+            ];
+
+            if ($batch) {
+                $batch->update($payload);
+            } else {
+                OpeningStockBatch::query()->create([
+                    ...$payload,
+                    'user_id' => $request->user()->id,
+                ]);
+            }
+        });
+
+        return redirect()->route('accounting.setup')->with('success', 'Draft batch stok berhasil disimpan.');
+    }
+
+    public function destroyOpeningStockBatch(Request $request, OpeningStockBatch $batch): RedirectResponse
+    {
+        DB::transaction(function () use ($request, $batch): void {
+            OpeningStockBatch::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', 'draft')
+                ->lockForUpdate()
+                ->findOrFail($batch->id)
+                ->delete();
+        });
+
+        return redirect()->route('accounting.setup')->with('success', 'Draft batch stok berhasil dihapus.');
     }
 
     private function balances(?string $from, string $to, bool $range): array
