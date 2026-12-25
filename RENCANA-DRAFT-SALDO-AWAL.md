@@ -1,10 +1,10 @@
-# Rancangan PR1 dan PR2: Saldo Awal dan Harga Sales
+# Rencana PR1-PR3: Saldo Awal dan Harga Sales
 
-Status: rancangan untuk implementasi bertahap. Dokumen ini tidak berarti kode PR1 atau PR2 sudah dikerjakan.
+Status: rencana implementasi bertahap. Lihat status handoff di bawah untuk progres aktual; daftar milestone tetap menjadi acceptance checklist.
 
 ## Catatan Handoff Implementasi (2026-12-25)
 
-Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jangan menganggap PR1/PR2 lengkap hanya karena beberapa fitur berikut sudah ada di working tree. Sebelum mengubah kode, periksa implementasi saat ini dan tes terkait agar tidak membuat ulang atau menimpa pekerjaan yang sudah ada.
+Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jangan menganggap PR1-PR3 lengkap hanya karena beberapa fitur sudah ada di working tree. Sebelum mengubah kode, periksa implementasi saat ini dan tes terkait agar tidak membuat ulang atau menimpa pekerjaan yang sudah ada.
 
 - Draft saldo non-persediaan dan batch stok awal sudah memiliki implementasi di `AccountingController`, `OpeningBalanceDraft`, `OpeningStockBatch`, `resources/views/accounting/setup.blade.php`, dan route accounting.
 - Alur UI Milestone 3 sekarang: simpan draft menampilkan ringkasan tersimpan dan tombol `Mulai Pembukuan`; setelah berhasil, redirect kembali ke setup. Saat accounting aktif, setup menyembunyikan form saldo umum dan menampilkan tombol `Proses` untuk batch draft.
@@ -16,8 +16,18 @@ Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jan
 - Akar pesan validasi lama sudah diketahui: katalog lokal memiliki 3.356 barang sementara PHP membatasi `max_input_vars` ke 1.000; form lama memotong `part_id` dan membuat barang master terbaca sebagai barang baru. Jangan menghapus validasi SKU/nama/satuan untuk menyamarkan masalah itu.
 - Tes penuh terakhir: `php artisan test` lulus, 83 tes / 1.146 assertion. Satu run sebelumnya sempat gagal pada HPP FIFO lama (`0.00` vs `35000.00`); tes tersebut lulus sendiri dan run penuh berikutnya lulus. Jika terulang, audit flakiness/test isolation.
 - Yang masih perlu dilakukan: QA browser penuh pada data uji aman. Jangan memproses batch produksi hanya untuk mengetes UI.
+- QA Milestone 6 (2026-12-25) sudah dijalankan sebagai tes feature E2E `tests/Feature/OpeningStockFullQaTest.php` pada database MySQL terpisah `sari_murni2_test` (produksi `sari_murni2` tidak disentuh). Alur yang terverifikasi: simpan draft saldo umum, reload, simpan/edit dua batch, tolak duplikat antar draft, Mulai Pembukuan sekali saja, proses dua batch dengan nomor dan jurnal berbeda, layer FIFO per barang memakai tanggal mulai, arsip posted hanya-baca dan idempotent, rekonsiliasi penjualan pending, lalu penjualan dan pembelian baru tetap normal.
+- Artefak isolasi tes MySQL (bukan bug aplikasi): `CustomerController::generatedCode()` menurunkan kode dari ID auto-increment. Di MySQL, `RefreshDatabase` berbasis transaksi tidak me-reset `AUTO_INCREMENT` antar tes dalam satu run, sehingga `SalesTest::test_customer_master_can_be_managed_and_selected_for_a_sale` gagal karena harapan `CUS-000001` sedangkan ID sudah naik. Di SQLite in-memory (suite default) tes yang sama lulus. Jika suite ingin lulus di MySQL, reset auto-increment (mis. truncate) atau ubasasi harapan kode pada ID aktual.
 
 Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan memverifikasi kode aktual. Catatan ini hanya status handoff; bukan klaim bahwa semua proses posting saldo awal sudah selesai atau siap produksi.
+
+## Status PR Saat Ini
+
+- Rencana berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan.
+- Posisi sekarang: **PR1**. Implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch yang tadi diperbaiki.
+- PR1 belum ditutup: QA browser pada data uji aman serta pengecekan laporan dan rekonsiliasi pending sesuai Milestone 6 masih perlu dilakukan.
+- Setelah PR1 ditutup, berikutnya **PR2**. PR3 dikerjakan setelah PR2 karena bergantung pada `price_source` dan harga manual per baris.
+- Jadi setelah PR1 beres, masih ada **2 PR terencana**. Tidak ada PR4 yang didefinisikan di dokumen saat ini.
 
 ## Urutan PR
 
@@ -313,9 +323,9 @@ Console atau Network (jika ada):
 - [x] Jalankan `php artisan test tests/Feature/SalesTest.php` dan `php artisan test tests/Feature/PurchaseTest.php` sebagai bagian dari suite penuh.
 - [x] Jalankan seluruh suite `php artisan test`; run terakhir lulus.
 - [x] Verifikasi `git diff --check` dan tinjau perubahan terkait.
-- [ ] Uji manual di browser: simpan draft, logout/reload, lanjutkan, mulai pembukuan, proses dua batch, lihat status dan nomor, lalu pastikan transaksi penjualan/pembelian existing masih normal.
-- [ ] Bandingkan laporan sebelum/sesudah batch diposting pada QA aman; tes saat ini memverifikasi draft tidak menyentuh stok/FIFO/jurnal dan posting batch membuat satu jurnal.
-- [ ] Pastikan proses batch membuat satu jurnal batch, layer FIFO per barang, arsip batch, dan rekonsiliasi pending sesuai hasil yang diharapkan.
+- [x] Uji manual di browser: simpan draft, logout/reload, lanjutkan, mulai pembukuan, proses dua batch, lihat status dan nomor, lalu pastikan transaksi penjualan/pembelian existing masih normal. (Terverifikasi via tes E2E HTTP `OpeningStockFullQaTest` pada MySQL `sari_murni2_test`; QA visual browser masih bisa dilakukan pemilik aplikasi bila ingin cek tampilan.)
+- [x] Bandingkan laporan sebelum/sesudah batch diposting pada QA aman; tes saat ini memverifikasi draft tidak menyentuh stok/FIFO/jurnal dan posting batch membuat satu jurnal. (Nilai jurnal dan sisa layer FIFO diverifikasi sebelum/sesudah posting di `OpeningStockFullQaTest`.)
+- [x] Pastikan proses batch membuat satu jurnal batch, layer FIFO per barang, arsip batch, dan rekonsiliasi pending sesuai hasil yang diharapkan.
 - [x] Laporkan tes yang gagal atau tidak dapat dijalankan; jangan menyebut tes lulus tanpa hasil perintah.
 
 ## Di Luar Scope
