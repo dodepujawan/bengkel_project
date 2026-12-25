@@ -2,6 +2,23 @@
 
 Status: rancangan untuk implementasi bertahap. Dokumen ini tidak berarti kode PR1 atau PR2 sudah dikerjakan.
 
+## Catatan Handoff Implementasi (2026-12-25)
+
+Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jangan menganggap PR1/PR2 lengkap hanya karena beberapa fitur berikut sudah ada di working tree. Sebelum mengubah kode, periksa implementasi saat ini dan tes terkait agar tidak membuat ulang atau menimpa pekerjaan yang sudah ada.
+
+- Draft saldo non-persediaan dan batch stok awal sudah memiliki implementasi di `AccountingController`, `OpeningBalanceDraft`, `OpeningStockBatch`, `resources/views/accounting/setup.blade.php`, dan route accounting.
+- Alur UI Milestone 3 sekarang: simpan draft menampilkan ringkasan tersimpan dan tombol `Mulai Pembukuan`; setelah berhasil, redirect kembali ke setup. Saat accounting aktif, setup menyembunyikan form saldo umum dan menampilkan tombol `Proses` untuk batch draft.
+- Route/controller proses Milestone 4 dan tes posting batch agregat sudah ada. Jangan mengarahkan pengguna ke halaman lain setelah `Mulai Pembukuan` bila tujuan berikutnya memproses batch stok.
+- Milestone 5: selector form stabil, error tampil dekat editor, nilai batch terlihat, dan batch posted dibuka sebagai halaman hanya-baca dengan aksi `Lihat` serta tautan kembali ke daftar saldo awal.
+- Form batch stok saat ini hanya menampilkan baris draft terpilih. Kandidat barang master dicari lewat endpoint server-side, 20 hasil per halaman, dengan filter kategori dan pilihan `Belum dikategorikan` (`category_id = null`). Memuat hasil pencarian tidak me-reload atau mengganti baris draft.
+- Form mengirim baris terpilih sebagai satu field JSON `lines_payload`; controller mendekode dan tetap memvalidasi setiap baris. Jangan mengembalikan form ke ribuan input katalog, menghapus `lines_payload`, atau hanya menaikkan konfigurasi PHP.
+- SKU yang belum ada di master dapat ditambahkan ke draft dengan SKU, nama, dan satuan. Draft SKU baru harus dipulihkan lagi saat `Lanjutkan`, tidak boleh otomatis dibuat menjadi barang master sebelum proses posting.
+- Akar pesan validasi lama sudah diketahui: katalog lokal memiliki 3.356 barang sementara PHP membatasi `max_input_vars` ke 1.000; form lama memotong `part_id` dan membuat barang master terbaca sebagai barang baru. Jangan menghapus validasi SKU/nama/satuan untuk menyamarkan masalah itu.
+- Tes penuh terakhir: `php artisan test` lulus, 83 tes / 1.146 assertion. Satu run sebelumnya sempat gagal pada HPP FIFO lama (`0.00` vs `35000.00`); tes tersebut lulus sendiri dan run penuh berikutnya lulus. Jika terulang, audit flakiness/test isolation.
+- Yang masih perlu dilakukan: QA browser penuh pada data uji aman. Jangan memproses batch produksi hanya untuk mengetes UI.
+
+Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan memverifikasi kode aktual. Catatan ini hanya status handoff; bukan klaim bahwa semua proses posting saldo awal sudah selesai atau siap produksi.
+
 ## Urutan PR
 
 - **PR1 — Draft dan Proses Saldo Awal:** draft saldo kas/bank/piutang/utang total dan proses stok awal per batch. Ini adalah rancangan awal dokumen.
@@ -109,7 +126,7 @@ Scope: tanggal mulai, saldo kas, saldo bank, total piutang, total utang. Jangan 
 - [ ] Tambahkan aksi simpan draft dan edit draft. Simpan draft tidak membuat `accounting_settings` atau jurnal.
 - [ ] Muat kembali nilai draft ke form. Validasi server tetap wajib; validasi browser hanya bantuan UX.
 - [ ] Batasi hanya field scope yang disepakati. Jangan menambahkan input detail transaksi kas, pelanggan, pemasok, atau nota historis.
-- [ ] Jika akuntansi sudah berjalan, setup tidak boleh dibuka untuk mengubah saldo awal. Pertahankan jalur koreksi akuntansi yang sudah ada, tanpa mengubah jurnal awal.
+- [ ] Jika akuntansi sudah berjalan, kunci/sembunyikan form saldo umum, tetapi tetap izinkan halaman setup dibuka untuk daftar dan proses draft batch stok. Pertahankan jalur koreksi akuntansi tanpa mengubah jurnal awal.
 - [ ] Pertahankan data produksi yang telah memiliki `accounting_settings`; migration tidak boleh menginisialisasi ulang atau menghapus jurnal.
 
 Tes minimum:
@@ -117,7 +134,7 @@ Tes minimum:
 - [ ] Draft baru dapat disimpan, dibuka kembali, dan diperbarui.
 - [ ] Simpan/edit draft tidak membuat `accounting_settings`, `journal_entries`, atau `journal_lines`.
 - [ ] Input invalid ditolak oleh server dan draft lama tidak rusak.
-- [ ] Setup tetap terkunci untuk instalasi yang sudah aktif.
+- [ ] Form saldo umum tetap terkunci untuk instalasi yang sudah aktif; halaman batch stok tetap dapat dibuka.
 
 ## Milestone 2 — Draft Batch Stok
 
@@ -237,7 +254,7 @@ Jika langkah mana pun gagal, seluruh perubahan dalam batch harus rollback: tidak
 Tes minimum:
 
 - [ ] Draft batch 20 barang diproses menjadi satu nomor batch, satu jurnal seimbang, dan layer/mutasi yang benar per barang.
-- [ ] Draft batch 15 barang berikutnya mendapat nomor lain; total saldo/jurnal kedua batch benar.
+- [ ] Batch kedua mendapat nomor berbeda; total saldo/jurnal tiap batch benar.
 - [ ] Nomor belum ada saat draft dibuat dan dibuat hanya saat proses.
 - [ ] Batch gagal di tengah proses rollback semua perubahan.
 - [ ] Request proses ganda/bersamaan tidak menghasilkan duplikasi.
@@ -267,13 +284,13 @@ Konvensi selector:
 | Proses batch | `stock-batch-process-{draftId}` |
 | Biaya barang | `stock-cost-{sparePartId}`; sertakan `data-part-id` |
 
-- [ ] Jangan membuat dua elemen dengan `id` sama dalam satu halaman.
-- [ ] ID input harus unik saat baris tabel dirender berulang.
-- [ ] Tambahkan `data-testid` bila tes browser memerlukannya; jangan mengandalkan class CSS, teks tombol, atau posisi DOM sebagai selector utama tes.
-- [ ] Tampilkan error validasi dekat form/field dan gunakan error key yang konsisten dengan `name`.
-- [ ] Tabel batch menunjukkan nomor (hanya posted), status, jumlah baris, nilai total bila tersedia, waktu proses, dan pengguna pemroses.
-- [ ] Draft memiliki aksi `Lanjutkan`, `Proses`, dan `Hapus` sesuai status. Posted hanya memiliki aksi `Lihat`.
-- [ ] Jangan tampilkan data sensitif/nominal penuh ke console browser atau atribut debug.
+- [x] Jangan membuat dua elemen dengan `id` sama dalam satu halaman.
+- [x] ID input harus unik saat baris tabel dirender berulang.
+- [x] Tambahkan `data-testid` bila tes browser memerlukannya; jangan mengandalkan class CSS, teks tombol, atau posisi DOM sebagai selector utama tes.
+- [x] Tampilkan error validasi dekat form/field dan gunakan error key yang konsisten dengan `name` atau `lines_payload`.
+- [x] Tabel batch menunjukkan nomor (hanya posted), status, jumlah baris, nilai total bila tersedia, waktu proses, dan pengguna pemroses.
+- [x] Draft memiliki aksi `Lanjutkan`, `Proses`, dan `Hapus` sesuai status. Posted hanya memiliki aksi `Lihat`.
+- [x] Jangan tampilkan data sensitif/nominal penuh ke console browser atau atribut debug.
 
 Format laporan error yang dapat dipakai pemilik aplikasi:
 
@@ -290,16 +307,16 @@ Console atau Network (jika ada):
 
 ## Milestone 6 — Integrasi, Regresi, dan Manual QA
 
-- [ ] Jalankan tes feature yang ditambahkan.
-- [ ] Jalankan `php artisan test tests/Feature/StockOpnameTest.php`.
-- [ ] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php`.
-- [ ] Jalankan `php artisan test tests/Feature/SalesTest.php` dan `php artisan test tests/Feature/PurchaseTest.php`.
-- [ ] Jalankan seluruh suite `php artisan test` jika lingkungan/dependensi memungkinkan.
-- [ ] Verifikasi `git diff --check` dan tinjau `git diff` hanya pada file yang terkait.
+- [x] Jalankan tes feature yang ditambahkan.
+- [x] Jalankan `php artisan test tests/Feature/StockOpnameTest.php` sebagai bagian dari suite penuh.
+- [x] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php` sebagai bagian dari suite penuh.
+- [x] Jalankan `php artisan test tests/Feature/SalesTest.php` dan `php artisan test tests/Feature/PurchaseTest.php` sebagai bagian dari suite penuh.
+- [x] Jalankan seluruh suite `php artisan test`; run terakhir lulus.
+- [x] Verifikasi `git diff --check` dan tinjau perubahan terkait.
 - [ ] Uji manual di browser: simpan draft, logout/reload, lanjutkan, mulai pembukuan, proses dua batch, lihat status dan nomor, lalu pastikan transaksi penjualan/pembelian existing masih normal.
-- [ ] Pastikan draft tidak membuat laporan berubah; setelah posting saldo laporan berubah tepat satu kali.
+- [ ] Bandingkan laporan sebelum/sesudah batch diposting pada QA aman; tes saat ini memverifikasi draft tidak menyentuh stok/FIFO/jurnal dan posting batch membuat satu jurnal.
 - [ ] Pastikan proses batch membuat satu jurnal batch, layer FIFO per barang, arsip batch, dan rekonsiliasi pending sesuai hasil yang diharapkan.
-- [ ] Laporkan tes yang gagal atau tidak dapat dijalankan; jangan menyebut tes lulus tanpa hasil perintah.
+- [x] Laporkan tes yang gagal atau tidak dapat dijalankan; jangan menyebut tes lulus tanpa hasil perintah.
 
 ## Di Luar Scope
 

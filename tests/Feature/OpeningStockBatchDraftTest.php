@@ -6,7 +6,12 @@ use App\Models\OpeningStockBatch;
 use App\Models\Category;
 use App\Models\SparePart;
 use App\Models\User;
+use App\Models\AccountingSetting;
+use App\Models\InventoryCostLayer;
+use App\Models\JournalEntry;
+use App\Models\StockMovement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class OpeningStockBatchDraftTest extends TestCase
@@ -212,7 +217,10 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->get(route('accounting.setup', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('value="5"', false)
-            ->assertSee('value="5500"', false);
+            ->assertSee('value="5500"', false)
+            ->assertSee('id="stock-quantity-'.$part->id.'"', false)
+            ->assertSee('id="stock-cost-'.$part->id.'"', false)
+            ->assertSee('data-part-id="'.$part->id.'"', false);
 
         $this->post(route('accounting.opening-stock-batches.store'), [
             'batch_id' => $draft->id,
@@ -408,5 +416,231 @@ class OpeningStockBatchDraftTest extends TestCase
             ->assertSessionHasErrors('lines');
 
         $this->assertSame('KEEP-ME', $draft->fresh()->lines[0]['sku']);
+    }
+
+    public function test_existing_stock_batch_posts_one_aggregate_journal_and_archive(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->subDay()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+
+        $part = SparePart::create([
+            'sku' => 'POST-BATCH-1',
+            'name' => 'Barang batch posting',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 0,
+            'selling_price' => 0,
+        ]);
+
+        $draft = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'lines' => [[
+                'part_id' => $part->id,
+                'sku' => $part->sku,
+                'name' => $part->name,
+                'unit' => $part->unit,
+                'quantity' => 3,
+                'unit_cost' => 10000,
+                'system_stock_snapshot' => 0,
+                'fifo_opening_confirmed' => false,
+            ]],
+        ]);
+
+        $this->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertRedirect(route('accounting.setup'))
+            ->assertSessionHasNoErrors();
+
+        $draft->refresh();
+        $this->assertSame('posted', $draft->status);
+        $this->assertNotNull($draft->transaction_number);
+        $this->assertNotNull($draft->posted_at);
+        $this->assertSame($this->user->id, $draft->posted_by);
+        $this->assertSame(3, $part->fresh()->stock);
+        $this->assertTrue($part->fresh()->fifo_opening_confirmed);
+        $this->assertSame(1, StockMovement::where('spare_part_id', $part->id)->count());
+        $this->assertSame(1, InventoryCostLayer::where('spare_part_id', $part->id)->count());
+        $this->assertDatabaseHas('inventory_cost_layers', [
+            'spare_part_id' => $part->id,
+            'source_type' => 'staged_opening_batch',
+            'quantity_received' => 3,
+            'value_remaining' => '30000.00',
+        ]);
+
+        $entry = JournalEntry::query()
+            ->where('source_type', 'opening_stock_batch')
+            ->with('lines.account')
+            ->firstOrFail();
+        $this->assertSame($draft->transaction_number, $entry->reference);
+        $this->assertSame((int) $draft->id, $entry->source_id);
+        $this->assertSame('30000.00', $entry->lines->firstWhere('account.code', '12000000')->debit);
+        $this->assertSame('30000.00', $entry->lines->firstWhere('account.code', '39000000')->credit);
+        $this->assertCount(2, $entry->lines);
+
+        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+            ->assertOk()
+            ->assertSee('Melihat arsip batch #'.$draft->id)
+            ->assertSee('POST-BATCH-1')
+            ->assertSee('Sudah diproses')
+            ->assertSee('Rp 30.000,00')
+            ->assertSee('id="stock-batch-back"', false)
+            ->assertSee('Kembali ke Saldo Awal')
+            ->assertDontSee('id="stock-batch-save-draft"', false)
+            ->assertDontSee('data-remove-line', false)
+            ->assertSee('>Lihat</a>', false);
+
+        $this->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertNotFound();
+        $this->assertSame(3, $part->fresh()->stock);
+        $this->assertSame(1, JournalEntry::where('source_type', 'opening_stock_batch')->count());
+    }
+
+    public function test_new_sku_batch_creates_master_stock_layer_and_movement_only_at_process(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->subDay()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+
+        $draft = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'lines' => [[
+                'part_id' => null,
+                'sku' => 'NEW-POST-BATCH',
+                'name' => 'Barang baru diproses',
+                'unit' => 'pcs',
+                'quantity' => 4,
+                'unit_cost' => 12500,
+                'system_stock_snapshot' => 0,
+                'fifo_opening_confirmed' => false,
+            ]],
+        ]);
+
+        $this->assertDatabaseMissing('spare_parts', ['sku' => 'NEW-POST-BATCH']);
+        $this->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertRedirect(route('accounting.setup'))
+            ->assertSessionHasNoErrors();
+
+        $part = SparePart::where('sku', 'NEW-POST-BATCH')->firstOrFail();
+        $this->assertSame(4, $part->stock);
+        $this->assertTrue($part->fifo_opening_confirmed);
+        $this->assertSame(1, StockMovement::where('spare_part_id', $part->id)->count());
+        $this->assertDatabaseHas('inventory_cost_layers', [
+            'spare_part_id' => $part->id,
+            'quantity_received' => 4,
+            'value_remaining' => '50000.00',
+        ]);
+        $this->assertDatabaseHas('opening_stock_batches', [
+            'id' => $draft->id,
+            'status' => 'posted',
+        ]);
+
+        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+            ->assertOk()
+            ->assertSee('NEW-POST-BATCH')
+            ->assertSee('Barang baru diproses')
+            ->assertSee('>Lihat</a>', false)
+            ->assertDontSee('id="stock-sku-new-', false);
+    }
+
+    public function test_multiple_stock_batches_receive_distinct_numbers_and_journals(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->subDay()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+
+        $parts = collect([
+            ['sku' => 'SEQUENCE-1', 'name' => 'Barang sequence satu', 'quantity' => 2, 'unit_cost' => 10000],
+            ['sku' => 'SEQUENCE-2', 'name' => 'Barang sequence dua', 'quantity' => 3, 'unit_cost' => 15000],
+        ])->map(function (array $item): OpeningStockBatch {
+            $part = SparePart::create([
+                'sku' => $item['sku'],
+                'name' => $item['name'],
+                'unit' => 'pcs',
+                'stock' => 0,
+                'minimum_stock' => 0,
+                'purchase_price' => 0,
+                'selling_price' => 0,
+            ]);
+
+            return OpeningStockBatch::create([
+                'user_id' => $this->user->id,
+                'status' => 'draft',
+                'lines' => [[
+                    'part_id' => $part->id,
+                    'sku' => $part->sku,
+                    'name' => $part->name,
+                    'unit' => $part->unit,
+                    'quantity' => $item['quantity'],
+                    'unit_cost' => $item['unit_cost'],
+                    'system_stock_snapshot' => 0,
+                    'fifo_opening_confirmed' => false,
+                ]],
+            ]);
+        });
+
+        foreach ($parts as $batch) {
+            $this->post(route('accounting.opening-stock-batches.process', $batch))
+                ->assertRedirect(route('accounting.setup'))
+                ->assertSessionHasNoErrors();
+        }
+
+        $postedBatches = OpeningStockBatch::query()->where('status', 'posted')->orderBy('id')->get();
+        $this->assertCount(2, $postedBatches);
+        $this->assertNotSame($postedBatches[0]->transaction_number, $postedBatches[1]->transaction_number);
+        $this->assertSame(2, JournalEntry::query()->where('source_type', 'opening_stock_batch')->count());
+        $this->assertSame(2, (int) DB::table('opening_stock_batch_sequences')->where('year', (int) now()->format('Y'))->value('last_number'));
+    }
+
+    public function test_process_rejects_snapshot_change_and_below_system_stock_without_changes(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+
+        $part = SparePart::create([
+            'sku' => 'SNAPSHOT-GUARD',
+            'name' => 'Snapshot berubah',
+            'unit' => 'pcs',
+            'stock' => 2,
+            'minimum_stock' => 0,
+            'purchase_price' => 0,
+            'selling_price' => 0,
+        ]);
+        $draft = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'lines' => [['part_id' => $part->id, 'sku' => $part->sku, 'name' => $part->name, 'unit' => $part->unit, 'quantity' => 3, 'unit_cost' => 5000, 'system_stock_snapshot' => 2, 'fifo_opening_confirmed' => false]],
+        ]);
+
+        $part->update(['stock' => 4]);
+        $this->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertSessionHasErrors('lines');
+        $this->assertSame(4, $part->fresh()->stock);
+        $this->assertFalse($part->fresh()->fifo_opening_confirmed);
+        $this->assertDatabaseCount('inventory_cost_layers', 0);
+        $this->assertDatabaseCount('journal_entries', 0);
+
+        $part->update(['stock' => 2]);
+        $draft->update(['lines' => [['part_id' => $part->id, 'sku' => $part->sku, 'name' => $part->name, 'unit' => $part->unit, 'quantity' => 1, 'unit_cost' => 5000, 'system_stock_snapshot' => 2, 'fifo_opening_confirmed' => false]]]);
+        $this->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertSessionHasErrors('lines');
+        $this->assertSame(2, $part->fresh()->stock);
+        $this->assertFalse($part->fresh()->fifo_opening_confirmed);
+        $this->assertDatabaseCount('inventory_cost_layers', 0);
     }
 }

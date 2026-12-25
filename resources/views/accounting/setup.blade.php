@@ -11,7 +11,7 @@
     </style>
     <style>@media(min-width:781px){.accounting-sidebar{height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50645b transparent}}</style>
     <style>
-        .stock-search{display:grid;gap:8px;margin:14px 0}.stock-search input,.stock-search select,.new-sku-fields input{height:38px;padding:7px;border:1px solid #dfe6e0;border-radius:5px}.stock-search-filters{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(240px,1.3fr);gap:8px}.stock-search-results{display:grid;gap:6px}.stock-search-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px;border:1px solid #e4e9e5;border-radius:5px}.stock-search-result button,.remove-line{border:1px solid #dfe6e0;background:#fff;border-radius:5px;padding:6px 9px;cursor:pointer}.stock-search-result button:disabled{color:#75817c}.new-sku-dialog{width:min(460px,calc(100% - 24px));border:1px solid #dfe6e0;border-radius:8px;padding:18px}.new-sku-dialog::backdrop{background:#17252288}.new-sku-fields{display:grid;gap:10px;margin:14px 0}.new-sku-actions{display:flex;justify-content:flex-end;gap:8px}.line-fields{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:5px}.line-fields input{width:100%;height:34px;padding:5px;border:1px solid #dfe6e0;border-radius:4px}.line-actions{display:flex;align-items:center;gap:6px}.small-help{font-size:12px;color:#75817c}
+        .stock-search{display:grid;gap:8px;margin:14px 0}.stock-search input,.stock-search select,.new-sku-fields input{height:38px;padding:7px;border:1px solid #dfe6e0;border-radius:5px}.stock-search-filters{display:grid;grid-template-columns:minmax(180px,.7fr) minmax(240px,1.3fr);gap:8px}.stock-search-results{display:grid;gap:6px}.stock-search-result{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px;border:1px solid #e4e9e5;border-radius:5px}.stock-search-result button,.remove-line{border:1px solid #dfe6e0;background:#fff;border-radius:5px;padding:6px 9px;cursor:pointer}.stock-search-result button:disabled{color:#75817c}.new-sku-dialog{width:min(460px,calc(100% - 24px));border:1px solid #dfe6e0;border-radius:8px;padding:18px}.new-sku-dialog::backdrop{background:#17252288}.new-sku-fields{display:grid;gap:10px;margin:14px 0}.new-sku-actions{display:flex;justify-content:flex-end;gap:8px}.line-fields{display:grid;grid-template-columns:repeat(3,minmax(90px,1fr));gap:5px}.line-fields input{width:100%;height:34px;padding:5px;border:1px solid #dfe6e0;border-radius:4px}.line-actions{display:flex;align-items:center;gap:6px}.small-help{font-size:12px;color:#75817c}.validation-error{display:block;color:#9b2c20;font-size:12px;margin-top:4px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
         @media(max-width:640px){.line-fields,.stock-search-filters{grid-template-columns:1fr}.stock-search-result{align-items:flex-start;flex-direction:column}.new-sku-dialog{max-height:90vh;overflow:auto}}
     </style>
 </head>
@@ -19,46 +19,68 @@
     @include('partials.accounting-sidebar')
     <main class="wrap accounting-content">
     <h1>Saldo awal pembukuan</h1>
-    <p class="help">Simpan draft saldo kas, bank, piutang, dan utang untuk dilanjutkan nanti. Draft belum memulai pembukuan atau membuat jurnal.</p>
+    @if ($accountingEnabled)
+        <p class="help">Pembukuan sudah aktif. Pilih <strong>Proses</strong> pada batch draft di bawah untuk mencatat stok awal, FIFO, dan jurnal persediaan.</p>
+    @else
+        <p class="help">Simpan draft saldo kas, bank, piutang, dan utang untuk dilanjutkan nanti. Draft belum memulai pembukuan atau membuat jurnal.</p>
+    @endif
     @if (session('success'))<div class="error" style="background:#edf8f1;color:#176d52">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="error" role="alert">{{ $errors->first() }}</div>@endif
-    <form id="opening-balances-form" method="POST" action="{{ route('accounting.opening-draft.store') }}">
-        @csrf
-        <section class="panel"><h2>Tanggal &amp; saldo awal</h2><div class="grid">
-            <div class="field">
-                <label for="opening-start-date">Mulai pembukuan</label>
-                <input id="opening-start-date" name="start_date" type="date" value="{{ old('start_date', optional($openingDraft?->start_date)->toDateString() ?: now()->toDateString()) }}" required>
-            </div>
-            <div class="field">
-                <label for="opening-cash">Saldo kas (Rp)</label>
-                <input id="opening-cash" name="cash" type="number" min="0" step="0.01" value="{{ old('cash', $openingDraft->cash ?? 0) }}" required>
-            </div>
-            <div class="field">
-                <label for="opening-bank">Saldo bank (Rp)</label>
-                <input id="opening-bank" name="bank" type="number" min="0" step="0.01" value="{{ old('bank', $openingDraft->bank ?? 0) }}" required>
-            </div>
-            <div class="field">
-                <label for="opening-receivables">Piutang pelanggan (Rp)</label>
-                <input id="opening-receivables" name="receivables" type="number" min="0" step="0.01" value="{{ old('receivables', $openingDraft->receivables ?? 0) }}" required>
-            </div>
-            <div class="field">
-                <label for="opening-payables">Utang supplier (Rp)</label>
-                <input id="opening-payables" name="payables" type="number" min="0" step="0.01" value="{{ old('payables', $openingDraft->payables ?? 0) }}" required>
-            </div>
-        </div></section>
-        <button id="opening-save-draft" class="btn" type="submit">Simpan draft saldo awal</button>
-    </form>
+    @unless ($accountingEnabled)
+        <form id="opening-balances-form" method="POST" action="{{ route('accounting.opening-draft.store') }}">
+            @csrf
+            <section class="panel"><h2>Tanggal &amp; saldo awal</h2><div class="grid">
+                <div class="field">
+                    <label for="opening-start-date">Mulai pembukuan</label>
+                    <input id="opening-start-date" name="start_date" type="date" value="{{ old('start_date', optional($openingDraft?->start_date)->toDateString() ?: now()->toDateString()) }}" required>
+                </div>
+                <div class="field">
+                    <label for="opening-cash">Saldo kas (Rp)</label>
+                    <input id="opening-cash" name="cash" type="number" min="0" step="0.01" value="{{ old('cash', $openingDraft->cash ?? 0) }}" required>
+                </div>
+                <div class="field">
+                    <label for="opening-bank">Saldo bank (Rp)</label>
+                    <input id="opening-bank" name="bank" type="number" min="0" step="0.01" value="{{ old('bank', $openingDraft->bank ?? 0) }}" required>
+                </div>
+                <div class="field">
+                    <label for="opening-receivables">Piutang pelanggan (Rp)</label>
+                    <input id="opening-receivables" name="receivables" type="number" min="0" step="0.01" value="{{ old('receivables', $openingDraft->receivables ?? 0) }}" required>
+                </div>
+                <div class="field">
+                    <label for="opening-payables">Utang supplier (Rp)</label>
+                    <input id="opening-payables" name="payables" type="number" min="0" step="0.01" value="{{ old('payables', $openingDraft->payables ?? 0) }}" required>
+                </div>
+            </div></section>
+            <button id="opening-save-draft" class="btn" type="submit">Simpan draft saldo awal</button>
+        </form>
+        @if ($openingDraft && $openingDraft->status === 'draft')
+            <form id="opening-start-form" method="POST" action="{{ route('accounting.opening.start') }}" onsubmit="return confirm('Mulai pembukuan menggunakan nilai draft tersimpan ini? Setelah dimulai, saldo umum tidak dapat diubah.')">
+                @csrf
+                <section class="panel">
+                    <h2>Mulai pembukuan</h2>
+                    <p class="help">Proses memakai nilai draft yang sudah tersimpan. Jika baru mengubah angka di atas, tekan <strong>Simpan draft saldo awal</strong> terlebih dahulu.</p>
+                    <p>Tanggal: <strong>{{ $openingDraft->start_date?->format('d/m/Y') }}</strong> · Kas: <strong>Rp {{ number_format((float) $openingDraft->cash, 2, ',', '.') }}</strong> · Bank: <strong>Rp {{ number_format((float) $openingDraft->bank, 2, ',', '.') }}</strong></p>
+                    <p>Piutang: <strong>Rp {{ number_format((float) $openingDraft->receivables, 2, ',', '.') }}</strong> · Utang: <strong>Rp {{ number_format((float) $openingDraft->payables, 2, ',', '.') }}</strong></p>
+                    <button id="opening-start-accounting" class="btn" type="submit">Mulai Pembukuan</button>
+                </section>
+            </form>
+        @endif
+    @endunless
 
     <section class="panel">
         <h2>Batch stok awal</h2>
+        @if ($readOnlyStockBatch)
+            <p><a id="stock-batch-back" class="btn" href="{{ route('accounting.setup') }}">Kembali ke Saldo Awal</a></p>
+        @endif
         <p class="help">Simpan satu atau beberapa batch barang. Draft tidak mengubah stok, FIFO, jurnal, atau nomor transaksi. Cari master hanya memuat hasil bertahap; baris draft tetap berada di tabel saat hasil pencarian berubah.</p>
-        @if ($selectedStockBatch)<p class="help"><strong>Melanjutkan batch #{{ $selectedStockBatch->id }}.</strong> Perubahan baru disimpan saat tombol simpan ditekan.</p>@endif
-        <form id="opening-stock-batch-form" method="POST" action="{{ route('accounting.opening-stock-batches.store') }}">
-            @csrf
-            @if ($selectedStockBatch)<input type="hidden" name="batch_id" value="{{ $selectedStockBatch->id }}">@endif
-            <input id="stock-lines-payload" type="hidden" name="lines_payload" value="">
-            <div class="field" style="margin-bottom:12px"><label for="stock-batch-notes">Catatan batch</label><input id="stock-batch-notes" name="notes" value="{{ old('notes', $selectedStockBatch->notes ?? '') }}" maxlength="255"></div>
-            <div class="stock-search" id="stock-catalog" data-search-url="{{ route('accounting.opening-stock-batches.catalog') }}">
+        @if ($selectedStockBatch)<p class="help"><strong>{{ $readOnlyStockBatch ? 'Melihat arsip batch #' : 'Melanjutkan batch #' }}{{ $selectedStockBatch->id }}.</strong> {{ $readOnlyStockBatch ? 'Batch sudah diproses dan hanya dapat dilihat.' : 'Perubahan baru disimpan saat tombol simpan ditekan.' }}</p>@endif
+        @if (! $readOnlyStockBatch)
+            <form id="opening-stock-batch-form" method="POST" action="{{ route('accounting.opening-stock-batches.store') }}">
+                @csrf
+                @if ($selectedStockBatch)<input type="hidden" name="batch_id" value="{{ $selectedStockBatch->id }}">@endif
+                <input id="stock-lines-payload" type="hidden" name="lines_payload" value="">
+                <div class="field" style="margin-bottom:12px"><label for="stock-batch-notes">Catatan batch</label><input id="stock-batch-notes" name="notes" value="{{ old('notes', $selectedStockBatch->notes ?? '') }}" maxlength="255"></div>
+                <div class="stock-search" id="stock-catalog" data-search-url="{{ route('accounting.opening-stock-batches.catalog') }}">
                 <strong>Tambah barang dari master</strong>
                 <div class="stock-search-filters">
                     <label class="field" for="stock-catalog-category">Kategori
@@ -77,8 +99,9 @@
                 <div id="stock-catalog-results" class="stock-search-results" aria-live="polite"></div>
                 <button id="stock-catalog-more" class="btn" type="button" hidden>Muat 20 hasil berikutnya</button>
                 <span id="stock-catalog-status" class="small-help" role="status">Ketik SKU atau nama untuk mencari barang.</span>
-            </div>
-            <button id="stock-add-new-sku" class="remove-line" type="button">Tambah SKU yang belum ada di master</button>
+                </div>
+                <button id="stock-add-new-sku" class="remove-line" type="button">Tambah SKU yang belum ada di master</button>
+        @endif
             <div style="overflow:auto">
                 <table class="table">
                     <thead><tr><th>SKU / BARANG</th><th class="right">STOK SISTEM</th><th class="right">JUMLAH FISIK</th><th class="right">HARGA POKOK / UNIT</th><th>STATUS</th><th></th></tr></thead>
@@ -89,27 +112,47 @@
                             $sku = $part?->sku ?? ($line['sku'] ?? '');
                             $name = $part?->name ?? ($line['name'] ?? '');
                             $unit = $part?->unit ?? ($line['unit'] ?? '');
+                            $lineKey = $part ? (string) $part->id : 'new-'.$index;
                         @endphp
-                        <tr data-draft-line data-part-id="{{ $part?->id ?? '' }}" data-sku="{{ mb_strtolower($sku) }}">
+                        <tr data-draft-line data-line-key="{{ $part ? 'part-'.$part->id : $lineKey }}" data-part-id="{{ $part?->id ?? '' }}" data-sku="{{ mb_strtolower($sku) }}">
                             <td>
                                 @if ($part)
                                     {{ $sku }} · {{ $name }}
                                     <input type="hidden" data-line-field="part_id" value="{{ $part->id }}">
+                                @elseif ($readOnlyStockBatch)
+                                    {{ $sku }} · {{ $name }} <span class="small-help">({{ $unit }})</span>
                                 @else
                                     <div class="line-fields">
-                                        <input aria-label="SKU barang baru" data-line-field="sku" value="{{ old('lines.'.$index.'.sku', $sku) }}" placeholder="SKU" maxlength="80">
-                                        <input aria-label="Nama barang baru" data-line-field="name" value="{{ old('lines.'.$index.'.name', $name) }}" placeholder="Nama barang" maxlength="160">
-                                        <input aria-label="Satuan barang baru" data-line-field="unit" value="{{ old('lines.'.$index.'.unit', $unit) }}" placeholder="Satuan" maxlength="24">
+                                        <label class="sr-only" for="stock-sku-{{ $lineKey }}">SKU barang baru</label><input id="stock-sku-{{ $lineKey }}" data-line-field="sku" value="{{ old('lines.'.$index.'.sku', $sku) }}" placeholder="SKU" maxlength="80">
+                                        <label class="sr-only" for="stock-name-{{ $lineKey }}">Nama barang baru</label><input id="stock-name-{{ $lineKey }}" data-line-field="name" value="{{ old('lines.'.$index.'.name', $name) }}" placeholder="Nama barang" maxlength="160">
+                                        <label class="sr-only" for="stock-unit-{{ $lineKey }}">Satuan barang baru</label><input id="stock-unit-{{ $lineKey }}" data-line-field="unit" value="{{ old('lines.'.$index.'.unit', $unit) }}" placeholder="Satuan" maxlength="24">
+                                        @error('lines.'.$index.'.sku')<small class="validation-error">{{ $message }}</small>@enderror
+                                        @error('lines.'.$index.'.name')<small class="validation-error">{{ $message }}</small>@enderror
+                                        @error('lines.'.$index.'.unit')<small class="validation-error">{{ $message }}</small>@enderror
                                     </div>
                                 @endif
                             </td>
                             <td class="right">{{ $part?->stock ?? ($line['system_stock_snapshot'] ?? 0) }}</td>
-                            <td class="right"><input data-line-field="quantity" type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off"></td>
                             <td class="right">
-                                <input data-line-field="unit_cost" class="cost" type="text" inputmode="decimal" value="{{ old('lines.'.$index.'.unit_cost', $line['unit_cost'] ?? '') }}" autocomplete="off">
+                                @if ($readOnlyStockBatch)
+                                    {{ $line['quantity'] ?? 0 }}
+                                @else
+                                    <label class="sr-only" for="stock-quantity-{{ $lineKey }}">Jumlah fisik {{ $sku }} {{ $name }}</label>
+                                    <input id="stock-quantity-{{ $lineKey }}" data-line-field="quantity" @if($part) data-part-id="{{ $part->id }}" @endif type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off">
+                                    @error('lines.'.$index.'.quantity')<small class="validation-error">{{ $message }}</small>@enderror
+                                @endif
                             </td>
-                            <td>{{ $part?->fifo_opening_confirmed ? 'Sudah diproses' : 'Draft' }}</td>
-                            <td><button class="remove-line" type="button" data-remove-line>Hapus</button></td>
+                            <td class="right">
+                                @if ($readOnlyStockBatch)
+                                    {{ isset($line['unit_cost']) ? 'Rp '.number_format((float) $line['unit_cost'], 2, ',', '.') : '—' }}
+                                @else
+                                    <label class="sr-only" for="stock-cost-{{ $lineKey }}">Harga pokok per unit {{ $sku }} {{ $name }}</label>
+                                    <input id="stock-cost-{{ $lineKey }}" data-line-field="unit_cost" class="cost" @if($part) data-part-id="{{ $part->id }}" @endif type="text" inputmode="decimal" value="{{ old('lines.'.$index.'.unit_cost', $line['unit_cost'] ?? '') }}" autocomplete="off">
+                                    @error('lines.'.$index.'.unit_cost')<small class="validation-error">{{ $message }}</small>@enderror
+                                @endif
+                            </td>
+                            <td>{{ $readOnlyStockBatch ? 'Sudah diproses' : ($part?->fifo_opening_confirmed ? 'Sudah diproses' : 'Draft') }}</td>
+                            <td>@unless($readOnlyStockBatch)<button class="remove-line" type="button" data-remove-line data-testid="stock-line-remove-{{ $lineKey }}">Hapus</button>@endunless</td>
                         </tr>
                     @empty
                         <tr data-empty-lines><td colspan="6">Belum ada barang di batch ini. Cari dan tambahkan barang di atas.</td></tr>
@@ -117,54 +160,67 @@
                     </tbody>
                 </table>
             </div>
-            <button id="stock-batch-save-draft" class="btn" type="submit">Simpan draft batch</button>
-        </form>
+            @if ($errors->has('lines'))<p class="validation-error" role="alert">{{ $errors->first('lines') }}</p>@endif
+        @if (! $readOnlyStockBatch)
+                <button id="stock-batch-save-draft" class="btn" type="submit">Simpan draft batch</button>
+            </form>
+        @endif
     </section>
 
+    @unless ($readOnlyStockBatch)
     <dialog id="new-stock-sku-dialog" class="new-sku-dialog">
         <h2>Tambah SKU baru ke draft</h2>
         <p class="help">SKU ini disimpan di draft saja; belum membuat master barang atau mengubah stok.</p>
         <div class="new-sku-fields">
-            <label class="field">SKU<input id="new-stock-sku" maxlength="80" required></label>
-            <label class="field">Nama barang<input id="new-stock-name" maxlength="160" required></label>
-            <label class="field">Satuan<input id="new-stock-unit" maxlength="24" required></label>
+            <label class="field" for="new-stock-sku">SKU<input id="new-stock-sku" maxlength="80" required></label>
+            <label class="field" for="new-stock-name">Nama barang<input id="new-stock-name" maxlength="160" required></label>
+            <label class="field" for="new-stock-unit">Satuan<input id="new-stock-unit" maxlength="24" required></label>
         </div>
         <div class="new-sku-actions"><button class="remove-line" id="cancel-new-stock-sku" type="button">Batal</button><button class="btn" id="confirm-new-stock-sku" type="button">Tambahkan ke tabel</button></div>
     </dialog>
+    @endunless
 
     <section class="panel">
         <h2>Daftar batch stok</h2>
         <div style="overflow:auto">
             <table class="table">
-                <thead><tr><th>NOMOR</th><th>STATUS</th><th>BARIS</th><th>WAKTU DIPROSES</th><th>DIPROSES OLEH</th><th>AKSI</th></tr></thead>
+                <thead><tr><th>NOMOR</th><th>STATUS</th><th>BARIS</th><th>NILAI BATCH</th><th>WAKTU DIPROSES</th><th>DIPROSES OLEH</th><th>AKSI</th></tr></thead>
                 <tbody>
                 @forelse ($stockBatches as $batch)
                     <tr>
                         <td>{{ $batch->transaction_number ?? 'Belum ada nomor' }}</td>
                         <td>{{ $batch->status === 'posted' ? 'Posted' : 'Draft' }}</td>
                         <td>{{ count($batch->lines ?? []) }}</td>
+                        <td>{{ $batch->opening_value_display ?? '—' }}</td>
                         <td>{{ $batch->posted_at?->format('d/m/Y H:i') ?? '-' }}</td>
                         <td>{{ $batch->poster?->name ?? '-' }}</td>
                         <td>
                             @if ($batch->status === 'draft')
                                 <a href="{{ route('accounting.setup', ['batch' => $batch->id]) }}">Lanjutkan</a>
+                                @if ($accountingEnabled)
+                                    <form method="POST" action="{{ route('accounting.opening-stock-batches.process', $batch) }}" style="display:inline" onsubmit="return confirm('Proses batch ini sebagai saldo awal stok?')">
+                                        @csrf
+                                        <button id="stock-batch-process-{{ $batch->id }}" type="submit">Proses</button>
+                                    </form>
+                                @endif
                                 <form method="POST" action="{{ route('accounting.opening-stock-batches.destroy', $batch) }}" style="display:inline" onsubmit="return confirm('Hapus draft batch ini?')">
                                     @csrf @method('DELETE')
                                     <button type="submit">Hapus</button>
                                 </form>
                             @else
-                                <span>Arsip</span>
+                                <a href="{{ route('accounting.setup', ['batch' => $batch->id]) }}">Lihat</a>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6">Belum ada batch stok.</td></tr>
+                    <tr><td colspan="7">Belum ada batch stok.</td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
     </section>
 </main>
+@unless ($readOnlyStockBatch)
 <script>
     const batchForm = document.getElementById('opening-stock-batch-form');
     const linesBody = document.getElementById('opening-stock-lines');
@@ -179,6 +235,7 @@
     let searchController;
     let searchPage = 1;
     let lastSearchPage = 1;
+    let clientLineSequence = 0;
 
     function renumberLines() {
         const rows = [...linesBody.querySelectorAll('[data-draft-line]')];
@@ -192,7 +249,9 @@
 
     function appendLine(item, isNewSku = false) {
         const row = document.createElement('tr');
+        const lineKey = isNewSku ? `new-client-${++clientLineSequence}` : `part-${item.id}`;
         row.dataset.draftLine = '';
+        row.dataset.lineKey = lineKey;
         row.dataset.partId = isNewSku ? '' : String(item.id);
         row.dataset.sku = String(item.sku).trim().toLocaleLowerCase();
 
@@ -201,13 +260,18 @@
             const fields = document.createElement('div');
             fields.className = 'line-fields';
             [['sku', item.sku, 'SKU barang baru'], ['name', item.name, 'Nama barang baru'], ['unit', item.unit, 'Satuan barang baru']].forEach(([key, value, label]) => {
+                const fieldId = `stock-${key}-${lineKey}`;
+                const fieldLabel = document.createElement('label');
+                fieldLabel.className = 'sr-only';
+                fieldLabel.htmlFor = fieldId;
+                fieldLabel.textContent = label;
                 const field = document.createElement('input');
+                field.id = fieldId;
                 field.dataset.lineField = key;
                 field.value = value;
                 field.maxLength = key === 'sku' ? 80 : key === 'name' ? 160 : 24;
                 field.placeholder = label;
-                field.setAttribute('aria-label', label);
-                fields.append(field);
+                fields.append(fieldLabel, field);
             });
             detailsCell.append(fields);
         } else {
@@ -225,23 +289,37 @@
 
         const quantityCell = document.createElement('td');
         quantityCell.className = 'right';
+        const quantityId = `stock-quantity-${isNewSku ? lineKey : item.id}`;
+        const quantityLabel = document.createElement('label');
+        quantityLabel.className = 'sr-only';
+        quantityLabel.htmlFor = quantityId;
+        quantityLabel.textContent = `Jumlah fisik ${item.sku} ${item.name}`;
         const quantity = document.createElement('input');
+        quantity.id = quantityId;
         quantity.dataset.lineField = 'quantity';
+        if (!isNewSku) quantity.dataset.partId = String(item.id);
         quantity.type = 'text';
         quantity.inputMode = 'numeric';
         quantity.value = '0';
         quantity.autocomplete = 'off';
-        quantityCell.append(quantity);
+        quantityCell.append(quantityLabel, quantity);
 
         const costCell = document.createElement('td');
         costCell.className = 'right';
+        const costId = `stock-cost-${isNewSku ? lineKey : item.id}`;
+        const costLabel = document.createElement('label');
+        costLabel.className = 'sr-only';
+        costLabel.htmlFor = costId;
+        costLabel.textContent = `Harga pokok per unit ${item.sku} ${item.name}`;
         const cost = document.createElement('input');
+        cost.id = costId;
         cost.dataset.lineField = 'unit_cost';
+        if (!isNewSku) cost.dataset.partId = String(item.id);
         cost.className = 'cost';
         cost.type = 'text';
         cost.inputMode = 'decimal';
         cost.autocomplete = 'off';
-        costCell.append(cost);
+        costCell.append(costLabel, cost);
 
         const statusCell = document.createElement('td');
         statusCell.textContent = 'Belum disimpan';
@@ -250,6 +328,7 @@
         remove.className = 'remove-line';
         remove.type = 'button';
         remove.dataset.removeLine = '';
+        remove.dataset.testid = `stock-line-remove-${lineKey}`;
         remove.textContent = 'Hapus';
         actionsCell.append(remove);
 
@@ -371,4 +450,5 @@
 
     renumberLines();
 </script>
+@endunless
 </body></html>

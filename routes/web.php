@@ -129,4 +129,6 @@ Route::middleware('auth')->group(function () {
     Route::delete('/services/{service}', [SalesController::class, 'destroyService'])->name('services.destroy');
     Route::post('/accounting/opening-stock-batches', [AccountingController::class, 'storeOpeningStockBatch'])->name('accounting.opening-stock-batches.store');
     Route::delete('/accounting/opening-stock-batches/{batch}', [AccountingController::class, 'destroyOpeningStockBatch'])->name('accounting.opening-stock-batches.destroy');
+    Route::post('/accounting/opening-stock-batches/{batch}/process', [AccountingController::class, 'processOpeningStockBatch'])->name('accounting.opening-stock-batches.process');
+    Route::post('/accounting/opening/start', [AccountingController::class, 'startOpeningAccounting'])->name('accounting.opening.start');
 });
