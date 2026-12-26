@@ -14,9 +14,20 @@ class CustomerController extends Controller
 {
     public function index(): View
     {
+        $term = trim((string) request()->query('q'));
+        $query = Customer::query()->with('priceList');
+        if ($term !== '') {
+            $query->where(function ($builder) use ($term) {
+                $builder->where('name', 'like', '%'.$term.'%')
+                    ->orWhere('code', 'like', '%'.$term.'%')
+                    ->orWhere('phone', 'like', '%'.$term.'%');
+            });
+        }
+
         return view('customers.index', [
-            'customers' => Customer::query()->with('priceList')->orderBy('name')->paginate(20),
-            'priceLists' => PriceList::query()->where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get(),
+            'customers' => $query->orderBy('name')->paginate(20)->withQueryString(),
+            'search' => $term,
+            'priceLists' => PriceList::query()->where('is_active', true)->where('is_default', false)->orderBy('name')->get(),
         ]);
     }
 

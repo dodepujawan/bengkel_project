@@ -9,14 +9,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <style>
-        :root{--ink:#172522;--muted:#75817c;--line:#e4e9e5;--paper:#f5f7f3;--white:#fff;--green:#176d52;--green-soft:#e4f2e9;--lime:#d8f16a;--red:#b8453d;--orange:#c46c37;--shadow:0 12px 32px rgba(20,40,33,.12)}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px 'DM Sans',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.sidebar{position:fixed;inset:0 auto 0 0;width:238px;background:#172522;color:#e8eee8;padding:26px 18px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:3px 9px 35px}.brand-mark{width:37px;height:37px;background:var(--lime);color:var(--ink);display:grid;place-items:center;border-radius:10px}.brand strong{display:block;font:700 17px 'Space Grotesk',sans-serif;letter-spacing:0}.brand small{display:block;color:#a6b3ac;font-size:11px;letter-spacing:0;margin-top:3px}.nav-label{padding:0 10px 10px;color:#889890;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:0}.nav-link{height:42px;padding:0 11px;display:flex;align-items:center;gap:12px;color:#b8c5bd;border-radius:7px;margin-bottom:4px;font-size:14px}.nav-link.active{background:#2c4239;color:#fff}.nav-link svg{width:17px;height:17px}.side-bottom{margin-top:auto;border-top:1px solid #33443d;padding:17px 9px 0;color:#a7b3ac;font-size:12px;line-height:1.6}.side-bottom strong{display:block;color:#ecf0ea;font-size:13px}.workspace{margin-left:238px;padding:0 38px 44px;max-width:1800px}.topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.crumb{color:var(--muted);font-size:13px}.user{display:flex;align-items:center;gap:10px;font-size:13px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lime);font-weight:700;color:var(--ink)}.btn{border:1px solid var(--line);background:var(--white);color:var(--ink);height:38px;padding:0 13px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap}.btn:hover{border-color:#9caca3}.btn-primary{background:var(--green);border-color:var(--green);color:white}.btn-primary:hover{background:#10573f}.btn svg{width:15px;height:15px}.page-head{display:flex;align-items:end;justify-content:space-between;padding:27px 0 20px}.eyebrow{font-size:11px;color:var(--green);font-weight:700;letter-spacing:0;text-transform:uppercase;margin-bottom:6px}.page-head h1{font:600 27px 'Space Grotesk',sans-serif;letter-spacing:0;margin:0}.page-head p{margin:6px 0 0;color:var(--muted);font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,.75fr);gap:16px;align-items:start}.panel{background:var(--white);border:1px solid var(--line);border-radius:7px;margin-bottom:15px}.panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-title{font:600 15px 'Space Grotesk',sans-serif;letter-spacing:0}.panel-body{padding:17px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-field{display:flex;flex-direction:column;gap:6px}.form-field.full{grid-column:1/-1}.form-field label{font-size:11px;color:#53625b;font-weight:700}.form-field input,.form-field select,.form-field textarea{width:100%;min-height:37px;border:1px solid var(--line);border-radius:5px;padding:8px 10px;outline:none;color:var(--ink);background:#fff;font-size:13px}.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}.form-field textarea{min-height:68px;resize:vertical}.field-hint{font-size:11px;color:var(--muted)}.search-wrap{position:relative}.search-box{display:flex;gap:8px}.search-box input{height:42px;padding-left:36px;font-size:13px}.search-icon{position:absolute;left:12px;top:13px;width:16px;height:16px;color:#87928d}.results{position:absolute;top:calc(100% + 5px);left:0;right:0;background:white;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);z-index:4;max-height:310px;overflow:auto}.result{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #edf0ed;background:white;color:var(--ink)}.result:last-child{border-bottom:0}.result:hover:not(:disabled){background:#f4f8f2}.result:disabled{opacity:.55;cursor:not-allowed}.result-name{font-size:13px;font-weight:700}.result-code{font-size:11px;color:var(--green);font-weight:700;margin-bottom:3px}.result-meta{font-size:11px;color:var(--muted);margin-top:3px}.result-price{text-align:right;font-size:12px;font-weight:700;white-space:nowrap}.result-type{display:inline-block;margin-left:6px;padding:3px 5px;border-radius:3px;font-size:8px;text-transform:uppercase;letter-spacing:0;background:#e8eff8;color:#42648f}.result-type.part{background:var(--green-soft);color:#206344}.no-results{padding:14px;color:var(--muted);font-size:12px}.empty-lines{padding:25px 12px;text-align:center;color:var(--muted);font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:550px}th{text-align:left;color:#87928d;font-weight:600;font-size:9px;padding:10px 11px;background:#fbfcfa;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 11px;border-bottom:1px solid #edf0ed;font-size:12px;vertical-align:middle}tbody tr:last-child td{border-bottom:0}.line-code{font-size:9px;color:var(--green);font-weight:700}.line-name{font-size:12px;font-weight:600;margin-top:2px}.line-kind{display:inline-block;padding:3px 5px;border-radius:3px;background:#e8eff8;color:#42648f;font-size:8px;text-transform:uppercase}.line-kind.part{background:var(--green-soft);color:#206344}.qty-input{width:62px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px}.money{white-space:nowrap;font-weight:600}.remove-btn{border:0;background:transparent;color:#a17b74;width:27px;height:27px;border-radius:4px;font-size:17px}.remove-btn:hover{background:#fce9e8;color:var(--red)}.summary{padding:15px 17px}.summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:12px}.summary-row.total{border-top:1px solid var(--line);padding-top:13px;margin-top:13px;color:var(--ink);font-size:13px;font-weight:700}.summary-row.total strong{font:600 22px 'Space Grotesk',sans-serif}.pay-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.change-box{background:var(--green-soft);border-radius:5px;padding:10px 11px;margin-top:10px;display:flex;justify-content:space-between;color:#205d43;font-size:12px}.submit-row{display:flex;gap:8px;margin-top:14px}.submit-row .btn-primary{flex:1}.notice{padding:11px 14px;border-radius:6px;margin:0 0 15px;font-size:13px}.notice.error{background:#fff0e5;color:#8f4e29}.customer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.customer-grid .full{grid-column:1/-1}.errors{font-size:11px;color:var(--red);margin-top:3px}.search-hint{font-size:11px;color:var(--muted);margin-top:7px}.kbd{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:#fbfcfa;font:11px monospace}.mobile-menu{display:none}@media(max-width:1050px){.workspace{margin-left:210px;padding:0 22px 34px}.sidebar{width:210px}.layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr)}}@media(max-width:780px){.layout{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr 1fr}.workspace{margin-left:210px;padding:0 16px 28px}}@media(max-width:650px){.sidebar{display:none}.workspace{margin:0;padding:0 14px 28px}.topbar{height:58px}.topbar-left{display:flex;align-items:center;gap:9px}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.crumb{font-size:12px}.page-head{padding:21px 0 16px}.page-head h1{font-size:24px}.page-head p{font-size:12px}.panel-body{padding:13px}.panel-head{padding:13px}.user>span:first-child{display:none}}@media(max-width:390px){.form-grid,.customer-grid,.pay-fields{grid-template-columns:1fr}.form-field.full,.customer-grid .full{grid-column:auto}.page-head{align-items:flex-start;gap:10px;flex-direction:column}.page-head .btn{width:100%}}
+        :root{--ink:#172522;--muted:#75817c;--line:#e4e9e5;--paper:#f5f7f3;--white:#fff;--green:#176d52;--green-soft:#e4f2e9;--lime:#d8f16a;--red:#b8453d;--orange:#c46c37;--shadow:0 12px 32px rgba(20,40,33,.12)}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px 'DM Sans',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}.sidebar{position:fixed;inset:0 auto 0 0;width:238px;background:#172522;color:#e8eee8;padding:26px 18px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:3px 9px 35px}.brand-mark{width:37px;height:37px;background:var(--lime);color:var(--ink);display:grid;place-items:center;border-radius:10px}.brand strong{display:block;font:700 17px 'Space Grotesk',sans-serif;letter-spacing:0}.brand small{display:block;color:#a6b3ac;font-size:11px;letter-spacing:0;margin-top:3px}.nav-label{padding:0 10px 10px;color:#889890;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:0}.nav-link{height:42px;padding:0 11px;display:flex;align-items:center;gap:12px;color:#b8c5bd;border-radius:7px;margin-bottom:4px;font-size:14px}.nav-link.active{background:#2c4239;color:#fff}.nav-link svg{width:17px;height:17px}.side-bottom{margin-top:auto;border-top:1px solid #33443d;padding:17px 9px 0;color:#a7b3ac;font-size:12px;line-height:1.6}.side-bottom strong{display:block;color:#ecf0ea;font-size:13px}.workspace{margin-left:238px;padding:0 38px 44px;max-width:1800px}.topbar{height:76px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}.crumb{color:var(--muted);font-size:13px}.user{display:flex;align-items:center;gap:10px;font-size:13px}.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--lime);font-weight:700;color:var(--ink)}.btn{border:1px solid var(--line);background:var(--white);color:var(--ink);height:38px;padding:0 13px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:13px;font-weight:600;white-space:nowrap}.btn:hover{border-color:#9caca3}.btn-primary{background:var(--green);border-color:var(--green);color:white}.btn-primary:hover{background:#10573f}.btn svg{width:15px;height:15px}.page-head{display:flex;align-items:end;justify-content:space-between;padding:27px 0 20px}.eyebrow{font-size:11px;color:var(--green);font-weight:700;letter-spacing:0;text-transform:uppercase;margin-bottom:6px}.page-head h1{font:600 27px 'Space Grotesk',sans-serif;letter-spacing:0;margin:0}.page-head p{margin:6px 0 0;color:var(--muted);font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(310px,.75fr);gap:16px;align-items:start}.panel{background:var(--white);border:1px solid var(--line);border-radius:7px;margin-bottom:15px}.panel-head{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-title{font:600 15px 'Space Grotesk',sans-serif;letter-spacing:0}.panel-body{padding:17px}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.form-field{display:flex;flex-direction:column;gap:6px;min-width:0}.form-field.full{grid-column:1/-1}.form-field label{font-size:11px;color:#53625b;font-weight:700}.form-field input,.form-field select,.form-field textarea{width:100%;min-height:37px;border:1px solid var(--line);border-radius:5px;padding:8px 10px;outline:none;color:var(--ink);background:#fff;font-size:13px}.form-field input:focus,.form-field select:focus,.form-field textarea:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}.form-field textarea{min-height:68px;resize:vertical}.field-hint{font-size:11px;color:var(--muted)}.search-wrap{position:relative}.search-box{display:flex;gap:8px}.search-box input{height:42px;padding-left:36px;font-size:13px}.search-icon{position:absolute;left:12px;top:13px;width:16px;height:16px;color:#87928d}.results{position:absolute;top:calc(100% + 5px);left:0;right:0;background:white;border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow);z-index:4;max-height:310px;overflow:auto}.result{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid #edf0ed;background:white;color:var(--ink)}.result:last-child{border-bottom:0}.result:hover:not(:disabled){background:#f4f8f2}.result:disabled{opacity:.55;cursor:not-allowed}.result-name{font-size:13px;font-weight:700}.result-code{font-size:11px;color:var(--green);font-weight:700;margin-bottom:3px}.result-meta{font-size:11px;color:var(--muted);margin-top:3px}.result-price{text-align:right;font-size:12px;font-weight:700;white-space:nowrap}.result-type{display:inline-block;margin-left:6px;padding:3px 5px;border-radius:3px;font-size:8px;text-transform:uppercase;letter-spacing:0;background:#e8eff8;color:#42648f}.result-type.part{background:var(--green-soft);color:#206344}.no-results{padding:14px;color:var(--muted);font-size:12px}.empty-lines{padding:25px 12px;text-align:center;color:var(--muted);font-size:12px}.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:550px}th{text-align:left;color:#87928d;font-weight:600;font-size:9px;padding:10px 11px;background:#fbfcfa;border-bottom:1px solid var(--line);white-space:nowrap}td{padding:10px 11px;border-bottom:1px solid #edf0ed;font-size:12px;vertical-align:middle}tbody tr:last-child td{border-bottom:0}.line-code{font-size:9px;color:var(--green);font-weight:700}.line-name{font-size:12px;font-weight:600;margin-top:2px}.line-kind{display:inline-block;padding:3px 5px;border-radius:3px;background:#e8eff8;color:#42648f;font-size:8px;text-transform:uppercase}.line-kind.part{background:var(--green-soft);color:#206344}.qty-input{width:62px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px}.money{white-space:nowrap;font-weight:600}.remove-btn{border:0;background:transparent;color:#a17b74;width:27px;height:27px;border-radius:4px;font-size:17px}.remove-btn:hover{background:#fce9e8;color:var(--red)}.summary{padding:15px 17px}.summary-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--muted);font-size:12px}.summary-row.total{border-top:1px solid var(--line);padding-top:13px;margin-top:13px;color:var(--ink);font-size:13px;font-weight:700}.summary-row.total strong{font:600 22px 'Space Grotesk',sans-serif}.pay-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.change-box{background:var(--green-soft);border-radius:5px;padding:10px 11px;margin-top:10px;display:flex;justify-content:space-between;color:#205d43;font-size:12px}.submit-row{display:flex;gap:8px;margin-top:14px}.submit-row .btn-primary{flex:1}.notice{padding:11px 14px;border-radius:6px;margin:0 0 15px;font-size:13px}.notice.error{background:#fff0e5;color:#8f4e29}.customer-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}.customer-grid .full{grid-column:1/-1}.errors{font-size:11px;color:var(--red);margin-top:3px}.search-hint{font-size:11px;color:var(--muted);margin-top:7px}.kbd{display:inline-block;border:1px solid var(--line);border-radius:3px;padding:1px 5px;background:#fbfcfa;font:11px monospace}.mobile-menu{display:none}@media(max-width:1050px){.workspace{margin-left:210px;padding:0 22px 34px}.sidebar{width:210px}.layout{grid-template-columns:minmax(0,1.3fr) minmax(280px,.8fr)}}@media(max-width:780px){.layout{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr 1fr}.workspace{margin-left:210px;padding:0 16px 28px}}@media(max-width:650px){.sidebar{display:none}.workspace{margin:0;padding:0 14px 28px}.topbar{height:58px}.topbar-left{display:flex;align-items:center;gap:9px}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.crumb{font-size:12px}.page-head{padding:21px 0 16px}.page-head h1{font-size:24px}.page-head p{font-size:12px}.panel-body{padding:13px}.panel-head{padding:13px}.user>span:first-child{display:none}}@media(max-width:390px){.form-grid,.customer-grid,.pay-fields{grid-template-columns:1fr}.form-field.full,.customer-grid .full{grid-column:auto}.page-head{align-items:flex-start;gap:10px;flex-direction:column}.page-head .btn{width:100%}}
     </style>
     <style>
         .search-box input.form-field{display:block;width:100%;height:42px;flex:1;border:1px solid var(--line);border-radius:5px;padding:8px 10px 8px 36px;outline:none;background:#fff;color:var(--ink);font-size:13px}
         .search-box input.form-field:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}
         .draft-banner{display:flex;align-items:center;gap:11px;padding:11px 14px;margin:0 0 15px;border:1px solid var(--line);border-radius:6px;background:#fff}.draft-dot{width:9px;height:9px;border-radius:50%;background:#a7b3ac;flex:none}.draft-banner[data-state=saving] .draft-dot{background:#d39231}.draft-banner[data-state=saved] .draft-dot{background:var(--green)}.draft-banner[data-state=error] .draft-dot{background:var(--red)}.draft-banner>div{flex:1;min-width:0}.draft-banner strong{display:block;font-size:12px}.draft-banner span:not(.draft-dot):not(.draft-badge){display:block;color:var(--muted);font-size:11px;margin-top:3px;overflow-wrap:anywhere}.draft-badge{padding:4px 7px;border-radius:4px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700;letter-spacing:0}.draft-banner[data-state=saved] .draft-badge{background:var(--green-soft);color:#205d43}.discount-input{width:66px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:11px}.discount-cell{white-space:nowrap}.discount-cell small{color:var(--muted);font-size:9px}.draft-error{padding:10px 12px;border-radius:5px;background:#fff0e5;color:#8f4e29;font-size:12px;margin:0 0 12px}#finishSale:disabled{opacity:.5;cursor:not-allowed}
         .payment-dialog{width:min(440px,calc(100% - 28px));padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.payment-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.payment-dialog form{margin:0}.payment-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.payment-dialog .panel-body{padding:17px}.payment-summary{display:flex;justify-content:space-between;padding:11px 12px;margin-bottom:15px;background:#f5f7f3;border-radius:5px;font-size:13px}.payment-summary strong{font:600 17px 'Space Grotesk',sans-serif}.payment-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.payment-dialog .error{color:var(--red);font-size:12px;margin-top:9px}
-        .catalog-dialog{width:min(620px,calc(100% - 28px));max-height:80vh;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.catalog-dialog .panel-body{max-height:65vh;overflow:auto}.catalog-dialog .results{position:static;max-height:none;box-shadow:none;margin-top:12px}.catalog-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
+        .catalog-dialog{width:min(620px,calc(100% - 28px));max-height:80vh;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.catalog-dialog .panel-body{max-height:65vh;overflow:auto}.catalog-dialog .results{position:static;max-height:none;box-shadow:none;margin-top:12px}.catalog-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}        .catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
+        .price-input{width:110px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}.price-input:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.line-manual-badge{display:inline-block;margin-top:3px;padding:2px 5px;border-radius:3px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700}.price-reset{display:block;margin-top:3px;padding:0;border:0;background:none;color:var(--green);font-size:9px;text-decoration:underline}
     </style>
     <style>
         .sidebar{overflow-y:auto}.sidebar-menus{display:grid;gap:8px}.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#9eaca5;text-align:left;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.04em}.nav-group-toggle:hover,.nav-group-toggle[aria-expanded=true]{background:#22362e;color:#eef3ed}.nav-chevron{font-size:16px;transition:transform .15s}.nav-group-toggle[aria-expanded=true] .nav-chevron{transform:rotate(180deg)}.nav-submenu{padding-left:7px}.nav-submenu .nav-link{width:100%;height:38px;margin-bottom:2px}.nav-submenu .nav-link:hover{background:#22362e;color:#fff}.nav-submenu form{margin:0}.nav-submenu form .nav-link{border:0;background:transparent;text-align:left}
@@ -24,7 +25,7 @@
     <style>
         .sidebar{display:none}.workspace{max-width:1600px;margin:0 auto;padding:0 24px 40px}.topbar{height:66px}.topbar-left,.topbar-right{display:flex;align-items:center;gap:14px}.topbar-right{font-size:14px}.pos-brand{font:700 19px 'Space Grotesk',sans-serif;white-space:nowrap}.header-invoice{font-weight:700;color:var(--ink)}.header-date{padding:7px 10px;border-radius:5px;background:#f4f6f8;white-space:nowrap}.header-user{display:flex;align-items:center;gap:8px;white-space:nowrap}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.draft-banner{margin:8px 0 12px;padding:7px 10px}.draft-banner strong{font-size:13px}.draft-banner span:not(.draft-dot):not(.draft-badge){font-size:12px}.draft-badge{font-size:11px}.layout{grid-template-columns:minmax(0,1.7fr) minmax(340px,.8fr);gap:18px}.panel{margin-bottom:12px;box-shadow:0 4px 14px rgba(20,40,33,.06)}.panel-head{padding:13px 16px}.panel-title{font-size:17px}.panel-body{padding:16px}.sale-items-head{align-items:center}.code-entry{width:min(450px,58%)}.sale-lines-wrap{max-height:min(45vh,360px);overflow:auto;overscroll-behavior:contain}.sale-lines-wrap thead th{position:sticky;top:0;z-index:2}.sale-lines-wrap th{font-size:12px}.sale-lines-wrap td{font-size:14px}.form-field label{font-size:13px}.form-field input,.form-field select,.form-field textarea{font-size:15px;min-height:40px}.field-hint{font-size:12px}.search-hint{font-size:13px}.result-name{font-size:15px}.result-code,.result-meta{font-size:12px}.result-type{font-size:9px}.result-price{font-size:14px}.no-results,.empty-lines{font-size:13px}.line-code{font-size:12px}.line-name{font-size:14px}.line-kind{font-size:9px}.qty-input{font-size:13px}.discount-input{font-size:12px}.discount-cell small{font-size:11px}.summary-row{font-size:14px}.summary-row.total{font-size:15px}.btn{font-size:14px}
         @media(max-width:900px){.layout{grid-template-columns:1fr}.code-entry{width:min(500px,60%)}.customer-grid{grid-template-columns:1fr 1fr}}
-        @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}}
+        @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.form-field.full{grid-column:auto}}
         .pos-brand{display:flex;align-items:center;gap:9px}.pos-brand-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--green);color:white;font-weight:700}.pos-badge{padding:5px 8px;border-radius:5px;background:var(--green-soft);color:#205d43;font-size:12px;font-weight:600}.layout aside{position:sticky;top:12px}.payment-field{margin-top:16px}.payment-field select,.payment-field input{min-height:42px}.payment-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:16px}.payment-actions .btn{width:100%;height:auto;min-height:42px;padding:8px;white-space:normal}.payment-error{color:var(--red);font-size:12px;margin-top:9px}.qty-control{display:flex;align-items:center;justify-content:center;gap:7px}.qty-step{width:31px;height:31px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:18px;line-height:1}.qty-step:hover:not(:disabled){border-color:var(--green);color:var(--green)}.qty-step:disabled{opacity:.45;cursor:not-allowed}.qty-value{min-width:16px;text-align:center;font-size:14px}.discount-input{width:58px}.change-box[data-kind=due]{background:#fff0d6;color:#8b5a15}.layout aside .panel{box-shadow:0 4px 14px rgba(20,40,33,.08)}
         @media(max-width:900px){.layout aside{position:static}}.sale-lines-wrap th:nth-child(3),.sale-lines-wrap td:nth-child(3){min-width:140px}.qty-control{min-width:120px;gap:8px}.qty-step{width:34px;height:34px;flex:0 0 34px}.qty-value{min-width:24px}
     </style>
@@ -35,7 +36,7 @@
     <header class="topbar"><div class="topbar-left"><button class="mobile-menu" type="button" aria-label="Kembali ke transaksi" onclick="window.location='{{ route('sales.index') }}'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><a class="pos-brand" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '110px'])</a><span class="pos-badge">Kasir / POS</span></div><div class="topbar-right"><a href="{{ route('accounting.index') }}" style="font-size:12px;color:var(--green);font-weight:700">COA</a><span class="header-invoice" id="headerInvoice">{{ $draft?->number ?? 'Transaksi baru' }}</span><span class="header-date">{{ now()->format('d M Y') }}</span><span class="header-user"><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span><span>{{ auth()->user()->name }}</span></span></div></header>
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
     @unless ($accountingEnabled)<div class="notice error" role="status">Atur saldo awal dan biaya FIFO persediaan sebelum posting transaksi. <a href="{{ route('accounting.setup') }}">Siapkan sekarang</a>.</div>@endunless
-    <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
+    <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span><span id="draftPriceSource">Sumber harga: {{ $priceSourceOptions ? collect($priceSourceOptions)->firstWhere('value', $priceSource)['label'] : '-' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
     <div id="saleForm" data-draft-id="{{ $draft?->id ?? '' }}" data-create-url="{{ route('sales.drafts.store') }}" data-draft-base="{{ url('/sales/drafts') }}">
         <div class="layout">
             <div>
@@ -44,8 +45,9 @@
                     <div class="form-field"><label for="customerName">Nama pelanggan</label><input id="customerName" name="customer_name" maxlength="160" value="{{ old('customer_name', $draft?->customer_name) }}" placeholder="Pelanggan umum"></div>
                     <div class="form-field"><label for="vehicleModel">Tipe kendaraan</label><input id="vehicleModel" name="vehicle_model" maxlength="120" value="{{ old('vehicle_model', $draft?->vehicle_model) }}" placeholder="Honda Vario 160"></div>
                     <div class="form-field"><label for="customerPhone">Nomor telepon</label><input id="customerPhone" name="customer_phone" maxlength="40" value="{{ old('customer_phone', $draft?->customer_phone) }}" placeholder="08xx-xxxx-xxxx"></div>
-                    <div class="form-field full"><label for="customerSelect">Pilih dari master customer</label><select id="customerSelect" name="customer_id"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
-                    <div class="form-field"><label for="priceLevel">Tingkat harga jual</label><select id="priceLevel" name="price_level"><option value="">Harga umum</option><option value="1">HJ1 · Eceran</option><option value="2">HJ2 · Grosir</option><option value="3">HJ3 · Bengkel / Langganan</option><option value="4">HJ4 · Partai</option><option value="5">HJ5 · Khusus</option></select></div>
+                    <div class="form-field full"><label for="customerSearch">Cari customer (kode / nama / HP)</label><input id="customerSearch" type="search" placeholder="Ketik kode, nama, atau nomor HP customer..." autocomplete="off"></div>
+                    <div class="form-field full"><label for="sale-customer-select">Pilih dari master customer</label><select id="sale-customer-select" name="customer_id" data-testid="sale-customer-select"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-search="{{ strtolower(($customer->code ?? '').' '.($customer->name ?? '').' '.($customer->phone ?? '')) }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
+                    <div class="form-field"><label for="sale-price-source">Sumber harga</label><select id="sale-price-source" name="price_source" data-testid="sale-price-source">@foreach ($priceSourceOptions as $option)<option value="{{ $option['value'] }}" @selected($option['value'] === $priceSource)>{{ $option['label'] }}</option>@endforeach</select><span class="field-hint" id="sale-price-source-hint">Harga khusus otomatis dipakai saat customer dengan daftar harga aktif dipilih.</span></div>
                     <div class="form-field full"><label for="saleNotes">Catatan transaksi</label><textarea id="saleNotes" name="notes" maxlength="1000" placeholder="Keluhan, pekerjaan, atau catatan tambahan">{{ old('notes', $draft?->notes) }}</textarea></div>
                 </div></div></section>
                 <section class="panel"><div class="panel-head sale-items-head"><div class="panel-title">Rincian Jasa &amp; Sparepart <span id="itemCount" class="field-hint">{{ $draft?->items->count() ?? 0 }} item</span></div><div class="code-entry"><input id="itemCode" type="text" autocomplete="off" aria-label="Cari nama, SKU, atau kode jasa" placeholder="Cari nama jasa, sparepart, atau scan barcode..."><button class="btn btn-primary" id="findItem" type="button">Cari master</button></div></div><div class="panel-body">
@@ -101,7 +103,25 @@
     const linesBody = document.getElementById('saleLines');
     const form = document.getElementById('saleForm');
     const items = @json($initialItems);
-    const customerSelect = document.getElementById('customerSelect');
+    const customerSelect = document.getElementById('sale-customer-select');
+    const customerSearch = document.getElementById('customerSearch');
+    customerSearch.addEventListener('input', () => {
+        const term = customerSearch.value.trim().toLowerCase();
+        let firstMatch = '';
+        [...customerSelect.options].forEach((option) => {
+            if (! option.value) return;
+            const visible = ! term || (option.dataset.search || '').includes(term);
+            option.hidden = ! visible;
+            if (visible && ! firstMatch) firstMatch = option.value;
+        });
+        if (term && ! customerSelect.selectedOptions[0]?.dataset.search?.includes(term)) {
+            customerSelect.value = firstMatch;
+            customerSelect.dispatchEvent(new Event('change'));
+        }
+    });
+    const priceSourceSelect = document.getElementById('sale-price-source');
+    const customerPriceLists = @json($customerPriceLists);
+    const hjLabels = @json($hjNames);
     let searchTimer;
     let requestController;
     let draftId = document.getElementById('saleForm').dataset.draftId || null;
@@ -187,7 +207,8 @@
         if (requestController) requestController.abort();
         requestController = new AbortController();
         const query = searchInput.value.trim();
-        const params = new URLSearchParams({ type: catalogType.value });
+        const params = new URLSearchParams({ type: catalogType.value, price_source: priceSourceSelect.value });
+        if (customerSelect.value) params.set('customer_id', customerSelect.value);
         if (query) params.set('q', query);
         results.replaceChildren();
         const loading = document.createElement('div');
@@ -236,7 +257,8 @@
         findItemButton.disabled = true;
         itemCodeMessage.textContent = `Mencari kode ${code} di master...`;
         try {
-            const params = new URLSearchParams({ q: code, type: 'all', exact: '1' });
+            const params = new URLSearchParams({ q: code, type: 'all', exact: '1', price_source: priceSourceSelect.value });
+            if (customerSelect.value) params.set('customer_id', customerSelect.value);
             const response = await fetch(`${searchUrl}?${params}`, {
                 headers: { Accept: 'application/json' },
             });
@@ -285,7 +307,7 @@
         if (existing) {
             existing.quantity += 1;
         } else {
-            items.push({ ...item, quantity: 1, discount_percent: 0 });
+            items.push({ ...item, quantity: 1, discount_percent: 0, source_price: item.price, is_manual_price: false });
         }
         renderLines();
         return true;
@@ -305,6 +327,8 @@
 
         items.forEach((item, index) => {
             const row = document.createElement('tr');
+            row.dataset.itemType = item.type;
+            row.dataset.itemId = String(item.id);
             const identity = document.createElement('td');
             const code = document.createElement('div');
             code.className = 'line-code';
@@ -347,8 +371,49 @@
             quantityControls.append(decrease, quantity, increase);
             quantityCell.append(quantityControls);
             const unitPrice = document.createElement('td');
-            unitPrice.className = 'money';
-            unitPrice.textContent = `Rp ${money(item.price)}`;
+            const lineKey = `${item.type}-${item.id}`;
+            const priceInput = document.createElement('input');
+            priceInput.type = 'number';
+            priceInput.id = `sale-line-price-${lineKey}`;
+            priceInput.dataset.testid = `sale-line-price-${lineKey}`;
+            priceInput.dataset.itemType = item.type;
+            priceInput.dataset.itemId = String(item.id);
+            priceInput.className = 'price-input';
+            priceInput.min = '0';
+            priceInput.max = '999999999999.99';
+            priceInput.step = '0.01';
+            priceInput.value = Number(item.price).toFixed(2);
+            priceInput.setAttribute('aria-label', `Harga satuan ${item.name}`);
+            priceInput.addEventListener('change', () => {
+                const value = Number.parseFloat(priceInput.value);
+                if (! Number.isFinite(value) || value < 0 || value > 999999999999.99) {
+                    priceInput.value = Number(item.price).toFixed(2);
+                    return;
+                }
+                item.price = Math.round(value * 100) / 100;
+                item.is_manual_price = true;
+                renderLines();
+            });
+            unitPrice.append(priceInput);
+            if (item.is_manual_price) {
+                const badge = document.createElement('small');
+                badge.className = 'line-manual-badge';
+                badge.textContent = 'Manual';
+                unitPrice.append(badge);
+                const reset = document.createElement('button');
+                reset.type = 'button';
+                reset.id = `sale-line-price-reset-${lineKey}`;
+                reset.dataset.testid = `sale-line-price-reset-${lineKey}`;
+                reset.className = 'price-reset';
+                reset.textContent = 'Kembalikan ke sumber harga';
+                reset.title = `Harga sumber: Rp ${money(item.source_price ?? item.price)}`;
+                reset.addEventListener('click', () => {
+                    item.price = Number(item.source_price ?? item.price);
+                    item.is_manual_price = false;
+                    renderLines();
+                });
+                unitPrice.append(reset);
+            }
             const discountCell = document.createElement('td');
             discountCell.className = 'discount-cell';
             const discount = document.createElement('input');
@@ -436,13 +501,18 @@
             vehicle_plate: document.getElementById('vehiclePlate').value,
             vehicle_model: document.getElementById('vehicleModel').value,
             notes: document.getElementById('saleNotes').value,
-            price_level: document.getElementById('priceLevel').value || null,
-            items: items.map((item) => ({
-                type: item.type,
-                id: item.id,
-                quantity: item.quantity,
-                discount_percent: item.discount_percent ?? 0,
-            })),
+            price_source: priceSourceSelect.value,
+            items: items.map((item) => {
+                const line = {
+                    type: item.type,
+                    id: item.id,
+                    quantity: item.quantity,
+                    discount_percent: item.discount_percent ?? 0,
+                    is_manual_price: Boolean(item.is_manual_price),
+                };
+                if (item.is_manual_price) line.unit_price = item.price;
+                return line;
+            }),
         };
     }
 
@@ -491,10 +561,12 @@
                 data.items.forEach((saved) => {
                     const current = items.find((item) => item.type === saved.type && Number(item.id) === Number(saved.id));
                     if (current) {
-                        catalogChanged ||= current.price !== saved.price;
+                        catalogChanged ||= current.price !== saved.price || Boolean(current.is_manual_price) !== Boolean(saved.is_manual_price);
                         current.price = saved.price;
+                        current.source_price = saved.source_price;
                         current.stock = saved.stock;
                         current.unit = saved.unit;
+                        current.is_manual_price = saved.is_manual_price;
                     }
                 });
                 if (catalogChanged) renderLines(false);
@@ -556,6 +628,32 @@
             finishButton.disabled = !draftId || items.length === 0;
         }
     });
+    function syncPriceSourceOptions(preferred = null) {
+        const listName = customerPriceLists[customerSelect.value];
+        const previous = priceSourceSelect.value;
+        priceSourceSelect.replaceChildren();
+        if (listName) {
+            const option = document.createElement('option');
+            option.value = 'customer';
+            option.textContent = `Harga Khusus - ${listName}`;
+            priceSourceSelect.append(option);
+        }
+        ['hj1', 'hj2', 'hj3', 'hj4'].forEach((key) => {
+            const option = document.createElement('option');
+            option.value = key;
+            option.textContent = hjLabels[key] || key.toUpperCase();
+            priceSourceSelect.append(option);
+        });
+        const target = preferred || (listName ? 'customer' : 'hj1');
+        const available = [...priceSourceSelect.options].some((option) => option.value === target);
+        priceSourceSelect.value = available ? target : 'hj1';
+        document.getElementById('sale-price-source-hint').textContent = listName
+            ? `Daftar ${listName} dipakai otomatis. HJ1-HJ4 tetap dapat dipilih manual.`
+            : 'Customer ini tidak memiliki daftar khusus aktif; HJ1 dipakai otomatis.';
+        document.getElementById('draftPriceSource').textContent = `Sumber harga: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
+        return priceSourceSelect.value !== previous;
+    }
+
     customerSelect.addEventListener('change', () => {
         const selected = customerSelect.selectedOptions[0];
         if (customerSelect.value) {
@@ -563,6 +661,11 @@
             document.getElementById('customerPhone').value = selected.dataset.phone || '';
             document.getElementById('vehiclePlate').value = selected.dataset.vehiclePlate || '';
         }
+        syncPriceSourceOptions();
+        scheduleDraftSave();
+    });
+    priceSourceSelect.addEventListener('change', () => {
+        document.getElementById('draftPriceSource').textContent = `Sumber harga: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
         scheduleDraftSave();
     });
     ['customerName', 'customerPhone'].forEach((id) => {

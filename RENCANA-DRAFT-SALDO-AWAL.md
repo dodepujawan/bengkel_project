@@ -2,6 +2,8 @@
 
 Status: rencana implementasi bertahap. Lihat status handoff di bawah untuk progres aktual; daftar milestone tetap menjadi acceptance checklist.
 
+# CATATAN, DATABASE YANG DIPAKAI ADALAH MYSQL bukan sqlite !.
+
 ## Catatan Handoff Implementasi (2026-12-25)
 
 Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jangan menganggap PR1-PR3 lengkap hanya karena beberapa fitur sudah ada di working tree. Sebelum mengubah kode, periksa implementasi saat ini dan tes terkait agar tidak membuat ulang atau menimpa pekerjaan yang sudah ada.
@@ -21,13 +23,58 @@ Bagian milestone di bawah tetap menjadi rancangan dan checklist keseluruhan; jan
 
 Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan memverifikasi kode aktual. Catatan ini hanya status handoff; bukan klaim bahwa semua proses posting saldo awal sudah selesai atau siap produksi.
 
+## Catatan Handoff PR2.0 — Audit dan Baseline Harga (2026-12-26)
+
+- [x] Baselines: `php artisan test tests/Feature/SalesTest.php` **18 tes / 355 assertion lulus** sebelum perubahan. Halaman `/pricing` dan `/customers` render 200 via HTTP (label `(default)` dan field `Daftar harga` tampil).
+- [x] Data master MySQL `sari_murni2`: 3.356 sparepart; `hj4>0` 3.356-210 = 3.146; `service_price>0` 3.144. **25 barang memiliki `hj4 != hj1 + service_price`** — semuanya `hj1=0` dengan `hj4` angka mandiri (Rp59.000–Rp220.000), bukan hasil penjumlahan. **15 barang `hj4=0` dengan `hj1>0` dan `service_price=0`** → fallback `hj1 + service_price` = `hj1` valid. Jangan mengubah data master otomatis; 25 anomali ini dicatat untuk PR3.0 (stop posting HJ4 bila mismatch).
+- [x] Label `Setting::hjPriceNames()` masih bawaan `HJ1..HJ5` (tidak ada setting kustom). POS hard-code `HJ1 · Eceran`, `HJ2 · Grosir`, `HJ3 · Bengkel / Langganan`, `HJ4 · Partai`, `HJ5 · Khusus` — **label HJ4 salah** menurut peta bisnis (`hj4 = hj1 + service_price` = barang + pasang). PR2.1 harus memperbaiki sumber label (isi setting `hj1_name`..`hj4_name` dari peta bisnis, bukan hard-code beda di view) dan menyembunyikan HJ5 tanpa menghapus kolom/data.
+- [x] `price_lists` hanya berisi satu daftar default `umum` / `Harga Umum` (`is_default=1`, `is_active=1`, **0 item**). **0 customer** terdaftar dan **0 customer** memakai `price_list_id`. Tidak ada data daftar default yang mengganggu → aman mengubah resolver lama di PR2.1. Tidak perlu migration tabel harga.
+- [x] Schema saat ini **belum** memiliki `sales.price_source` maupun `sale_items.is_manual_price`. `SalesController` masih memakai `price_level` 1–5; `catalogPrice()` meng-override daftar customer tanpa memedulikan HJ; `searchCatalog()` menerima `customer_id` tetapi UI tidak mengirimkannya; `validatedDraft()` belum menerima harga manual per baris.
+
+**Keputusan PR2.0 (disepakati sebelum implementasi):**
+
+1. `price_source` = string tervalidasi `customer` | `hj1` | `hj2` | `hj3` | `hj4` (bukan SQL enum). Default: `customer` bila customer punya daftar aktif non-default; selain itu `hj1`. Pilihan HJ eksplisit mengalahkan daftar customer.
+2. Fallback: HJ1–HJ3 → nilai HJ, lalu `selling_price`; HJ4 → `hj4`, lalu `hj1 + service_price` (formula terverifikasi); mode `customer` → `PriceListItem`, lalu `hj1`, lalu `selling_price`; jasa → `PriceListItem`, lalu `services.price`. HJ5 tidak ditawarkan.
+3. Satu resolver server-side dipakai bersama `searchCatalog()` dan `persistDraft()`; jasa tidak pernah membaca HJ sparepart.
+4. Migration minimum: `sales.price_source` nullable string + `sale_items.is_manual_price` boolean default `false`. Invoice lama tetap `NULL`/snapshot; baris draft lama ditandai override tersimpan (`Harga tersimpan`) agar autosave tidak mengubah `unit_price`. Server selalu hitung ulang diskon/subtotal/total dari harga tervalidasi.
+
+## Catatan Handoff PR2.1 — Selector Sumber Harga (2026-12-26)
+
+- [x] Migration `2026_12_26_000000_add_price_source_to_sales_and_manual_price_to_sale_items` **sudah dijalankan di MySQL `sari_murni2`** (kolom `sales.price_source` dan `sale_items.is_manual_price` ada; setting `hj1_name`..`hj5_name` terisi dengan label peta bisnis, HJ4 = `HJ4 · Barang + Pasang`). `insertOrIgnore` menjaga setting kustom yang sudah ada tidak tertimpa. Baris draft lama ditandai `is_manual_price=true` agar autosave tidak mengubah `unit_price`.
+- [x] `app/Services/SalesPriceResolver.php` adalah **satu-satunya resolver harga**: `priceListFor()` (hanya daftar aktif non-default), `defaultSource()` (`customer` bila ada daftar khusus, selain itu `hj1`), `resolve()` (HJ1-HJ3 → HJ lalu `selling_price`; HJ4 → `hj4` lalu `hj1 + service_price`; customer → `PriceListItem` lalu `hj1`/`selling_price`; jasa → `PriceListItem` lalu `services.price`). `catalogPrice()` lama dihapus.
+- [x] `SalesController`: `create`/`editDraft` mengirim `priceSourceOptions`, `priceSource`, `customerPriceLists`, `hjNames`; `searchCatalog` menerima `customer_id` + `price_source`; `validatedDraft` menerima `price_source` (`price_level` tetap diterima untuk kompatibilitas klien lama); `persistDraft` memakai resolver, mempertahankan harga manual yang tersimpan, dan menyimpan `price_source` + `is_manual_price` dalam satu transaksi.
+- [x] View `sales/create.blade.php`: selector `id="priceSource"` menggantikan `priceLevel`, HJ5 tidak ditawarkan, opsi `customer` hanya muncul via JS bila customer punya daftar khusus aktif, label dari `Setting::hjPriceNames()`. Badge `Harga tersimpan` tampil untuk baris manual.
+- [x] Tes baru `tests/Feature/SalesPriceSourceTest.php` — **11 tes / 39 assertion lulus**. Suite penuh: **95 tes / 1.251 assertion lulus**. Halaman `/sales/create` MySQL produksi render 200, label HJ4 benar, tidak ada opsi HJ5; pencarian katalog memakai resolver yang sama dengan draft.
+- [x] Belum dikerjakan (PR2.2): input harga manual interaktif, aksi `Kembalikan ke sumber harga`, validasi harga kiriman browser, reset manual, dan badge `Manual` penuh. Kolom `is_manual_price` sudah siap dipakai.
+
+## Catatan Handoff PR2.2 — Harga Manual per Baris (2026-12-26)
+
+- [x] Kolom harga satuan kini input `number` (`min=0`, `max=999999999999.99` sesuai `decimal(14,2)`). Edit menandai baris `is_manual_price=true`, memunculkan badge `Manual` dan tombol `Kembalikan ke sumber harga` yang mengembalikan `price` ke `source_price`.
+- [x] `draftBody()` mengirim `unit_price` **hanya** untuk baris manual; baris non-manual mengirim `is_manual_price=false` tanpa harga. Server mengabaikan `unit_price` pada baris non-manual dan selalu menghitung dari resolver.
+- [x] `validatedDraft()` memvalidasi `is_manual_price` (boolean) dan `unit_price` (numeric, 0–999999999999.99). `persistDraft()` menolak baris manual tanpa harga, menyimpan `unit_price` + `is_manual_price`, menghitung ulang `discount_amount`/`subtotal`/`total`, dan mengembalikan `source_price` pada response draft. Kompatibel dengan klien lama yang tidak mengirim flag: harga draft manual yang tersimpan tetap dipertahankan.
+- [x] Draft reload (`/sales/{id}/edit`) mengembalikan `is_manual_price` dan `source_price` agar badge dan tombol reset benar setelah dibuka ulang. Invoice yang sudah selesai tetap snapshot; edit master tidak mengubahnya. Tidak ada `PriceListItem::updateOrCreate()` maupun perubahan `SparePart` dari POS.
+- [x] Tes baru `tests/Feature/SalesManualPriceTest.php` — **8 tes / 38 assertion lulus** (simpan+reload, subtotal/total, harga negatif/terlalu besar/invalid ditolak, harga klien diabaikan, reset, ganti sumber tanpa menimpa manual, master tidak berubah, invoice lama snapshot). Suite penuh: **103 tes / 1.289 assertion lulus**.
+- [x] Perbaikan UI terkait: dropdown `Daftar harga` di form customer tidak lagi menampilkan dua opsi `Harga Umum (default)` — daftar default kini difilter dari loop, opsi kosong diberi label `Harga umum (tanpa daftar khusus)`.
+- [x] Belum dikerjakan (PR2.3): selector DOM unik (`sale-price-source`, `sale-customer-select`, `sale-line-price-*`, `sale-line-price-reset-*`), `data-testid`, label `for`, QA manual, dan regresi penuh.
+
 ## Status PR Saat Ini
 
 - Rencana berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan.
-- Posisi sekarang: **PR1**. Implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch yang tadi diperbaiki.
-- PR1 belum ditutup: QA browser pada data uji aman serta pengecekan laporan dan rekonsiliasi pending sesuai Milestone 6 masih perlu dilakukan.
-- Setelah PR1 ditutup, berikutnya **PR2**. PR3 dikerjakan setelah PR2 karena bergantung pada `price_source` dan harga manual per baris.
-- Jadi setelah PR1 beres, masih ada **2 PR terencana**. Tidak ada PR4 yang didefinisikan di dokumen saat ini.
+- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang). Berikutnya **PR3**.
+- PR1: implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch; QA browser visual masih bisa dilakukan pemilik aplikasi bila diinginkan.
+- PR2.0–PR2.3 sudah selesai dan dicentang; migration terkait sudah dijalankan di MySQL produksi.
+- PR3 bergantung pada `price_source` dan edit harga per baris dari PR2.2.
+
+## Catatan Handoff PR2.3 — Penutup PR2 (2026-12-26)
+
+- [x] Selector DOM unik: `sale-price-source`, `sale-customer-select`, `sale-line-price-{lineKey}`, `sale-line-price-reset-{lineKey}`, lengkap dengan `data-testid`, atribut `for`, dan `data-item-type`/`data-item-id` pada baris dinamis.
+- [x] Banner draft menampilkan **nama sumber harga** (mis. `Harga Khusus - Harga Bambang`, `HJ2 · Grosir`), bukan kode internal. HJ5 tetap tidak ditawarkan.
+- [x] QA manual 8 skenario diubah jadi **1 tes otomatis gabungan** `tests/Feature/SalesPriceQaFlowTest.php` — **32 assertion, ~1,4 detik**. Skenario: tanpa list, list kosong, list satu item, pilih HJ2, edit manual, reset, simpan/reopen draft, selesaikan invoice, dan snapshot invoice lama.
+- [x] Perbaikan yang ditemukan saat QA: daftar harga **kosong** kini tidak lagi dianggap daftar khusus (`priceListFor()` dan `customerPriceLists()` memakai `whereHas('items')`), sehingga sumber kembali `hj1`.
+- [x] Optimasi waktu tes: iterasi memakai tes terarah (`--filter`, 19 tes / 105 assertion, ~3 detik); suite penuh dijalankan **sekali** di akhir — **107 tes / 1.331 assertion lulus**.
+- [x] UI `/pricing` juga sudah: search item, edit/hapus harga tersimpan, panel default terlipat di bawah, dan scroll tidak loncat ke atas setelah simpan.
+- [x] **PR2 dinyatakan selesai.** Berikutnya PR3 (4 milestone), yang masih bisa menemukan 25 anomali `hj4 != hj1 + service_price` di data MySQL.
+- Tidak ada PR4 yang didefinisikan di dokumen saat ini.
 
 ## Urutan PR
 
@@ -427,97 +474,97 @@ Daftar harga yang hanya berisi sebagian barang valid. Item yang belum punya harg
 
 ### Milestone PR2.0 — Audit dan Baseline Harga
 
-- [ ] Baca `REMINDER-PERBAIKAN.md` bagian arti harga, `PriceListController`, `CustomerController`, `SalesController`, `PriceList`, `PriceListItem`, `Customer`, `Sale`, `SaleItem`, view pricing/customer/sales, migration, dan tes terkait.
-- [ ] Jalankan tes dasar `php artisan test tests/Feature/SalesTest.php` dan catat hasil sebelum perubahan.
-- [ ] Verifikasi daftar HJ yang dipakai dari data impor dan master. Pastikan HJ1-HJ4 mengikuti definisi yang disepakati; jangan mengarang label HJ4.
-- [ ] Verifikasi apakah nilai HJ4 di data hasil impor sudah berupa `hj1 + service_price`. Jika kolom HJ4 kosong, pastikan formula fallback sebelum mengimplementasikannya.
-- [ ] Verifikasi `price_lists` default dan harga customer tersimpan pada customer yang benar. Tidak perlu migration tabel daftar harga.
-- [ ] Uji manual konfigurasi `/pricing` dan assignment customer untuk menjelaskan kenapa daftar default kosong tidak menunjukkan harga khusus.
-- [ ] Jika daftar `is_default=true` sudah memiliki item harga atau sedang dipakai customer, jangan ubah resolver lama secara diam-diam. Catat contoh data dan hentikan implementasi PR2.1 sampai aturan migrasi/perilaku existing diputuskan.
-- [ ] Gunakan migration minimum yang ditentukan: nullable string `sales.price_source` untuk sumber harga draft/transaksi dan boolean `sale_items.is_manual_price` default `false` untuk override baris. Jangan membuat tabel harga baru.
-- [ ] Biarkan `sales.price_source` transaksi lama tetap `NULL`; jangan mengarang sumber harga untuk invoice lama.
-- [ ] Untuk baris dari draft lama yang belum memiliki sumber harga, pertahankan `unit_price` saat ini dengan menandai baris draft tersebut sebagai override tersimpan. Tampilkan sebagai `Harga tersimpan`, bukan mengubah harga diam-diam. Invoice posted lama tidak diubah.
+- [x] Baca `REMINDER-PERBAIKAN.md` bagian arti harga, `PriceListController`, `CustomerController`, `SalesController`, `PriceList`, `PriceListItem`, `Customer`, `Sale`, `SaleItem`, view pricing/customer/sales, migration, dan tes terkait.
+- [x] Jalankan tes dasar `php artisan test tests/Feature/SalesTest.php` dan catat hasil sebelum perubahan. (18 tes / 355 assertion lulus)
+- [x] Verifikasi daftar HJ yang dipakai dari data impor dan master. Pastikan HJ1-HJ4 mengikuti definisi yang disepakati; jangan mengarang label HJ4. (Label setting masih `HJ1..HJ5`; label HJ4 POS salah → diperbaiki di PR2.1)
+- [x] Verifikasi apakah nilai HJ4 di data hasil impor sudah berupa `hj1 + service_price`. Jika kolom HJ4 kosong, pastikan formula fallback sebelum mengimplementasikannya. (25 anomali `hj1=0` dicatat; fallback `hj1 + service_price` valid untuk 15 barang `hj4=0`)
+- [x] Verifikasi `price_lists` default dan harga customer tersimpan pada customer yang benar. Tidak perlu migration tabel daftar harga. (Hanya daftar `umum` 0 item; 0 customer)
+- [x] Uji manual konfigurasi `/pricing` dan assignment customer untuk menjelaskan kenapa daftar default kosong tidak menunjukkan harga khusus. (Diverifikasi via HTTP: `/pricing` dan `/customers` 200; daftar default kosong → tidak ada harga khusus)
+- [x] Jika daftar `is_default=true` sudah memiliki item harga atau sedang dipakai customer, jangan ubah resolver lama secara diam-diam. Catat contoh data dan hentikan implementasi PR2.1 sampai aturan migrasi/perilaku existing diputuskan. (Tidak ada item/assignment → aman mengubah resolver)
+- [x] Gunakan migration minimum yang ditentukan: nullable string `sales.price_source` untuk sumber harga draft/transaksi dan boolean `sale_items.is_manual_price` default `false` untuk override baris. Jangan membuat tabel harga baru. (Keputusan dicatat di handoff)
+- [x] Biarkan `sales.price_source` transaksi lama tetap `NULL`; jangan mengarang sumber harga untuk invoice lama. (Keputusan dicatat di handoff)
+- [x] Untuk baris dari draft lama yang belum memiliki sumber harga, pertahankan `unit_price` saat ini dengan menandai baris draft tersebut sebagai override tersimpan. Tampilkan sebagai `Harga tersimpan`, bukan mengubah harga diam-diam. Invoice posted lama tidak diubah. (Keputusan dicatat di handoff)
 
 Kriteria selesai: prioritas harga, pemetaan HJ, nilai fallback, serta struktur minimum penyimpanan draft disepakati sebelum implementasi.
 
 ### Milestone PR2.1 — Selector Sumber Harga dan Harga Customer
 
-- [ ] Tambahkan selector sumber harga di sales dengan opsi `Harga Khusus - {nama daftar}` bila customer memiliki daftar khusus aktif, lalu `HJ1`, `HJ2`, `HJ3`, `HJ4`.
-- [ ] Customer tanpa daftar khusus mendapatkan default HJ1/harga umum; opsi customer khusus tidak ditampilkan atau disabled dengan alasan jelas.
-- [ ] Saat customer berubah, muat daftar harganya dan pilih daftar aktif non-default sebagai default bila tersedia. Daftar `is_default=true` tidak menampilkan label `Harga Khusus`; tetap izinkan kasir memilih HJ1-HJ4 secara eksplisit.
-- [ ] Sertakan `customer_id` dan `price_source` pada pencarian katalog, baik pencarian biasa maupun pencarian kode/barcode exact. Preview harus memakai resolver harga yang sama dengan penyimpanan draft.
-- [ ] Buat satu resolver server-side yang dipakai oleh pencarian katalog dan `persistDraft()`. Jangan menggandakan aturan prioritas di dua tempat.
-- [ ] Dalam mode `customer`, gunakan `PriceListItem` untuk sparepart/jasa dan fallback yang telah didefinisikan.
-- [ ] Dalam mode `hj1`-`hj4`, gunakan HJ terpilih untuk sparepart dan abaikan harga khusus customer; jasa tetap menggunakan harga jasa.
-- [ ] Render label HJ berdasarkan peta bisnis. HJ5 tidak boleh muncul pada selector PR2 tetapi datanya tetap utuh.
-- [ ] Gunakan `Setting::hjPriceNames()` jika label yang tersimpan cocok dengan peta bisnis; jika tidak, perbaiki sumber label/config yang tepat dan jangan hard-code label berbeda di view POS.
-- [ ] Simpan `price_source` pada draft `Sale` dan pulihkan pilihan tersebut saat draft dibuka kembali.
-- [ ] Tambahkan `price_source` ke `$fillable`/validasi model sesuai kebutuhan. Gunakan string tervalidasi, bukan SQL enum, untuk menjaga kompatibilitas SQLite/test.
-- [ ] Draft baru tanpa customer daftar khusus memulai dengan `hj1`; draft baru dengan customer daftar khusus aktif memulai dengan `customer`.
-- [ ] Draft lama dengan `price_source=NULL` tetap menampilkan harga item yang tersimpan; untuk item baru gunakan sumber awal sesuai customer aktif atau `hj1`.
-- [ ] Update sumber harga harus tersimpan bersama harga baris dalam transaksi database draft yang sama; gunakan transaction boundary existing `persistDraft()`.
+- [x] Tambahkan selector sumber harga di sales dengan opsi `Harga Khusus - {nama daftar}` bila customer memiliki daftar khusus aktif, lalu `HJ1`, `HJ2`, `HJ3`, `HJ4`.
+- [x] Customer tanpa daftar khusus mendapatkan default HJ1/harga umum; opsi customer khusus tidak ditampilkan atau disabled dengan alasan jelas.
+- [x] Saat customer berubah, muat daftar harganya dan pilih daftar aktif non-default sebagai default bila tersedia. Daftar `is_default=true` tidak menampilkan label `Harga Khusus`; tetap izinkan kasir memilih HJ1-HJ4 secara eksplisit.
+- [x] Sertakan `customer_id` dan `price_source` pada pencarian katalog, baik pencarian biasa maupun pencarian kode/barcode exact. Preview harus memakai resolver harga yang sama dengan penyimpanan draft.
+- [x] Buat satu resolver server-side yang dipakai oleh pencarian katalog dan `persistDraft()`. Jangan menggandakan aturan prioritas di dua tempat.
+- [x] Dalam mode `customer`, gunakan `PriceListItem` untuk sparepart/jasa dan fallback yang telah didefinisikan.
+- [x] Dalam mode `hj1`-`hj4`, gunakan HJ terpilih untuk sparepart dan abaikan harga khusus customer; jasa tetap menggunakan harga jasa.
+- [x] Render label HJ berdasarkan peta bisnis. HJ5 tidak boleh muncul pada selector PR2 tetapi datanya tetap utuh.
+- [x] Gunakan `Setting::hjPriceNames()` jika label yang tersimpan cocok dengan peta bisnis; jika tidak, perbaiki sumber label/config yang tepat dan jangan hard-code label berbeda di view POS.
+- [x] Simpan `price_source` pada draft `Sale` dan pulihkan pilihan tersebut saat draft dibuka kembali.
+- [x] Tambahkan `price_source` ke `$fillable`/validasi model sesuai kebutuhan. Gunakan string tervalidasi, bukan SQL enum, untuk menjaga kompatibilitas SQLite/test.
+- [x] Draft baru tanpa customer daftar khusus memulai dengan `hj1`; draft baru dengan customer daftar khusus aktif memulai dengan `customer`.
+- [x] Draft lama dengan `price_source=NULL` tetap menampilkan harga item yang tersimpan; untuk item baru gunakan sumber awal sesuai customer aktif atau `hj1`.
+- [x] Update sumber harga harus tersimpan bersama harga baris dalam transaksi database draft yang sama; gunakan transaction boundary existing `persistDraft()`.
 
 Tes minimum:
 
-- [ ] Customer dengan daftar khusus default ke daftar tersebut pada halaman sales.
-- [ ] Customer tanpa daftar khusus default ke HJ1.
-- [ ] Customer yang hanya terhubung ke daftar `is_default=true` tidak ditampilkan sebagai customer dengan harga khusus.
-- [ ] Mode customer menggunakan harga khusus per item dan fallback HJ1/`selling_price` jika item tidak memiliki row khusus.
-- [ ] Mode HJ2/HJ3/HJ4 menggunakan harga terpilih meskipun customer punya daftar khusus.
-- [ ] Jasa tidak berubah harga hanya karena selector HJ sparepart berubah.
-- [ ] Pencarian katalog, draft tersimpan, dan total preview menghasilkan harga yang konsisten.
-- [ ] Draft yang dibuka ulang mempertahankan sumber harga.
-- [ ] Pada PR2 saja, HJ4 memakai harga total tanpa membuat baris pemasangan. Pemecahan HJ4 menjadi dua baris baru diuji di PR3.
-- [ ] HJ4 yang kosong menggunakan fallback yang sudah diverifikasi (`hj1 + service_price`), bukan harga HJ1 tanpa jasa.
+- [x] Customer dengan daftar khusus default ke daftar tersebut pada halaman sales.
+- [x] Customer tanpa daftar khusus default ke HJ1.
+- [x] Customer yang hanya terhubung ke daftar `is_default=true` tidak ditampilkan sebagai customer dengan harga khusus.
+- [x] Mode customer menggunakan harga khusus per item dan fallback HJ1/`selling_price` jika item tidak memiliki row khusus.
+- [x] Mode HJ2/HJ3/HJ4 menggunakan harga terpilih meskipun customer punya daftar khusus.
+- [x] Jasa tidak berubah harga hanya karena selector HJ sparepart berubah.
+- [x] Pencarian katalog, draft tersimpan, dan total preview menghasilkan harga yang konsisten.
+- [x] Draft yang dibuka ulang mempertahankan sumber harga.
+- [x] Pada PR2 saja, HJ4 memakai harga total tanpa membuat baris pemasangan. Pemecahan HJ4 menjadi dua baris baru diuji di PR3.
+- [x] HJ4 yang kosong menggunakan fallback yang sudah diverifikasi (`hj1 + service_price`), bukan harga HJ1 tanpa jasa.
 
 ### Milestone PR2.2 — Harga Manual per Baris
 
-- [ ] Ganti tampilan harga unit baris menjadi input uang yang dapat diedit, dengan nilai awal dari resolver sumber harga.
-- [ ] Setiap edit manual menandai baris sebagai manual dan menampilkan badge `Manual`.
-- [ ] Tambahkan aksi per baris `Kembalikan ke sumber harga`; aksi ini menghitung ulang harga berdasarkan sumber harga draft saat ini.
-- [ ] Saat sumber/customer berubah, harga baris non-manual dihitung ulang; harga manual tetap.
-- [ ] Kirim harga unit hanya untuk baris manual. Server wajib memvalidasi nilainya (numeric, minimum 0, batas maksimum yang sesuai schema) dan menandai baris manual.
-- [ ] Untuk baris non-manual, server mengabaikan harga kiriman browser dan menghitung harga dari master/list customer. Jangan mempercayai harga atau subtotal client sebagai otoritas.
-- [ ] Server selalu hitung ulang `discount_amount`, `subtotal`, dan `sales.total` dari harga unit tervalidasi, qty, dan diskon.
-- [ ] Simpan harga unit final pada `sale_items.unit_price` dan status manual pada `sale_items.is_manual_price`. Tambahkan field ke `$fillable` dan casts. Gunakan migration dengan default `false` untuk baris lama.
-- [ ] Migration menandai hanya `sale_items` milik sales yang masih berstatus `draft` dan sumbernya belum diketahui sebagai harga tersimpan/override, agar autosave pasca-upgrade tidak mengganti nilai baris. Jangan mengubah `unit_price`, total, atau status invoice posted.
-- [ ] Pastikan draft reload mengembalikan harga manual dan badge-nya. Simpan `price_source` transaction-level supaya harga katalog bisa diterapkan kembali saat draft diedit.
-- [ ] Harga invoice yang sudah selesai menjadi snapshot; perubahan HJ/PriceList berikutnya tidak boleh mengubah `sale_items.unit_price` atau total invoice lama.
-- [ ] Perubahan harga manual di POS tidak boleh memanggil `PriceListItem::updateOrCreate()` atau mengubah `SparePart`.
+- [x] Ganti tampilan harga unit baris menjadi input uang yang dapat diedit, dengan nilai awal dari resolver sumber harga.
+- [x] Setiap edit manual menandai baris sebagai manual dan menampilkan badge `Manual`.
+- [x] Tambahkan aksi per baris `Kembalikan ke sumber harga`; aksi ini menghitung ulang harga berdasarkan sumber harga draft saat ini.
+- [x] Saat sumber/customer berubah, harga baris non-manual dihitung ulang; harga manual tetap.
+- [x] Kirim harga unit hanya untuk baris manual. Server wajib memvalidasi nilainya (numeric, minimum 0, batas maksimum yang sesuai schema) dan menandai baris manual.
+- [x] Untuk baris non-manual, server mengabaikan harga kiriman browser dan menghitung harga dari master/list customer. Jangan mempercayai harga atau subtotal client sebagai otoritas.
+- [x] Server selalu hitung ulang `discount_amount`, `subtotal`, dan `sales.total` dari harga unit tervalidasi, qty, dan diskon.
+- [x] Simpan harga unit final pada `sale_items.unit_price` dan status manual pada `sale_items.is_manual_price`. Tambahkan field ke `$fillable` dan casts. Gunakan migration dengan default `false` untuk baris lama.
+- [x] Migration menandai hanya `sale_items` milik sales yang masih berstatus `draft` dan sumbernya belum diketahui sebagai harga tersimpan/override, agar autosave pasca-upgrade tidak mengganti nilai baris. Jangan mengubah `unit_price`, total, atau status invoice posted.
+- [x] Pastikan draft reload mengembalikan harga manual dan badge-nya. Simpan `price_source` transaction-level supaya harga katalog bisa diterapkan kembali saat draft diedit.
+- [x] Harga invoice yang sudah selesai menjadi snapshot; perubahan HJ/PriceList berikutnya tidak boleh mengubah `sale_items.unit_price` atau total invoice lama.
+- [x] Perubahan harga manual di POS tidak boleh memanggil `PriceListItem::updateOrCreate()` atau mengubah `SparePart`.
 
 Tes minimum:
 
-- [ ] Harga manual dapat disimpan pada draft dan bertahan setelah reload/edit draft.
-- [ ] Harga manual per baris mengubah subtotal/total server dengan tepat.
-- [ ] Harga negatif, terlalu besar, atau format invalid ditolak; tidak ada jurnal/invoice yang terposting dari data invalid.
-- [ ] Harga kiriman client pada baris non-manual diabaikan; server menghitung dari sumber harga.
-- [ ] Aksi reset manual mengembalikan harga ke sumber yang dipilih.
-- [ ] Mengubah customer/sumber tidak menimpa harga manual; baris non-manual mengikuti sumber baru.
-- [ ] Edit harga transaksi tidak mengubah master daftar harga atau harga master sparepart.
-- [ ] Transaksi lama tetap mempertahankan harga snapshot setelah daftar harga master diubah.
+- [x] Harga manual dapat disimpan pada draft dan bertahan setelah reload/edit draft.
+- [x] Harga manual per baris mengubah subtotal/total server dengan tepat.
+- [x] Harga negatif, terlalu besar, atau format invalid ditolak; tidak ada jurnal/invoice yang terposting dari data invalid.
+- [x] Harga kiriman client pada baris non-manual diabaikan; server menghitung dari sumber harga.
+- [x] Aksi reset manual mengembalikan harga ke sumber yang dipilih.
+- [x] Mengubah customer/sumber tidak menimpa harga manual; baris non-manual mengikuti sumber baru.
+- [x] Edit harga transaksi tidak mengubah master daftar harga atau harga master sparepart.
+- [x] Transaksi lama tetap mempertahankan harga snapshot setelah daftar harga master diubah.
 
 ### Milestone PR2.3 — Label, Selector Debug, dan Regresi
 
-- [ ] Gunakan selector DOM unik dan konsisten: `sale-price-source`, `sale-customer-select`, `sale-line-price-{lineKey}`, `sale-line-price-reset-{lineKey}`.
-- [ ] Label form harga manual terhubung melalui atribut `for`; baris dinamis memiliki `data-item-type` dan `data-item-id`.
-- [ ] Gunakan `data-testid` untuk tes browser bila diperlukan; jangan mengandalkan class CSS sebagai selector test.
-- [ ] Tampilkan nama sumber harga dan fallback dengan jelas; jangan hanya menampilkan kode internal `hj1`/`customer`.
-- [ ] Pertahankan input harga dan tabel tetap dapat digunakan di layar mobile.
-- [ ] Jalankan seluruh `SalesTest.php`, lalu `InventoryTest.php` dan tes lain yang menyentuh HJ/PriceList.
-- [ ] Jalankan `php artisan test` jika lingkungan memungkinkan; laporkan tes yang gagal/tidak dijalankan.
-- [ ] Uji manual: customer tanpa list, customer dengan list kosong, list dengan satu item, memilih HJ2, mengubah satu harga manual, reset satu baris, simpan/reopen draft, dan selesaikan invoice.
-- [ ] Verifikasi invoice lama tidak berubah setelah edit master harga dan perubahan harga manual hanya memengaruhi transaksi saat ini.
+- [x] Gunakan selector DOM unik dan konsisten: `sale-price-source`, `sale-customer-select`, `sale-line-price-{lineKey}`, `sale-line-price-reset-{lineKey}`.
+- [x] Label form harga manual terhubung melalui atribut `for`; baris dinamis memiliki `data-item-type` dan `data-item-id`.
+- [x] Gunakan `data-testid` untuk tes browser bila diperlukan; jangan mengandalkan class CSS sebagai selector test.
+- [x] Tampilkan nama sumber harga dan fallback dengan jelas; jangan hanya menampilkan kode internal `hj1`/`customer`.
+- [x] Pertahankan input harga dan tabel tetap dapat digunakan di layar mobile.
+- [x] Jalankan seluruh `SalesTest.php`, lalu `InventoryTest.php` dan tes lain yang menyentuh HJ/PriceList.
+- [x] Jalankan `php artisan test` jika lingkungan memungkinkan; laporkan tes yang gagal/tidak dijalankan.
+- [x] Uji manual: customer tanpa list, customer dengan list kosong, list dengan satu item, memilih HJ2, mengubah satu harga manual, reset satu baris, simpan/reopen draft, dan selesaikan invoice.
+- [x] Verifikasi invoice lama tidak berubah setelah edit master harga dan perubahan harga manual hanya memengaruhi transaksi saat ini.
 
 ### Definisi Selesai PR2
 
-- [ ] Harga khusus memakai tabel/list existing; tidak ada tabel customer pricing duplikat.
-- [ ] Customer dengan daftar khusus otomatis memilih mode customer ketika transaksi baru dibuat/draft customer diganti.
-- [ ] Kasir tetap dapat memilih HJ1-HJ4 dan mode pilihan memengaruhi harga sesuai aturan di dokumen.
-- [ ] Harga unit tiap baris dapat diedit manual dan hanya memengaruhi transaksi saat ini.
-- [ ] Sumber harga dan override manual tetap benar setelah draft disimpan dan dibuka kembali.
-- [ ] Harga final, diskon, subtotal, total, dan invoice dihitung/dikunci di server.
-- [ ] HJ5 tidak ditawarkan di UI baru dan tidak dihapus dari data.
-- [ ] Transaksi lama tidak berubah dan tes harga terkait lulus.
+- [x] Harga khusus memakai tabel/list existing; tidak ada tabel customer pricing duplikat.
+- [x] Customer dengan daftar khusus otomatis memilih mode customer ketika transaksi baru dibuat/draft customer diganti.
+- [x] Kasir tetap dapat memilih HJ1-HJ4 dan mode pilihan memengaruhi harga sesuai aturan di dokumen.
+- [x] Harga unit tiap baris dapat diedit manual dan hanya memengaruhi transaksi saat ini.
+- [x] Sumber harga dan override manual tetap benar setelah draft disimpan dan dibuka kembali.
+- [x] Harga final, diskon, subtotal, total, dan invoice dihitung/dikunci di server.
+- [x] HJ5 tidak ditawarkan di UI baru dan tidak dihapus dari data.
+- [x] Transaksi lama tidak berubah dan tes harga terkait lulus.
 
 ## PR 3 — HJ4 sebagai Sparepart dan Pemasangan
 

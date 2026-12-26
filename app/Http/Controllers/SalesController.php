@@ -9,13 +9,15 @@ use App\Models\ReceivableReceipt;
 use App\Models\JournalEntry;
 use App\Models\AccountingSetting;
 use App\Models\Customer;
+use App\Models\PriceList;
 use App\Models\Service;
 use App\Models\SparePart;
-use App\Models\PriceListItem;
 use App\Models\SaleItem;
+use App\Models\Setting;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
 use App\Services\PendingSaleReconciliationService;
+use App\Services\SalesPriceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -769,11 +771,17 @@ class SalesController extends Controller
 
     public function create(): View
     {
+        $context = $this->priceSourceContext(null, null);
+
         return view('sales.create', [
             'draft' => null,
             'initialItems' => [],
             'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
             'accountingEnabled' => AccountingSetting::query()->exists(),
+            'priceSourceOptions' => $context['options'],
+            'priceSource' => $context['source'],
+            'customerPriceLists' => $this->customerPriceLists(),
+            'hjNames' => Setting::hjPriceNames(),
         ]);
     }
 
@@ -783,24 +791,76 @@ class SalesController extends Controller
             return redirect()->route('sales.show', $sale);
         }
 
-        $sale->load('items.sparePart');
+        $sale->load('items.sparePart', 'items.service');
+        $context = $this->priceSourceContext($sale->customer_id, $sale->price_source);
+        $resolver = app(SalesPriceResolver::class);
+        $priceList = $resolver->priceListFor($sale->customer_id);
+        $priceSource = $sale->price_source ?: $resolver->defaultSource($sale->customer_id);
 
         return view('sales.create', [
             'draft' => $sale,
             'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
-            'initialItems' => $sale->items->map(fn ($item) => [
-                'type' => $item->item_type,
-                'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
-                'code' => $item->code,
-                'name' => $item->name,
-                'price' => (float) $item->unit_price,
-                'stock' => $item->item_type === 'part' ? ($item->sparePart?->stock ?? 0) : null,
-                'unit' => $item->item_type === 'part' ? ($item->sparePart?->unit ?? 'pcs') : 'jasa',
-                'quantity' => $item->quantity,
-                'discount_percent' => (float) $item->discount_percent,
-            ])->all(),
+            'initialItems' => $sale->items->map(function ($item) use ($resolver, $priceList, $priceSource) {
+                $catalogItem = $item->item_type === 'part' ? $item->sparePart : $item->service;
+                $sourcePrice = $catalogItem
+                    ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
+                    : (float) $item->unit_price;
+
+                return [
+                    'type' => $item->item_type,
+                    'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
+                    'code' => $item->code,
+                    'name' => $item->name,
+                    'price' => (float) $item->unit_price,
+                    'source_price' => round($sourcePrice, 2),
+                    'stock' => $item->item_type === 'part' ? ($item->sparePart?->stock ?? 0) : null,
+                    'unit' => $item->item_type === 'part' ? ($item->sparePart?->unit ?? 'pcs') : 'jasa',
+                    'quantity' => $item->quantity,
+                    'discount_percent' => (float) $item->discount_percent,
+                    'is_manual_price' => (bool) $item->is_manual_price,
+                ];
+            })->all(),
             'accountingEnabled' => AccountingSetting::query()->exists(),
+            'priceSourceOptions' => $context['options'],
+            'priceSource' => $context['source'],
+            'customerPriceLists' => $this->customerPriceLists(),
+            'hjNames' => Setting::hjPriceNames(),
         ]);
+    }
+
+    private function customerPriceLists(): array
+    {
+        $priceLists = PriceList::query()
+            ->where('is_active', true)
+            ->where('is_default', false)
+            ->whereHas('items')
+            ->pluck('name', 'id');
+        $map = [];
+        foreach (Customer::query()->whereNotNull('price_list_id')->get(['id', 'price_list_id']) as $customer) {
+            if ($priceLists->has($customer->price_list_id)) {
+                $map[(string) $customer->id] = $priceLists->get($customer->price_list_id);
+            }
+        }
+
+        return $map;
+    }
+
+    private function priceSourceContext(?int $customerId, ?string $selected): array
+    {
+        $resolver = app(SalesPriceResolver::class);
+        $priceList = $resolver->priceListFor($customerId);
+        $hjNames = Setting::hjPriceNames();
+        $options = [];
+        if ($priceList) {
+            $options[] = ['value' => 'customer', 'label' => 'Harga Khusus - '.$priceList->name];
+        }
+        foreach (['hj1', 'hj2', 'hj3', 'hj4'] as $key) {
+            $options[] = ['value' => $key, 'label' => $hjNames[$key] ?? strtoupper($key)];
+        }
+        $values = array_column($options, 'value');
+        $source = $selected && in_array($selected, $values, true) ? $selected : $resolver->defaultSource($customerId);
+
+        return ['options' => $options, 'source' => $source, 'priceList' => $priceList];
     }
 
     public function searchCatalog(Request $request): JsonResponse
@@ -809,6 +869,12 @@ class SalesController extends Controller
         $type = $request->query('type');
         $exact = $request->boolean('exact');
         $customerId = $request->integer('customer_id') ?: null;
+        $priceSource = (string) $request->query('price_source', 'hj1');
+        if (! in_array($priceSource, SalesPriceResolver::SOURCES, true)) {
+            $priceSource = 'hj1';
+        }
+        $resolver = app(SalesPriceResolver::class);
+        $priceList = $resolver->priceListFor($customerId);
 
         if ($exact && $term === '') {
             return response()->json([]);
@@ -827,7 +893,7 @@ class SalesController extends Controller
                 'id' => $service->id,
                 'code' => $service->code,
                 'name' => $service->name,
-                'price' => $this->catalogPrice('service', $service->id, $customerId, (float) $service->price),
+                'price' => $resolver->resolve('service', $service, $priceList, $priceSource),
                 'stock' => null,
                 'unit' => 'jasa',
             ]);
@@ -844,7 +910,7 @@ class SalesController extends Controller
                 'id' => $part->id,
                 'code' => $part->sku,
                 'name' => $part->name,
-                'price' => $this->catalogPrice('part', $part->id, $customerId, (float) $part->selling_price),
+                'price' => $resolver->resolve('part', $part, $priceList, $priceSource),
                 'stock' => $part->stock,
                 'unit' => $part->unit,
             ]);
@@ -1069,11 +1135,14 @@ class SalesController extends Controller
             'vehicle_model' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'price_level' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'price_source' => ['nullable', 'string', Rule::in(SalesPriceResolver::SOURCES)],
             'items' => $itemRules,
             'items.*.type' => ['required', Rule::in(['service', 'part'])],
             'items.*.id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
             'items.*.discount_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'items.*.is_manual_price' => ['sometimes', 'boolean'],
+            'items.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
         ]);
     }
 
@@ -1098,20 +1167,49 @@ class SalesController extends Controller
             }
 
             $customer = isset($data['customer_id']) ? Customer::query()->findOrFail($data['customer_id']) : null;
+            $resolver = app(SalesPriceResolver::class);
+            $priceList = $resolver->priceListFor($customer?->id);
+            $priceSource = $data['price_source'] ?? null;
+            if (! $priceSource && isset($data['price_level']) && (int) $data['price_level'] >= 1 && (int) $data['price_level'] <= 4) {
+                $priceSource = 'hj'.(int) $data['price_level'];
+            }
+            if (! $priceSource || ! in_array($priceSource, SalesPriceResolver::SOURCES, true)) {
+                $priceSource = $resolver->defaultSource($customer?->id);
+            }
+            $manualPrices = [];
+            if ($draft) {
+                foreach ($draft->items()->get() as $existingItem) {
+                    if (! $existingItem->is_manual_price) {
+                        continue;
+                    }
+                    $key = $existingItem->item_type.':'.($existingItem->item_type === 'part' ? $existingItem->spare_part_id : $existingItem->service_id);
+                    $manualPrices[$key] = (float) $existingItem->unit_price;
+                }
+            }
             $preparedItems = [];
             $totalCents = 0;
             foreach ($data['items'] as $line) {
                 $catalogItem = $line['type'] === 'part' ? $parts->get($line['id']) : $services->get($line['id']);
                 $code = $line['type'] === 'part' ? $catalogItem->sku : $catalogItem->code;
-                $defaultPrice = (float) ($line['type'] === 'part' ? $catalogItem->selling_price : $catalogItem->price);
-                $priceLevel = isset($data['price_level']) ? (int) $data['price_level'] : 0;
-                if ($line['type'] === 'part' && $priceLevel >= 1 && $priceLevel <= 5) {
-                    $hjPrice = (float) $catalogItem->{'hj'.$priceLevel};
-                    if ($hjPrice > 0) {
-                        $defaultPrice = $hjPrice;
-                    }
+                $key = $line['type'].':'.$catalogItem->id;
+                $sourcePrice = $resolver->resolve($line['type'], $catalogItem, $priceList, $priceSource);
+                if (array_key_exists('is_manual_price', $line)) {
+                    $isManual = (bool) $line['is_manual_price'];
+                } else {
+                    $isManual = array_key_exists($key, $manualPrices);
                 }
-                $price = $this->catalogPrice($line['type'], $catalogItem->id, $customer?->id, $defaultPrice);
+                if ($isManual) {
+                    if (array_key_exists('is_manual_price', $line)) {
+                        if (! array_key_exists('unit_price', $line) || $line['unit_price'] === null || $line['unit_price'] === '') {
+                            throw ValidationException::withMessages(['items' => 'Harga manual wajib diisi untuk setiap baris yang ditandai manual.']);
+                        }
+                        $price = (float) $line['unit_price'];
+                    } else {
+                        $price = $manualPrices[$key];
+                    }
+                } else {
+                    $price = $sourcePrice;
+                }
                 $unitPriceCents = (int) round($price * 100);
                 $grossCents = $unitPriceCents * $line['quantity'];
                 $discountPercent = (float) $line['discount_percent'];
@@ -1127,6 +1225,8 @@ class SalesController extends Controller
                     'stock' => $line['type'] === 'part' ? $catalogItem->stock : null,
                     'unit' => $line['type'] === 'part' ? $catalogItem->unit : 'jasa',
                     'unit_price' => $this->money($unitPriceCents),
+                    'source_price' => $this->money((int) round($sourcePrice * 100)),
+                    'is_manual_price' => $isManual,
                     'discount_percent' => number_format($discountPercent, 2, '.', ''),
                     'discount_amount' => $this->money($discountCents),
                     'subtotal' => $this->money($subtotalCents),
@@ -1148,6 +1248,7 @@ class SalesController extends Controller
                 'total' => $this->money($totalCents),
                 'paid' => '0.00',
                 'notes' => $data['notes'] ?? null,
+                'price_source' => $priceSource,
             ]);
             $draft->save();
             $draft->items()->delete();
@@ -1161,6 +1262,7 @@ class SalesController extends Controller
                     'name' => $line['name'],
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['unit_price'],
+                    'is_manual_price' => $line['is_manual_price'],
                     'discount_percent' => $line['discount_percent'],
                     'discount_amount' => $line['discount_amount'],
                     'subtotal' => $line['subtotal'],
@@ -1173,46 +1275,38 @@ class SalesController extends Controller
 
     private function draftPayload(Sale $sale): array
     {
-        $sale->load('items.sparePart');
+        $sale->load('items.sparePart', 'items.service');
+        $resolver = app(SalesPriceResolver::class);
+        $priceList = $resolver->priceListFor($sale->customer_id);
+        $priceSource = $sale->price_source ?: $resolver->defaultSource($sale->customer_id);
 
         return [
             'id' => $sale->id,
             'number' => $sale->number,
             'status' => $sale->status,
             'total' => (float) $sale->total,
-            'items' => $sale->items->map(fn ($item) => [
-                'type' => $item->item_type,
-                'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
-                'code' => $item->code,
-                'name' => $item->name,
-                'price' => (float) $item->unit_price,
-                'discount_percent' => (float) $item->discount_percent,
-                'stock' => $item->item_type === 'part' ? $item->sparePart?->stock ?? 0 : null,
-                'unit' => $item->item_type === 'part' ? $item->sparePart?->unit ?? 'pcs' : 'jasa',
-                'quantity' => $item->quantity,
-            ])->all(),
+            'price_source' => $sale->price_source,
+            'items' => $sale->items->map(function ($item) use ($resolver, $priceList, $priceSource) {
+                $catalogItem = $item->item_type === 'part' ? $item->sparePart : $item->service;
+                $sourcePrice = $catalogItem
+                    ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
+                    : (float) $item->unit_price;
+
+                return [
+                    'type' => $item->item_type,
+                    'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
+                    'code' => $item->code,
+                    'name' => $item->name,
+                    'price' => (float) $item->unit_price,
+                    'source_price' => round($sourcePrice, 2),
+                    'is_manual_price' => (bool) $item->is_manual_price,
+                    'discount_percent' => (float) $item->discount_percent,
+                    'stock' => $item->item_type === 'part' ? $item->sparePart?->stock ?? 0 : null,
+                    'unit' => $item->item_type === 'part' ? $item->sparePart?->unit ?? 'pcs' : 'jasa',
+                    'quantity' => $item->quantity,
+                ];
+            })->all(),
         ];
-    }
-
-    private function catalogPrice(string $type, int $itemId, ?int $customerId, float $fallback): float
-    {
-        if (! $customerId) {
-            return $fallback;
-        }
-
-        $priceListId = Customer::query()->whereKey($customerId)->value('price_list_id');
-        if (! $priceListId) {
-            return $fallback;
-        }
-
-        $price = PriceListItem::query()
-            ->where('price_list_id', $priceListId)
-            ->where('item_type', $type)
-            ->when($type === 'part', fn ($query) => $query->where('spare_part_id', $itemId))
-            ->when($type === 'service', fn ($query) => $query->where('service_id', $itemId))
-            ->value('price');
-
-        return $price === null ? $fallback : (float) $price;
     }
 
     private function money(int $cents): string

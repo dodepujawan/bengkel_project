@@ -47,7 +47,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/pricing', [PriceListController::class, 'index'])->name('pricing.index');
     Route::post('/pricing', [PriceListController::class, 'store'])->name('pricing.store');
     Route::put('/pricing/{priceList}', [PriceListController::class, 'update'])->name('pricing.update');
+    Route::get('/pricing/items/search', [PriceListController::class, 'searchItems'])->name('pricing.items.search');
     Route::post('/pricing/{priceList}/items', [PriceListController::class, 'updateItem'])->name('pricing.items.update');
+    Route::delete('/pricing/{priceList}/items/{priceListItem}', [PriceListController::class, 'destroyItem'])->name('pricing.items.destroy');
     Route::get('/suppliers', [SupplierController::class, 'index'])->name('suppliers.index');
     Route::post('/suppliers', [SupplierController::class, 'store'])->name('suppliers.store');
     Route::put('/suppliers/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');

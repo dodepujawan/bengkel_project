@@ -7,13 +7,14 @@
     <a class="brand" style="padding-left:3.5px;padding-right:3.5px" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '100%'])</a>
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section>
-            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*') ? 'true' : 'false' }}" aria-controls="menu-master"><span>Master</span><span>⌄</span></button>
-            <div class="nav-submenu" id="menu-master" @unless (request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*')) hidden @endunless>
+            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'pricing.*') ? 'true' : 'false' }}" aria-controls="menu-master"><span>Master</span><span>⌄</span></button>
+            <div class="nav-submenu" id="menu-master" @unless (request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'pricing.*')) hidden @endunless>
                 <a class="nav-link {{ request()->routeIs('inventory.index') ? 'active' : '' }}" href="{{ route('inventory.index') }}">Persediaan</a>
                 <a class="nav-link {{ request()->routeIs('inventory.units') ? 'active' : '' }}" href="{{ route('inventory.units') }}">Satuan</a>
                 <a class="nav-link {{ request()->routeIs('categories.*') ? 'active' : '' }}" href="{{ route('categories.index') }}">Kategori</a>
                 <a class="nav-link {{ request()->routeIs('suppliers.*') ? 'active' : '' }}" href="{{ route('suppliers.index') }}">Pemasok</a>
                 <a class="nav-link {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">Customer</a>
+                <a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}">Multi harga</a>
             </div>
         </section>
         <section>

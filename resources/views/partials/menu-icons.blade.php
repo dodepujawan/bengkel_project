@@ -68,6 +68,7 @@
             if (href.includes('/purchases')) return 'purchase';
             if (href.includes('/debts')) return 'debt';
             if (href.includes('/receivables')) return 'receivable';
+            if (href.includes('/pricing')) return 'report';
             if (href.includes('/sales')) return 'sales';
             if (href.includes('/stock-opname')) return 'opname';
             return 'inventory';

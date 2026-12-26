@@ -20,7 +20,8 @@
         .customer-dialog-foot{justify-content:flex-end;padding:15px 0 0;border-top:1px solid var(--line);border-bottom:0}
         .customer-actions{display:flex;align-items:center;gap:7px}.customer-actions form{margin:0}
         .customer-actions form button{margin:0!important}.sub{margin-top:3px;color:var(--muted);font-size:11px}table{min-width:880px}
-        @media(max-width:600px){.customer-dialog-body{grid-template-columns:1fr}.customer-dialog-body .full{grid-column:auto}.customer-actions{align-items:flex-start;flex-direction:column}}
+        .customer-search{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.customer-search input{flex:1 1 260px;min-width:0;height:36px;border:1px solid var(--line);border-radius:5px;padding:6px 10px;font:inherit;font-size:13px}
+        @media(max-width:720px){.customer-dialog-body{grid-template-columns:1fr}.customer-dialog-body .full{grid-column:auto}.customer-actions{align-items:flex-start;flex-direction:column}.customer-search input{flex-basis:100%}.customer-dialog form{padding:14px}.customer-dialog-body{gap:10px;padding:12px 0}}
     </style>
 </head>
 <body>
@@ -28,6 +29,7 @@
 <main class="workspace">
     <header class="topbar"><span class="crumb">Bengkel / Master / Customer</span><div class="user"><span>{{ now()->format('d/m/Y') }}</span><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span></div></header>
     <section class="page-head"><div><div class="eyebrow">Data master</div><h1>Customer</h1><p>Kelola data customer dan kendaraan untuk dipilih saat transaksi.</p></div><button class="btn btn-primary" type="button" data-open-customer>Tambah customer</button></section>
+    <form class="panel customer-search" method="GET" action="{{ route('customers.index') }}" role="search"><input type="search" name="q" value="{{ $search }}" placeholder="Cari kode, nama, atau nomor HP customer..." aria-label="Cari customer"><button class="btn" type="submit">Cari</button>@if ($search !== '')<a class="btn" href="{{ route('customers.index') }}">Reset</a>@endif</form>
     @if (session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
     <dialog class="customer-dialog" id="customerDialog" aria-labelledby="customerDialogTitle">
@@ -41,7 +43,7 @@
                 <div class="form-field"><label for="customer-name">Nama customer *</label><input id="customer-name" name="name" maxlength="160" value="{{ old('name') }}" required></div>
                 <div class="form-field"><label for="customer-phone">Nomor HP</label><input id="customer-phone" name="phone" maxlength="40" value="{{ old('phone') }}"></div>
                 <div class="form-field"><label for="customer-email">Email</label><input id="customer-email" name="email" type="email" maxlength="160" value="{{ old('email') }}"></div>
-                <div class="form-field"><label for="customer-price-list">Daftar harga</label><select id="customer-price-list" name="price_list_id"><option value="">Harga Umum (default)</option>@foreach($priceLists as $priceList)<option value="{{ $priceList->id }}">{{ $priceList->name }}{{ $priceList->is_default ? ' (default)' : '' }}</option>@endforeach</select></div>
+                <div class="form-field"><label for="customer-price-list">Daftar harga</label><select id="customer-price-list" name="price_list_id"><option value="">Harga umum (tanpa daftar khusus)</option>@foreach($priceLists as $priceList)<option value="{{ $priceList->id }}">{{ $priceList->name }}</option>@endforeach</select></div>
                 <div class="form-field full"><label for="customer-address">Alamat</label><textarea id="customer-address" name="address" maxlength="1000">{{ old('address') }}</textarea></div>
                 <div class="form-field"><label for="customer-vehicle-plate">Plat motor (opsional)</label><input id="customer-vehicle-plate" name="vehicle_plate" maxlength="24" value="{{ old('vehicle_plate') }}" placeholder="B 1234 XYZ"></div>
                 <div class="form-field"><label for="customer-vehicle-color">Warna motor (opsional)</label><input id="customer-vehicle-color" name="vehicle_color" maxlength="40" value="{{ old('vehicle_color') }}"></div>

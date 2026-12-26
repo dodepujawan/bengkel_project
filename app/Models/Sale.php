@@ -10,7 +10,7 @@ class Sale extends Model
 {
     protected $fillable = [
         'number', 'status', 'payment_status', 'stock_status', 'customer_id', 'customer_name', 'customer_phone', 'vehicle_plate', 'vehicle_model',
-        'payment_method', 'total', 'paid', 'change', 'finished_at', 'notes', 'user_id',
+        'payment_method', 'total', 'paid', 'change', 'finished_at', 'notes', 'price_source', 'user_id',
     ];
 
     protected function casts(): array

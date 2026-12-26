@@ -9,7 +9,7 @@ class SaleItem extends Model
 {
     protected $fillable = [
         'sale_id', 'item_type', 'service_id', 'spare_part_id', 'code', 'name',
-        'quantity', 'unit_price', 'discount_percent', 'discount_amount', 'subtotal',
+        'quantity', 'unit_price', 'is_manual_price', 'discount_percent', 'discount_amount', 'subtotal',
         'cost_total',
     ];
 
@@ -18,6 +18,7 @@ class SaleItem extends Model
         return [
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
+            'is_manual_price' => 'boolean',
             'discount_percent' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'subtotal' => 'decimal:2',

@@ -6,6 +6,7 @@ use App\Models\PriceList;
 use App\Models\PriceListItem;
 use App\Models\Service;
 use App\Models\SparePart;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,11 +17,56 @@ class PriceListController extends Controller
 {
     public function index(): View
     {
-        $lists = PriceList::query()->with('items')->orderByDesc('is_default')->orderBy('name')->get();
-        $parts = SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'selling_price']);
-        $services = Service::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name', 'price']);
+        $lists = PriceList::query()->with('items')->orderBy('is_default')->orderBy('name')->get();
+        $items = $lists->flatMap->items;
+        $parts = SparePart::query()
+            ->whereIn('id', $items->where('item_type', 'part')->pluck('spare_part_id')->filter()->unique())
+            ->get(['id', 'sku', 'name']);
+        $services = Service::query()
+            ->whereIn('id', $items->where('item_type', 'service')->pluck('service_id')->filter()->unique())
+            ->get(['id', 'code', 'name']);
 
         return view('pricing.index', compact('lists', 'parts', 'services'));
+    }
+
+    public function destroyItem(PriceList $priceList, PriceListItem $priceListItem): RedirectResponse
+    {
+        abort_unless($priceListItem->price_list_id === $priceList->id, 404);
+        $priceListItem->delete();
+
+        return back()->with('success', 'Harga khusus berhasil dihapus.');
+    }
+
+    public function searchItems(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q'));
+        $type = $request->query('type') === 'service' ? 'service' : 'part';
+        if ($term === '') {
+            return response()->json([]);
+        }
+
+        $results = $type === 'part'
+            ? SparePart::query()
+                ->where(function ($query) use ($term) {
+                    $query->where('sku', 'like', '%'.$term.'%')
+                        ->orWhere('name', 'like', '%'.$term.'%');
+                })
+                ->orderBy('name')
+                ->limit(10)
+                ->get(['id', 'sku', 'name'])
+                ->map(fn ($part) => ['id' => $part->id, 'code' => $part->sku, 'name' => $part->name])
+            : Service::query()
+                ->where('is_active', true)
+                ->where(function ($query) use ($term) {
+                    $query->where('code', 'like', '%'.$term.'%')
+                        ->orWhere('name', 'like', '%'.$term.'%');
+                })
+                ->orderBy('name')
+                ->limit(10)
+                ->get(['id', 'code', 'name'])
+                ->map(fn ($service) => ['id' => $service->id, 'code' => $service->code, 'name' => $service->name]);
+
+        return response()->json($results->values());
     }
 
     public function store(Request $request): RedirectResponse
