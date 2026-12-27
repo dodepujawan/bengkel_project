@@ -805,20 +805,39 @@ class SalesController extends Controller
                 $sourcePrice = $catalogItem
                     ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
                     : (float) $item->unit_price;
-
-                return [
+                $components = $item->item_type === 'part' && $catalogItem
+                    ? $resolver->hj4Components($catalogItem)
+                    : null;
+                $hj4Part = $priceSource === 'hj4' && $components !== null;
+                $line = [
                     'type' => $item->item_type,
                     'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
                     'code' => $item->code,
                     'name' => $item->name,
-                    'price' => (float) $item->unit_price,
-                    'source_price' => round($sourcePrice, 2),
+                    'price' => $hj4Part ? $components['goods_unit_price'] : (float) $item->unit_price,
+                    'source_price' => $hj4Part ? $components['goods_unit_price'] : round($sourcePrice, 2),
                     'stock' => $item->item_type === 'part' ? ($item->sparePart?->stock ?? 0) : null,
                     'unit' => $item->item_type === 'part' ? ($item->sparePart?->unit ?? 'pcs') : 'jasa',
                     'quantity' => $item->quantity,
                     'discount_percent' => (float) $item->discount_percent,
                     'is_manual_price' => (bool) $item->is_manual_price,
                 ];
+                if ($hj4Part) {
+                    $line['hj1'] = $components['hj1'];
+                    $line['hj4'] = $components['hj4'];
+                    $line['service_price'] = $components['service_price'];
+                    $line['goods_unit_price'] = $components['goods_unit_price'];
+                    $line['installation_unit_price'] = $components['installation_unit_price'];
+                    $line['indicator_mismatch'] = $components['indicator_mismatch'];
+                    $line['installation'] = $components['installation_unit_price'] > 0 ? [
+                        'quantity' => $item->quantity,
+                        'unit_price' => $components['installation_unit_price'],
+                        'source_price' => $components['installation_unit_price'],
+                        'is_manual_price' => false,
+                    ] : null;
+                }
+
+                return $line;
             })->all(),
             'accountingEnabled' => AccountingSetting::query()->exists(),
             'priceSourceOptions' => $context['options'],
@@ -905,15 +924,27 @@ class SalesController extends Controller
             ->orderBy('name')
             ->limit(8)
             ->get()
-            ->map(fn (SparePart $part) => [
-                'type' => 'part',
-                'id' => $part->id,
-                'code' => $part->sku,
-                'name' => $part->name,
-                'price' => $resolver->resolve('part', $part, $priceList, $priceSource),
-                'stock' => $part->stock,
-                'unit' => $part->unit,
-            ]);
+            ->map(function (SparePart $part) use ($resolver, $priceList, $priceSource) {
+                $components = $resolver->hj4Components($part);
+
+                return [
+                    'type' => 'part',
+                    'id' => $part->id,
+                    'code' => $part->sku,
+                    'name' => $part->name,
+                    'price' => $priceSource === 'hj4'
+                        ? $components['goods_unit_price']
+                        : $resolver->resolve('part', $part, $priceList, $priceSource),
+                    'stock' => $part->stock,
+                    'unit' => $part->unit,
+                    'hj1' => $components['hj1'],
+                    'hj4' => $components['hj4'],
+                    'service_price' => $components['service_price'],
+                    'goods_unit_price' => $components['goods_unit_price'],
+                    'installation_unit_price' => $components['installation_unit_price'],
+                    'indicator_mismatch' => $components['indicator_mismatch'],
+                ];
+            });
 
         return response()->json($services->concat($parts)->values());
     }
@@ -1291,20 +1322,41 @@ class SalesController extends Controller
                 $sourcePrice = $catalogItem
                     ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
                     : (float) $item->unit_price;
-
-                return [
+                $components = $item->item_type === 'part' && $catalogItem
+                    ? $resolver->hj4Components($catalogItem)
+                    : null;
+                $hj4Part = $priceSource === 'hj4' && $components !== null;
+                $line = [
                     'type' => $item->item_type,
                     'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
                     'code' => $item->code,
                     'name' => $item->name,
-                    'price' => (float) $item->unit_price,
-                    'source_price' => round($sourcePrice, 2),
+                    'price' => $hj4Part ? $components['goods_unit_price'] : (float) $item->unit_price,
+                    'source_price' => $hj4Part ? $components['goods_unit_price'] : round($sourcePrice, 2),
                     'is_manual_price' => (bool) $item->is_manual_price,
                     'discount_percent' => (float) $item->discount_percent,
                     'stock' => $item->item_type === 'part' ? $item->sparePart?->stock ?? 0 : null,
                     'unit' => $item->item_type === 'part' ? $item->sparePart?->unit ?? 'pcs' : 'jasa',
                     'quantity' => $item->quantity,
                 ];
+                if ($hj4Part) {
+                    $line['hj1'] = $components['hj1'];
+                    $line['hj4'] = $components['hj4'];
+                    $line['service_price'] = $components['service_price'];
+                    $line['goods_unit_price'] = $components['goods_unit_price'];
+                    $line['installation_unit_price'] = $components['installation_unit_price'];
+                    $line['indicator_mismatch'] = $components['indicator_mismatch'];
+                    $line['installation'] = $components['installation_unit_price'] > 0
+                        ? [
+                            'quantity' => $item->quantity,
+                            'unit_price' => $components['installation_unit_price'],
+                            'source_price' => $components['installation_unit_price'],
+                            'is_manual_price' => false,
+                        ]
+                        : null;
+                }
+
+                return $line;
             })->all(),
         ];
     }

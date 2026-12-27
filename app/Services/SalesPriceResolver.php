@@ -88,6 +88,23 @@ class SalesPriceResolver
         return (float) $part->selling_price;
     }
 
+    public function hj4Components(SparePart $part): array
+    {
+        $hj4 = (float) $part->hj4;
+        $service = (float) $part->service_price;
+        $hj1 = (float) $part->hj1;
+        $goods = $hj4 > 0 ? $hj4 - $service : $hj1;
+
+        return [
+            'hj1' => $hj1,
+            'hj4' => $hj4,
+            'service_price' => $service,
+            'goods_unit_price' => round($goods, 2),
+            'installation_unit_price' => round($service, 2),
+            'indicator_mismatch' => abs($goods - $hj1) > 0.009,
+        ];
+    }
+
     private function listPrice(string $type, int $itemId, ?PriceList $priceList): ?float
     {
         if (! $priceList) {

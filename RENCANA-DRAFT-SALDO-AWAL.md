@@ -26,7 +26,7 @@ Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan 
 ## Catatan Handoff PR2.0 — Audit dan Baseline Harga (2026-12-26)
 
 - [x] Baselines: `php artisan test tests/Feature/SalesTest.php` **18 tes / 355 assertion lulus** sebelum perubahan. Halaman `/pricing` dan `/customers` render 200 via HTTP (label `(default)` dan field `Daftar harga` tampil).
-- [x] Data master MySQL `sari_murni2`: 3.356 sparepart; `hj4>0` 3.356-210 = 3.146; `service_price>0` 3.144. **25 barang memiliki `hj4 != hj1 + service_price`** — semuanya `hj1=0` dengan `hj4` angka mandiri (Rp59.000–Rp220.000), bukan hasil penjumlahan. **15 barang `hj4=0` dengan `hj1>0` dan `service_price=0`** → fallback `hj1 + service_price` = `hj1` valid. Jangan mengubah data master otomatis; 25 anomali ini dicatat untuk PR3.0 (stop posting HJ4 bila mismatch).
+- [x] Data master MySQL `sari_murni2`: 3.356 sparepart; `hj4>0` 3.356-210 = 3.146; `service_price>0` 3.144. **25 barang memiliki `hj4 != hj1 + service_price`** — semuanya `hj1=0` dengan `hj4` angka mandiri (Rp59.000–Rp220.000), bukan hasil penjumlahan. **15 barang `hj4=0` dengan `hj1>0` dan `service_price=0`** → fallback `hj1 + service_price` = `hj1` valid. Jangan mengubah data master otomatis; 25 anomali ini dicatat untuk PR3.0: `hj4` tetap jadi dasar harga jual, `hj1=0` hanya memicu notifikasi indikator (lihat keputusan final di handoff PR3.0).
 - [x] Label `Setting::hjPriceNames()` masih bawaan `HJ1..HJ5` (tidak ada setting kustom). POS hard-code `HJ1 · Eceran`, `HJ2 · Grosir`, `HJ3 · Bengkel / Langganan`, `HJ4 · Partai`, `HJ5 · Khusus` — **label HJ4 salah** menurut peta bisnis (`hj4 = hj1 + service_price` = barang + pasang). PR2.1 harus memperbaiki sumber label (isi setting `hj1_name`..`hj4_name` dari peta bisnis, bukan hard-code beda di view) dan menyembunyikan HJ5 tanpa menghapus kolom/data.
 - [x] `price_lists` hanya berisi satu daftar default `umum` / `Harga Umum` (`is_default=1`, `is_active=1`, **0 item**). **0 customer** terdaftar dan **0 customer** memakai `price_list_id`. Tidak ada data daftar default yang mengganggu → aman mengubah resolver lama di PR2.1. Tidak perlu migration tabel harga.
 - [x] Schema saat ini **belum** memiliki `sales.price_source` maupun `sale_items.is_manual_price`. `SalesController` masih memakai `price_level` 1–5; `catalogPrice()` meng-override daftar customer tanpa memedulikan HJ; `searchCatalog()` menerima `customer_id` tetapi UI tidak mengirimkannya; `validatedDraft()` belum menerima harga manual per baris.
@@ -60,7 +60,7 @@ Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan 
 ## Status PR Saat Ini
 
 - Rencana berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan.
-- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang). Berikutnya **PR3**.
+- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang); **PR3.0 dan PR3.1 SELESAI**. Berikutnya **PR3.2 — Penyimpanan dan Jurnal**.
 - PR1: implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch; QA browser visual masih bisa dilakukan pemilik aplikasi bila diinginkan.
 - PR2.0–PR2.3 sudah selesai dan dicentang; migration terkait sudah dijalankan di MySQL produksi.
 - PR3 bergantung pada `price_source` dan edit harga per baris dari PR2.2.
@@ -616,7 +616,7 @@ Sparepart   Barang A                 Qty 2   Rp100.000   ...   Rp200.000   [X]
 
 Untuk setiap sparepart dalam mode HJ4:
 
-1. Hitung harga unit barang dari `hj4 - service_price`. Verifikasi bahwa nilainya sama dengan `hj1` sesuai data. Jika HJ4 kosong, gunakan fallback formula yang sudah diverifikasi di PR2. Jika komponen negatif atau data tidak konsisten, jangan diam-diam menghasilkan harga; beri validasi yang bisa ditindaklanjuti.
+1. Hitung harga unit barang dari `hj4 - service_price` dan harga pemasangan dari `service_price`; `hj4` adalah dasar total tagihan. `hj1` hanya indikator: bila berbeda dari komponen barang, tampilkan notifikasi angka tetapi tetap lanjut. Jika `hj4` kosong, gunakan fallback `hj1 + service_price` yang sudah diverifikasi di PR2 (komponen barang `hj1`, pasang `service_price`). Jika komponen barang nol/negatif atau semua harga nol, blok transaksi dengan pesan yang bisa ditindaklanjuti. Harga komponen boleh diedit manual pada transaksi ini; tombol reset mengembalikan ke nilai turunan.
 2. Harga unit pemasangan dimulai dari `service_price`.
 3. Qty pemasangan awal mengikuti qty sparepart saat barang pertama kali ditambahkan ke cart atau saat mode HJ4 diaktifkan.
 4. Qty pemasangan adalah integer minimal `0`; qty sparepart tetap mengikuti validasi existing minimal `1`.
@@ -667,28 +667,51 @@ part item:
 
 ### Milestone PR3.0 — Audit dan Kontrak Data
 
-- [ ] Baca ulang bagian PR2 dan `REMINDER-PERBAIKAN.md`; PR2 harus selesai/lulus sebelum PR3.
-- [ ] Periksa `sales/create.blade.php`, JavaScript cart/rendering, `SalesController::validatedDraft()`/`persistDraft()`, migration/model `SaleItem`, `AccountingService::recordSale()`, `PendingSaleReconciliationService`, receipt/print, dan `ReturnController`.
-- [ ] Verifikasi pada data test/hasil impor bahwa `hj4 = hj1 + service_price`. Bila ada mismatch, hentikan posting HJ4 dan catat contoh; jangan mengubah master data otomatis.
-- [ ] Sepakati field migration `parent_sale_item_id` dan `installation_quantity`; jangan membuat tabel service atau tipe HJ baru.
-- [ ] Pastikan kontrak payload memisahkan object sparepart dengan property installation dari jasa katalog biasa.
-- [ ] Jalankan baseline `php artisan test tests/Feature/SalesTest.php`, `php artisan test tests/Feature/AccountingAndReturnsTest.php`, dan `php artisan test tests/Feature/InventoryTest.php`.
+- [x] Baca ulang bagian PR2 dan `REMINDER-PERBAIKAN.md`; PR2 harus selesai/lulus sebelum PR3. (PR2 selesai di commit `8ce2688`; working tree bersih saat audit. Tidak ada file `AGENTS.md` di repo/root; aturan diambil dari dokumen ini dan `REMINDER-PERBAIKAN.md`.)
+- [x] Periksa `sales/create.blade.php`, JavaScript cart/rendering, `SalesController::validatedDraft()`/`persistDraft()`, migration/model `SaleItem`, `AccountingService::recordSale()`, `PendingSaleReconciliationService`, receipt/print, dan `ReturnController`. (Temuan detail di catatan handoff PR3.0 di bawah.)
+- [x] Verifikasi pada data test/hasil impor bahwa `hj4 = hj1 + service_price`. HJ4 tetap jadi dasar harga jual (`hj4 - service_price` + `service_price`); `hj1` hanya indikator yang memicu notifikasi bila selisih. Blok hanya bila komponen barang nol/negatif. Jangan mengubah master data otomatis. (Terverifikasi read-only di MySQL produksi `sari_murni2`; 25 anomali ditemukan dan tidak diubah. Keputusan final 2026-12-27 — lihat handoff.)
+- [x] Sepakati field migration `parent_sale_item_id` dan `installation_quantity`; jangan membuat tabel service atau tipe HJ baru. (Disepakati: self-reference FK nullable `cascadeOnDelete` + nullable integer pada parent part.)
+- [x] Pastikan kontrak payload memisahkan object sparepart dengan property installation dari jasa katalog biasa. (Disepakati: `items[i].installation` hanya untuk part saat `price_source=hj4`; jasa katalog tetap `type=service` + `id=service_id`.)
+- [x] Jalankan baseline `php artisan test tests/Feature/SalesTest.php`, `php artisan test tests/Feature/AccountingAndReturnsTest.php`, dan `php artisan test tests/Feature/InventoryTest.php`. (18/355, 10/188, 12/91 — total 40 tes / 634 assertion lulus; `git diff --check` OK.)
 
 Kriteria selesai: data model, visual baris turunan, aturan X/qty nol, akun, dan perilaku retur ditentukan sebelum implementasi.
 
+## Catatan Handoff PR3.0 — Audit dan Kontrak Data (2026-12-27)
+
+- Audit kode: cart di `resources/views/sales/create.blade.php:305-517` masih flat (`items.push({...item, quantity, discount_percent, source_price, is_manual_price})`, `renderLines()` satu baris per item dengan 7 kolom, `draftBody()` mengirim `type/id/quantity/discount_percent/is_manual_price/unit_price`). `SalesController::validatedDraft()` (`:1124`) hanya menerima field tersebut; `persistDraft()` (`:1149`) men-delete semua item lalu membuat ulang dari payload; `draftPayload()` (`:1276`) dan `editDraft()` (`:788`) mem-flat item tanpa membedakan child. `searchCatalog()` (`:866`) mengembalikan `price` hasil resolver — untuk `hj4` itu **harga total** `hj1 + service_price`, jadi belum bisa dipakai sebagai harga barang komponen. `SaleItem` belum punya relasi parent/child. `AccountingService::recordSale()` (`:74`) mengelompokkan kredit per `item_type` (`part` → `41000000`, `service` → `41100000`), `PendingSaleReconciliationService` hanya memproses `item_type='part'`, dan `ReturnController` hanya menyentuh stok/FIFO untuk `item_type='part'` — jadi child pemasangan otomatis masuk akun jasa tanpa stok/HPP. `rawPrintData()` (`:1048`), `sales/show.blade.php:21`, dan `returns/sales_create.blade.php:21` meng-iterasi `$sale->items` secara generik; child akan tampil sebagai baris jasa biasa tanpa label pemasangan.
+- Verifikasi data MySQL produksi `sari_murni2` (read-only, 3.356 sparepart): **3.121** konsisten penuh (`hj4>0`, `hj1>0`, `service_price>0`, `hj4 = hj1 + service_price`); **25** anomali dengan `hj4>0` dan `hj1=0` — 23 di antaranya punya `service_price>0` (mis. SKU `43130-KZL-N00`: hj1=0, service=25.000, hj4=59.000; `Y1542-2810S-VZR`: hj1=0, service=50.000, hj4=220.000), 2 sisanya tidak punya komponen sama sekali (`OMPX2-0,65L` hj4=62.794, `OMPX2-0,8L` hj4=62.689 dengan hj1=0 dan service=0); **15** barang `hj4=0`, `hj1>0`, `service_price=0` (fallback `hj1 + service_price = hj1` valid, tanpa biaya pasang); **195** barang semua harga nol. Catatan handoff PR2 menyebut "25 mismatch" (= 25 anomali `hj1=0`); bila 15 fallback ikut dihitung, ada 40 baris yang tidak memenuhi persamaan. Master data **tidak diubah**. **Keputusan final 2026-12-27 (disetujui pemilik aplikasi):** `hj4` tetap menjadi dasar total tagihan; komponen barang = `hj4 - service_price`, `hj1` hanya indikator. Selisih tidak memblokir. Blok hanya bila komponen barang nol/negatif.
+
+- Aturan final HJ4 (HJ4 = otoritas total; HJ1 = indikator saja):
+  | Kondisi | Perlakuan |
+  |---|---|
+  | `hj4 > 0` dan `service_price > 0` | barang = `hj4 - service_price`, pasang = `service_price` |
+  | `hj4 = 0` | fallback `hj1 + service_price` sesuai PR2: barang = `hj1`, pasang = `service_price` (tanpa biaya pasang bila `service_price = 0`) |
+  | `hj4 > 0`, `service_price = 0` | seluruh nilai menjadi harga barang, tanpa baris pemasangan |
+  | Komponen barang berbeda dari `hj1` | **notifikasi angka + tetap lanjut**; `hj1` tidak mengubah total HJ4 |
+  | Komponen barang `<= 0` atau semua harga nol | **diblok** dengan pesan yang jelas |
+- Dampak pada 25 anomali: 23 barang (`hj1=0`, `service_price>0`) menghasilkan komponen barang positif, jadi **boleh lanjut** dengan notifikasi `HJ1 = 0` berbeda dari komponen; 2 barang (`hj1=0`, `service_price=0`) seluruh HJ4 menjadi harga barang, juga dengan notifikasi. Tidak ada yang diblok hanya karena `hj1=0`.
+- Notifikasi menampilkan angka secara terang, misalnya `HJ1 0 berbeda dengan komponen barang (HJ4 59.000 − pasang 25.000 = 34.000); total tetap mengikuti HJ4`.
+- Harga komponen **boleh diedit manual** untuk draft/invoice ini: gunakan mekanisme PR2 (`is_manual_price`, `source_price`, tombol `Kembalikan ke sumber harga` yang mengembalikan ke `hj4 - service_price` dan `service_price`). Manual tidak mengubah master, divalidasi server, dan tidak mengubah angka `hj4` di master.
+- Aturan ini menggantikan keputusan "hentikan posting HJ4 bila mismatch" dan keputusan "pakai `hj1 + service_price` sebagai rincian" yang sebelumnya dicatat; sumber komponen kembali ke `hj4 - service_price`, dengan `hj1` sebagai indikator.
+- Kontrak migration disepakati (PR3.2): satu migration baru pada `sale_items` — `parent_sale_item_id` (nullable foreignId ke `sale_items`, `cascadeOnDelete`) dan `installation_quantity` (nullable unsigned integer) pada parent `part`. Tidak membuat tabel `services` baru, tipe HJ baru, atau kolom lebar di tabel cart. `SaleItem` mendapat cast integer, relasi `parent()`/`installations()`, serta fillable field baru. `NULL` pada `installation_quantity` = komponen belum aktif; `0` = kasir sengaja tidak memasang.
+- Kontrak payload disepakati (PR3.1–PR3.2): object sparepart membawa `installation: { quantity, unit_price, is_manual_price }` hanya saat `price_source=hj4`. Harga barang pada parent berasal dari `hj4 - service_price` (fallback: `hj1` bila `hj4 = 0`), harga pemasangan berasal dari `service_price`; `hj1` hanya indikator yang memicu notifikasi bila selisih. Kedua nilai komponen dapat diedit manual pada transaksi dengan `source_price` sebagai nilai reset. `searchCatalog()`/`draftPayload()`/`editDraft()` untuk part perlu mengirim nilai komponen (`hj1`, `service_price`, `hj4`, `price` = komponen barang saat hj4, dan `installation.source_price`) agar UI tidak menampilkan total HJ4 sebagai harga barang lalu menambah `service_price` dua kali. Child jasa memakai `item_type='service'`, `service_id=NULL`, `parent_sale_item_id`, serta nama/kode snapshot `Pemasangan {nama part}`. Browser tidak boleh mengirim `installation` untuk mode `customer`/HJ1-HJ3; server mengabaikan/menolaknya dan menghitung ulang semua harga serta total.
+- Kontrak UI disepakati (PR3.1): baris turunan memakai 7 kolom cart yang ada, diberi indentasi/label `Pemasangan`, dan **tidak** memiliki tombol X. Hanya parent yang memakai `sale-line-remove-{lineKey}`. Qty pasang awal = qty part saat HJ4 dipilih/diaktifkan, tapi edit qty part berikutnya tidak menimpa qty pasang yang sudah diubah. Qty pasang `0` = tanpa biaya pasang, baris tetap tampil dalam mode HJ4. Pindah keluar HJ4 meminta konfirmasi sebelum melepas komponen. Selector baru: `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`.
+- Kontrak akuntansi/retur/nota disepakati (PR3.2): `recordSale()` tidak diubah — parent masuk `41000000`, child `41100000`. `PendingSaleReconciliationService` dan FIFO/HPP tetap hanya untuk parent `part`. Retur child jasa boleh refund tanpa stok/FIFO; `ReturnController` sudah sesuai. Yang perlu disesuaikan: tiga tempat di `SalesController` (`:811`, `:1185`, `:1297`) yang mengasumsikan semua `item_type='service'` memiliki `service_id` — child perlu dikenali lewat `parent_sale_item_id` dan tidak boleh ditampilkan sebagai jasa katalog mandiri saat draft di-reload. Nota HTML dan `rawPrintData()` perlu menampilkan label `Pemasangan ...` agar dua komponen terbaca.
+- Baseline PR3.0: `SalesTest.php` 18 tes / 355 assertion, `AccountingAndReturnsTest.php` 10 tes / 188 assertion, `InventoryTest.php` 12 tes / 91 assertion — semuanya lulus; `git diff --check` bersih. `AGENTS.md` tidak ditemukan di repo/root saat audit.
+
 ### Milestone PR3.1 — UI Cart HJ4
 
-- [ ] Selector `price_source=hj4` merender baris sparepart dan baris pemasangan turunan menggunakan kolom tabel existing; jangan menambah kolom khusus HJ4.
-- [ ] HJ1-HJ3/customer hanya menampilkan baris sparepart; row jasa katalog biasa selalu independen.
-- [ ] Baris pemasangan memakai indent/label visual, input qty dan harga sendiri, diskon sesuai perilaku per-baris existing, serta subtotal sendiri.
-- [ ] Saat HJ4 dipilih, set qty pasang awal sama dengan qty sparepart. Jika qty sparepart berubah sesudahnya, jangan diam-diam menimpa qty pasang yang sudah diedit; sediakan aksi/saran untuk menyamakan bila perlu.
-- [ ] Qty pasang boleh 0. Saat 0, total pemasangan menjadi nol dan row dapat terlihat nonaktif selama mode HJ4 agar pengguna dapat menaikkan qty lagi.
-- [ ] X hanya tampil pada baris utama sparepart dan menghapus object beserta pemasangan turunan. Tidak ada X pada row pemasangan.
-- [ ] Menghapus pemasangan saja dilakukan dengan qty pasang `0`; jangan menghapus sparepart.
-- [ ] Pindah dari HJ4 ke HJ1-HJ3/customer meminta konfirmasi sebelum melepas biaya pasang yang sudah diedit; batalkan selector change jika pengguna memilih tidak.
-- [ ] Tampilkan harga unit barang dan jasa dari nilai komponen terverifikasi, bukan menampilkan HJ4 total sebagai harga barang sekaligus menambah service_price lagi.
-- [ ] Tambahkan ID/debug selector unik, misalnya `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-line-remove-{lineKey}`; pastikan hanya parent punya selector remove.
-- [ ] Di mobile, row turunan tetap terbaca dan tidak membuat X parent sulit ditemukan.
+- [x] Selector `price_source=hj4` merender baris sparepart dan baris pemasangan turunan menggunakan kolom tabel existing; jangan menambah kolom khusus HJ4. (`renderInstallRow()` memakai 7 kolom yang sama.)
+- [x] HJ1-HJ3/customer hanya menampilkan baris sparepart; row jasa katalog biasa selalu independen. (Baris turunan hanya dibuat saat `priceSourceSelect.value === 'hj4'`.)
+- [x] Baris pemasangan memakai indent/label visual, input qty dan harga sendiri, diskon sesuai perilaku per-baris existing, serta subtotal sendiri.
+- [x] Saat HJ4 dipilih, set qty pasang awal sama dengan qty sparepart. Jika qty sparepart berubah sesudahnya, jangan diam-diam menimpa qty pasang yang sudah diedit; sediakan aksi/saran untuk menyamakan bila perlu. (Tombol `Samakan qty barang` pada baris pemasangan.)
+- [x] Qty pasang boleh 0. Saat 0, total pemasangan menjadi nol dan row dapat terlihat nonaktif selama mode HJ4 agar pengguna dapat menaikkan qty lagi. (Baris diberi kelas `install-muted`.)
+- [x] X hanya tampil pada baris utama sparepart dan menghapus object beserta pemasangan turunan. Tidak ada X pada row pemasangan. (X parent memakai `sale-line-remove-{lineKey}`.)
+- [x] Menghapus pemasangan saja dilakukan dengan qty pasang `0`; jangan menghapus sparepart.
+- [x] Pindah dari HJ4 ke HJ1-HJ3/customer meminta konfirmasi sebelum melepas biaya pasang yang sudah diedit; batalkan selector change jika pengguna memilih tidak.
+- [x] Tampilkan harga unit barang dari `hj4 - service_price` dan pemasangan dari `service_price`, bukan menampilkan HJ4 total sebagai harga barang sekaligus menambah service_price lagi. Bila komponen barang berbeda dari `hj1`, tampilkan notifikasi angka tetapi tetap izinkan transaksi lanjut; bila komponen barang `<= 0`, tampilkan error yang memblokir. Harga komponen dapat diedit manual dan dikembalikan ke sumbernya.
+- [x] Tambahkan ID/debug selector unik, misalnya `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-line-remove-{lineKey}`; pastikan hanya parent punya selector remove.
+- [x] Di mobile, row turunan tetap terbaca dan tidak membuat X parent sulit ditemukan. (Memakai `table-wrap` responsive yang sudah ada; tanpa kolom baru.)
 
 Tes UI/feature minimum:
 
@@ -700,10 +723,17 @@ Tes UI/feature minimum:
 - [ ] Jasa katalog biasa tetap memiliki X sendiri dan tidak terikat ke part.
 - [ ] Pindah dari HJ4 menampilkan konfirmasi; cancel mempertahankan row dan total, confirm melepas biaya pasang.
 
+## Catatan Handoff PR3.1 — UI Cart HJ4 (2026-12-27)
+
+- Implementasi: `SalesPriceResolver::hj4Components()` menghitung komponen barang/pasang tanpa mengubah `resolve()` PR2. `searchCatalog()`, `editDraft()`, dan `draftPayload()` mengirim `hj1`, `hj4`, `service_price`, `goods_unit_price`, `installation_unit_price`, `indicator_mismatch`, dan `installation`. `sales/create.blade.php` menambah `renderInstallRow()`, perhitungan total yang memasukkan komponen pemasangan, notifikasi indikator/error, reset manual, tombol samakan qty, konfirmasi pindah sumber, serta selector unik `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-install-price-reset-{lineKey}`, `sale-install-match-{lineKey}`, `sale-line-remove-{lineKey}`.
+- [x] Tes baru `tests/Feature/SalesHj4CartTest.php` — 7 tes / 41 assertion lulus (komponen HJ4, HJ1 tetap harga penuh, anomali `hj1=0` hanya indikator, fallback `hj4=0`, komponen nol, payload draft + view edit, keberadaan selector). Suite penuh: **114 tes / 1.372 assertion lulus**; `git diff --check` bersih.
+- [ ] QA browser untuk interaksi JS masih perlu dilakukan: render baris turunan, qty 2 barang / 1 pasang, qty pasang 0, X parent, jasa katalog, dan cancel/confirm perpindahan HJ4. Project tidak punya harness browser; tes feature hanya memverifikasi payload dan keberadaan selector.
+- Batas milestone: `installation` sudah dikirim dari `draftBody()` tetapi belum divalidasi/disimpan server, sehingga qty/harga pemasangan yang diedit belum bertahan setelah draft di-reload. Ini menjadi pekerjaan PR3.2.
+
 ### Milestone PR3.2 — Penyimpanan dan Jurnal
 
 - [ ] Validasi server: `installation` hanya diperbolehkan pada part ketika `price_source=hj4`; qty integer `0..batas sistem`; harga komponen derived server-side kecuali harga manual tervalidasi.
-- [ ] Hitung `goods_unit_price = hj4 - service_price`; pastikan tidak negatif dan nilai HJ4 konsisten sesuai hasil audit.
+- [ ] Hitung komponen barang dari `hj4 - service_price` (fallback `hj1` bila `hj4 = 0`) dan komponen pasang dari `service_price`; `hj4` menentukan total tagihan. Bila komponen barang berbeda dari `hj1`, kirim notifikasi ke UI bersama angka selisihnya dan tetap lanjut — `hj1` tidak mengubah total HJ4. Terima harga manual tervalidasi untuk kedua komponen dan simpan `source_price` untuk reset. Tolak transaksi bila komponen barang `<= 0` atau semua harga nol.
 - [ ] Server membuat child jasa hanya jika `installation_quantity > 0` dan `service_price`/harga manual bernilai valid.
 - [ ] Qty 0 tetap disimpan sebagai `sale_items.installation_quantity=0` pada parent, tetapi tidak membuat sale item jasa berqty nol.
 - [ ] Sumber harga selain HJ4 tidak membuat child pemasangan; jangan menerima child pemasangan buatan browser pada mode lain.
