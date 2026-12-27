@@ -222,7 +222,12 @@ class SalesPerLinePriceSourceTest extends TestCase
             ->assertSee('id="amountPaid" name="paid" type="text" inputmode="decimal"', false)
             ->assertSee('parseDecimal', false)
             ->assertSee('sale-line-price-source-', false)
+            ->assertSee('formatMoneyInput', false)
+            ->assertSee('parseMoneyInput', false)
             ->assertSee('Subtotal pemasangan', false)
+            ->assertSee('Draft tersimpan otomatis', false)
+            ->assertSee('id="autosaveToast"', false)
+            ->assertDontSee('id="saveDraftButton"', false)
             ->assertDontSee('type="number"', false);
     }
 }

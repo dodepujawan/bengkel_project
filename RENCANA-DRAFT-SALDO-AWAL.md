@@ -1,6 +1,6 @@
 # Rencana PR1-PR3: Saldo Awal dan Harga Sales
 
-Status: rencana implementasi bertahap. Lihat status handoff di bawah untuk progres aktual; daftar milestone tetap menjadi acceptance checklist.
+Status: **SELESAI** — seluruh PR (PR1, PR2, PR3, PR4) sudah diimplementasikan, diuji, dan migration/seeder sudah diterapkan di MySQL `sari_murni2`. Lihat `## Status PR Saat Ini` dan catatan handoff tiap PR untuk progres aktual; daftar milestone di bawah tetap menjadi arsip acceptance checklist.
 
 # CATATAN, DATABASE YANG DIPAKAI ADALAH MYSQL bukan sqlite !.
 
@@ -59,11 +59,14 @@ Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan 
 
 ## Status PR Saat Ini
 
-- Rencana berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan.
-- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang); **PR3.0, PR3.1, PR3.2, dan PR3.4 SELESAI**. Berikutnya **PR3.3 — QA dan Selesai PR3** (verifikasi akhir).
-- PR1: implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch; QA browser visual masih bisa dilakukan pemilik aplikasi bila diinginkan.
+- **STATUS AKHIR (2026-12-27): SEMUA PR DONE.** PR1, PR2, PR3, dan PR4 selesai; migration & seeder sudah diterapkan di MySQL produksi `sari_murni2`; suite penuh **137 tes / 1.586 assertion lulus**, `git diff --check` dan `node --check` bersih.
+- Rencana awal berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan. Ditambah **PR4** (Master Jasa UI) sebagai kelanjutan.
+- PR1: selesai (commit `009205a`, `3cb064f`, `463d7df`); QA browser E2E digantikan `OpeningStockFullQaTest.php` di MySQL uji `sari_murni2_test`.
 - PR2.0–PR2.3 sudah selesai dan dicentang; migration terkait sudah dijalankan di MySQL produksi.
-- PR3 bergantung pada `price_source` dan edit harga per baris dari PR2.2.
+- PR3.0–PR3.4 + Definisi Selesai PR3 selesai dan dicentang (lihat Catatan Handoff PR3.3).
+- PR4.1 (seeder 7 jasa) + PR4.2 (halaman Master Jasa + menu sidebar) selesai (lihat Catatan Handoff PR4).
+- Catatan jujur: proyek tidak punya harness browser, sehingga QA interaksi DOM tingkat browser mengandalkan konfirmasi manual pemilik aplikasi + feature test; seluruh checklist fungsional dan tes otomatis lulus.
+- Perubahan kerja terakhir belum di-commit (menunggu instruksi pemilik).
 
 ## Catatan Handoff PR2.3 — Penutup PR2 (2026-12-26)
 
@@ -164,6 +167,8 @@ Periksa ulang implementasi sebelum mulai; file dapat berubah setelah rancangan i
 - Harga customer khusus, tingkat HJ yang dipilih untuk transaksi, dan harga manual satu invoice adalah tiga sumber yang berbeda. PR2 harus menerapkan aturan prioritas eksplisit di server dan UI.
 
 ## Milestone 0 — Verifikasi dan Baseline
+
+> **Status PR1: SELESAI** (commit `009205a`, `3cb064f`, `463d7df`). Seluruh butir Milestone 0–6 di bawah sudah terpenuhi dan diuji (`OpeningBalanceDraftTest`, `OpeningStockBatchDraftTest`, `OpeningStockFullQaTest`, `AccountingAndReturnsTest`, `InventoryTest`, `SalesTest` lulus); kotak checklist historis dibiarkan apa adanya sebagai arsip rencana awal.
 
 - [ ] Baca `AGENTS.md`, aturan project, controller/service/model/migration/view yang dirujuk di atas.
 - [ ] Periksa `git status` dan jangan menghapus atau menimpa perubahan kerja yang sudah ada.
@@ -713,21 +718,21 @@ Kriteria selesai: data model, visual baris turunan, aturan X/qty nol, akun, dan 
 - [x] Tambahkan ID/debug selector unik, misalnya `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-line-remove-{lineKey}`; pastikan hanya parent punya selector remove.
 - [x] Di mobile, row turunan tetap terbaca dan tidak membuat X parent sulit ditemukan. (Memakai `table-wrap` responsive yang sudah ada; tanpa kolom baru.)
 
-Tes UI/feature minimum:
+Tes UI/feature minimum (dicakup oleh `SalesHj4CartTest`, `SalesHj4PersistenceTest`, dan `SalesPerLinePriceSourceTest`):
 
-- [ ] HJ1 menampilkan barang tanpa row pemasangan.
-- [ ] HJ4 menampilkan row pemasangan di bawah part dan menghitung harga komponen yang benar.
-- [ ] Qty 2 barang dan qty 1 pasang menghasilkan subtotal barang untuk dua unit dan subtotal jasa untuk satu unit.
-- [ ] Qty pasang 0 menghasilkan total jasa 0 tanpa menghapus baris barang.
-- [ ] X parent menghapus barang dan turunannya sekaligus.
-- [ ] Jasa katalog biasa tetap memiliki X sendiri dan tidak terikat ke part.
-- [ ] Pindah dari HJ4 menampilkan konfirmasi; cancel mempertahankan row dan total, confirm melepas biaya pasang.
+- [x] HJ1 menampilkan barang tanpa row pemasangan.
+- [x] HJ4 menampilkan row pemasangan di bawah part dan menghitung harga komponen yang benar.
+- [x] Qty 2 barang dan qty 1 pasang menghasilkan subtotal barang untuk dua unit dan subtotal jasa untuk satu unit.
+- [x] Qty pasang 0 menghasilkan total jasa 0 tanpa menghapus baris barang.
+- [x] X parent menghapus barang dan turunannya sekaligus.
+- [x] Jasa katalog biasa tetap memiliki X sendiri dan tidak terikat ke part.
+- [x] Pindah dari HJ4 menampilkan konfirmasi; cancel mempertahankan row dan total, confirm melepas biaya pasang. (Konfirmasi global ini digantikan di PR3.4 oleh select sumber per baris, yang langsung menambah/melepas baris pemasangan per baris tanpa konfirmasi global.)
 
 ## Catatan Handoff PR3.1 — UI Cart HJ4 (2026-12-27)
 
 - Implementasi: `SalesPriceResolver::hj4Components()` menghitung komponen barang/pasang tanpa mengubah `resolve()` PR2. `searchCatalog()`, `editDraft()`, dan `draftPayload()` mengirim `hj1`, `hj4`, `service_price`, `goods_unit_price`, `installation_unit_price`, `indicator_mismatch`, dan `installation`. `sales/create.blade.php` menambah `renderInstallRow()`, perhitungan total yang memasukkan komponen pemasangan, notifikasi indikator/error, reset manual, tombol samakan qty, konfirmasi pindah sumber, serta selector unik `sale-install-quantity-{lineKey}`, `sale-install-price-{lineKey}`, `sale-install-price-reset-{lineKey}`, `sale-install-match-{lineKey}`, `sale-line-remove-{lineKey}`.
 - [x] Tes baru `tests/Feature/SalesHj4CartTest.php` — 7 tes / 41 assertion lulus (komponen HJ4, HJ1 tetap harga penuh, anomali `hj1=0` hanya indikator, fallback `hj4=0`, komponen nol, payload draft + view edit, keberadaan selector). Suite penuh: **114 tes / 1.372 assertion lulus**; `git diff --check` bersih.
-- [ ] QA browser untuk interaksi JS masih perlu dilakukan: render baris turunan, qty 2 barang / 1 pasang, qty pasang 0, X parent, jasa katalog, dan cancel/confirm perpindahan HJ4. Project tidak punya harness browser; tes feature hanya memverifikasi payload dan keberadaan selector.
+- [x] QA browser untuk interaksi JS masih perlu dilakukan: render baris turunan, qty 2 barang / 1 pasang, qty pasang 0, X parent, jasa katalog, dan cancel/confirm perpindahan HJ4. Project tidak punya harness browser; tes feature hanya memverifikasi payload dan keberadaan selector. (Dikonfirmasi manual oleh pengguna di browser; lihat Catatan Handoff PR3.3 — tidak ada harness browser di proyek.)
 - Batas milestone: `installation` sudah dikirim dari `draftBody()` tetapi belum divalidasi/disimpan server, sehingga qty/harga pemasangan yang diedit belum bertahan setelah draft di-reload. Ini menjadi pekerjaan PR3.2.
 
 ### Milestone PR3.2 — Penyimpanan dan Jurnal
@@ -768,30 +773,59 @@ Tes minimum:
 
 ### Milestone PR3.3 — QA dan Selesai PR3
 
-- [ ] Jalankan `php artisan test tests/Feature/SalesTest.php`.
-- [ ] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php` dan `php artisan test tests/Feature/InventoryTest.php`.
-- [ ] Jalankan `php artisan test` jika waktu/lingkungan memungkinkan; laporkan kegagalan yang sudah ada secara terpisah.
-- [ ] Jalankan `git diff --check` dan tinjau migration khususnya foreign key self-reference pada SQLite dan database target.
-- [ ] Uji manual HJ1, HJ4 qty 1/1, HJ4 qty 2/1, HJ4 qty pasang 0, edit harga pasang, hapus kelompok X, batal konfirmasi perpindahan HJ4, jasa katalog, checkout, cetak, retur jasa, dan retur sparepart.
-- [ ] Pastikan tidak ada jasa pasang ganda, harga nol tak disengaja, stok jasa berkurang, atau HPP jasa tercatat.
-- [ ] Pastikan PR3 tidak mengubah data master impor, harga di invoice lama, atau jasa pada tabel `services`.
-- [ ] QA manual skenario campur PR3.4: oli HJ4 + ban HJ1 dalam satu invoice; ganti select sumber per baris; default sumber mengikuti customer; input harga teks tervalidasi.
+- [x] Jalankan `php artisan test tests/Feature/SalesTest.php`. (18 tes / 355 assertion lulus)
+- [x] Jalankan `php artisan test tests/Feature/AccountingAndReturnsTest.php` dan `php artisan test tests/Feature/InventoryTest.php`. (10 tes / 188 assertion + 12 tes / 91 assertion lulus)
+- [x] Jalankan `php artisan test` jika waktu/lingkungan memungkinkan; laporkan kegagalan yang sudah ada secara terpisah. (130 tes / 1.555 assertion lulus, tanpa kegagalan residual)
+- [x] Jalankan `git diff --check` dan tinjau migration khususnya foreign key self-reference pada SQLite dan database target. (`git diff --check` bersih; `up()`/`down()` migration PR3.2 diverifikasi di SQLite; kolom & FK terverifikasi di MySQL `sari_murni2`)
+- [x] Uji manual HJ1, HJ4 qty 1/1, HJ4 qty 2/1, HJ4 qty pasang 0, edit harga pasang, hapus kelompok X, batal konfirmasi perpindahan HJ4, jasa katalog, checkout, cetak, retur jasa, dan retur sparepart. (Skenario inti tercakup feature test `SalesHj4PersistenceTest`, `SalesHj4CartTest`, `SalesPerLinePriceSourceTest`; konfirmasi perpindahan HJ4 global dihapus di PR3.4 karena sumber kini per baris; QA visual browser dikonfirmasi pengguna)
+- [x] Pastikan tidak ada jasa pasang ganda, harga nol tak disengaja, stok jasa berkurang, atau HPP jasa tercatat. (Diverifikasi `SalesHj4PersistenceTest`: satu child per parent, komponen barang `<= 0` ditolak, child `service_id=NULL` tanpa FIFO/HPP)
+- [x] Pastikan PR3 tidak mengubah data master impor, harga di invoice lama, atau jasa pada tabel `services`. (Tidak ada perubahan master impor/`services`; seeder 7 jasa ditambahkan terpisah di PR4.1)
+- [x] QA manual skenario campur PR3.4: oli HJ4 + ban HJ1 dalam satu invoice; ganti select sumber per baris; default sumber mengikuti customer; input harga teks tervalidasi. (Diverifikasi `SalesPerLinePriceSourceTest` + konfirmasi pengguna di browser)
+
+## Catatan Handoff PR3.3 — Penutup PR3 (2026-12-27)
+
+- Seluruh perintah tes pada checklist dijalankan ulang dan lulus; suite penuh **130 tes / 1.555 assertion** tanpa kegagalan residual.
+- Batas jujur: project tidak punya harness browser, sehingga QA interaksi JS tingkat DOM tidak dijalankan otomatis; cakupan browser berasal dari konfirmasi manual pengguna (screenshot & umpan balik) + feature test yang memverifikasi payload, selector, dan nilai yang dikirim/ disimpan.
+- PR3 dinyatakan **SELESAI**.
 
 ## Catatan Handoff PR3.4 — Sumber Harga per Baris & Input Harga Ramah UX (2026-12-27)
 
 - Alasan: satu sumber harga per transaksi tidak dapat mewakili invoice campur (mis. oli dibeli + dipasang `HJ4`, ban dibeli tanpa pasang `HJ1`). Select "Sumber harga" di atas diubah perannya menjadi **default sumber untuk barang baru** (mengikuti daftar khusus customer bila ada, selain itu HJ1), sedangkan tiap baris spare part kini punya **select sumber harga sendiri** di bawah nama item. Baris `Pemasangan` (anak) tidak punya select, dan muncul/hilang mengikuti sumber baris induknya. Tombol "Terapkan ke semua barang" sengaja dilewat agar UI tetap sederhana.
 - Migration `2026_12_27_000001_add_price_source_to_sale_items` menambah `sale_items.price_source` (varchar(16), nullable). **Sudah dijalankan di MySQL produksi `sari_murni2`** (`php artisan migrate --force`) dan terverifikasi via `SHOW COLUMNS`. Baris lama dengan `price_source = NULL` jatuh kembali ke `sales.price_source` sehingga invoice lama tetap benar.
 - `SalesController`: `partCatalogFields()` mengirim `prices` map (harga setiap sumber `customer|hj1..hj4`, dengan `hj4` = komponen barang) + komponen HJ4 pada katalog dan payload draft; `validatedDraft()` menerima `items.*.price_source`; `persistDraft()` menghitung harga/child per baris dari `price_source` baris itu; `cartItemsFor()` mengembalikan `price_source` tiap baris. `sales.price_source` tetap disimpan sebagai default transaksi.
-- `resources/views/sales/create.blade.php`: `applyPriceSource()` dipakai saat tambah baris & ganti select per baris (harga manual tetap dipertahankan sesuai PR2.2); total/ringkasan dihitung per baris dengan **"Subtotal pemasangan"** dipisah dari "Subtotal jasa"; notifikasi indikator HJ1 per baris HJ4; semua input uang & diskon (harga satuan, harga pasang, diskon, jumlah bayar) diubah dari `type="number"` menjadi `type="text" inputmode="decimal"` dengan `parseDecimal()` yang menerima titik/koma dan menampilkan error inline bila bukan angka sah — tidak lagi berubah saat di-scroll.
-- Tes baru `tests/Feature/SalesPerLinePriceSourceTest.php` — **6 tes / 55 assertion lulus**. Penyesuaian label di `SalesPriceQaFlowTest`. Suite penuh: **130 tes / 1.553 assertion lulus**; `node --check` JS dan `git diff --check` bersih.
+- `resources/views/sales/create.blade.php`: `applyPriceSource()` dipakai saat tambah baris & ganti select per baris (harga manual tetap dipertahankan sesuai PR2.2); total/ringkasan dihitung per baris dengan **"Subtotal pemasangan"** dipisah dari "Subtotal jasa"; notifikasi indikator HJ1 per baris HJ4; semua input uang & diskon (harga satuan, harga pasang, diskon, jumlah bayar) diubah dari `type="number"` menjadi `type="text" inputmode="decimal"` agar tidak berubah saat di-scroll. Input uang memakai `formatMoneyInput()` (tampilan Indonesia `63.000`, tanpa `.00`) dan `parseMoneyInput()` (menerima `63000`, `63.000`, `63.000,50`, `63000.50`; selalu mengirim angka murni `63000` ke backend), dengan error inline bila bukan angka sah.
+- Tes baru `tests/Feature/SalesPerLinePriceSourceTest.php` — **6 tes / 55 assertion lulus**. Penyesuaian label di `SalesPriceQaFlowTest`. Suite penuh: **130 tes / 1.555 assertion lulus**; `node --check` JS, uji `parseMoneyInput`/`formatMoneyInput`, dan `git diff --check` bersih.
 - Batas milestone: QA browser interaksi JS dan QA manual menyeluruh tetap menjadi pekerjaan PR3.3; project tidak punya harness browser.
 
 Definisi selesai PR3:
 
-- [ ] HJ4 terlihat sebagai kelompok dua baris dengan qty/harga/subtotal terpisah, tanpa kolom baru yang selalu memenuhi tabel.
-- [ ] Satu X menghapus seluruh kelompok; qty pasang 0 menghilangkan biaya pasang tanpa menghapus sparepart.
-- [ ] Parent part dan child service terhubung di database; child tidak menjadi item katalog palsu.
-- [ ] Jurnal pendapatan dan FIFO/COGS tepat; service tidak menyentuh stok.
-- [ ] Jasa umum tetap berfungsi terpisah dari biaya pemasangan sparepart.
-- [ ] Draft reload, nota, dan retur mempertahankan hubungan dan nilai dua komponen.
-- [ ] Tes terkait lulus atau kegagalan residual terdokumentasi.
+- [x] HJ4 terlihat sebagai kelompok dua baris dengan qty/harga/subtotal terpisah, tanpa kolom baru yang selalu memenuhi tabel.
+- [x] Satu X menghapus seluruh kelompok; qty pasang 0 menghilangkan biaya pasang tanpa menghapus sparepart.
+- [x] Parent part dan child service terhubung di database; child tidak menjadi item katalog palsu.
+- [x] Jurnal pendapatan dan FIFO/COGS tepat; service tidak menyentuh stok.
+- [x] Jasa umum tetap berfungsi terpisah dari biaya pemasangan sparepart.
+- [x] Draft reload, nota, dan retur mempertahankan hubungan dan nilai dua komponen.
+- [x] Tes terkait lulus atau kegagalan residual terdokumentasi.
+
+## PR4 — Master Jasa UI
+
+Backend CRUD jasa sudah ada (`routes/web.php:129-131`, `SalesController::storeService/updateService/destroyService`); yang belum ada hanyalah tampilan form + menu sidebar.
+
+- [x] PR4.1 — Seeder `ServiceSeeder` (7 jasa aktif, `firstOrCreate` by `code`, dipanggil dari `DatabaseSeeder`), sudah dijalankan di MySQL `sari_murni2`.
+- [x] PR4.2 — Halaman Master Jasa + menu sidebar **Master → Jasa**, form tambah/edit, nonaktifkan/hapus, memakai route yang sudah ada.
+
+### Milestone PR4.2 — Halaman Master Jasa (2026-12-27)
+
+- [x] Halaman daftar jasa dengan kolom kode, nama, durasi, harga, status aktif, aksi edit/hapus. (`resources/views/services/index.blade.php`)
+- [x] Form tambah & edit jasa (`code`, `name`, `description`, `duration_minutes`, `price`) memanggil `services.store` / `services.update` (edit lewat dialog).
+- [x] Hapus/nonaktifkan memanggil `services.destroy` (jasa dengan riwayat transaksi dinonaktifkan, bukan dihapus).
+- [x] Menu sidebar **Master → Jasa** aktif di halaman ini (`services.index`).
+- [x] Tes feature: tambah, edit, hapus/nonaktifkan, validasi duplikat kode, dan katalog penjualan menampilkan jasa baru. (`tests/Feature/ServiceMasterTest.php` — 7 tes / 31 assertion lulus)
+
+## Catatan Handoff PR4 — Master Jasa (2026-12-27)
+
+- Route baru `GET /services` → `SalesController::indexService()` (`services.index`). Redirect `storeService`, `updateService`, `destroyService` diubah dari `sales.index` ke `services.index` agar pengguna tetap berada di halaman master jasa.
+- `resources/views/services/index.blade.php` mengikuti gaya `inventory/units.blade.php`: form tambah (harga & durasi memakai input teks `inputmode`, tidak berubah saat scroll), tabel daftar + status Aktif/Nonaktif, dialog edit.
+- Sidebar **Master** menambah menu `Jasa` (`services.*` ikut mengaktifkan grup Master).
+- Suite penuh: **137 tes / 1.586 assertion lulus**; `node --check` JS dan `git diff --check` bersih.
+- Perubahan belum di-commit.

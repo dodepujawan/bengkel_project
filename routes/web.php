@@ -126,6 +126,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/sales/{sale}/returns', [ReturnController::class, 'storeSale'])->name('sales.returns.store');
     Route::get('/sales/{sale}', [SalesController::class, 'show'])->name('sales.show');
     Route::get('/sales', [SalesController::class, 'index'])->name('sales.index');
+    Route::get('/services', [SalesController::class, 'indexService'])->name('services.index');
     Route::post('/services', [SalesController::class, 'storeService'])->name('services.store');
     Route::put('/services/{service}', [SalesController::class, 'updateService'])->name('services.update');
     Route::delete('/services/{service}', [SalesController::class, 'destroyService'])->name('services.destroy');

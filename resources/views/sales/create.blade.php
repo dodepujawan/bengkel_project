@@ -28,7 +28,7 @@
         .sidebar{display:none}.workspace{max-width:1600px;margin:0 auto;padding:0 24px 40px}.topbar{height:66px}.topbar-left,.topbar-right{display:flex;align-items:center;gap:14px}.topbar-right{font-size:14px}.pos-brand{font:700 19px 'Space Grotesk',sans-serif;white-space:nowrap}.header-invoice{font-weight:700;color:var(--ink)}.header-date{padding:7px 10px;border-radius:5px;background:#f4f6f8;white-space:nowrap}.header-user{display:flex;align-items:center;gap:8px;white-space:nowrap}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.draft-banner{margin:8px 0 12px;padding:7px 10px}.draft-banner strong{font-size:13px}.draft-banner span:not(.draft-dot):not(.draft-badge){font-size:12px}.draft-badge{font-size:11px}.layout{grid-template-columns:minmax(0,1.7fr) minmax(340px,.8fr);gap:18px}.panel{margin-bottom:12px;box-shadow:0 4px 14px rgba(20,40,33,.06)}.panel-head{padding:13px 16px}.panel-title{font-size:17px}.panel-body{padding:16px}.sale-items-head{align-items:center}.code-entry{width:min(450px,58%)}.sale-lines-wrap{max-height:min(45vh,360px);overflow:auto;overscroll-behavior:contain}.sale-lines-wrap thead th{position:sticky;top:0;z-index:2}.sale-lines-wrap th{font-size:12px}.sale-lines-wrap td{font-size:14px}.form-field label{font-size:13px}.form-field input,.form-field select,.form-field textarea{font-size:15px;min-height:40px}.field-hint{font-size:12px}.search-hint{font-size:13px}.result-name{font-size:15px}.result-code,.result-meta{font-size:12px}.result-type{font-size:9px}.result-price{font-size:14px}.no-results,.empty-lines{font-size:13px}.line-code{font-size:12px}.line-name{font-size:14px}.line-kind{font-size:9px}.qty-input{font-size:13px}.discount-input{font-size:12px}.discount-cell small{font-size:11px}.summary-row{font-size:14px}.summary-row.total{font-size:15px}.btn{font-size:14px}
         @media(max-width:900px){.layout{grid-template-columns:1fr}.code-entry{width:min(500px,60%)}.customer-grid{grid-template-columns:1fr 1fr}}
         @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.form-field.full{grid-column:auto}}
-        .pos-brand{display:flex;align-items:center;gap:9px}.pos-brand-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--green);color:white;font-weight:700}.pos-badge{padding:5px 8px;border-radius:5px;background:var(--green-soft);color:#205d43;font-size:12px;font-weight:600}.layout aside{position:sticky;top:12px}.payment-field{margin-top:16px}.payment-field select,.payment-field input{min-height:42px}.payment-actions{display:grid;grid-template-columns:1fr 1.25fr;gap:8px;margin-top:16px}.payment-actions .btn{width:100%;height:auto;min-height:42px;padding:8px;white-space:normal}.payment-error{color:var(--red);font-size:12px;margin-top:9px}.qty-control{display:flex;align-items:center;justify-content:center;gap:7px}.qty-step{width:31px;height:31px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:18px;line-height:1}.qty-step:hover:not(:disabled){border-color:var(--green);color:var(--green)}.qty-step:disabled{opacity:.45;cursor:not-allowed}.qty-value{min-width:16px;text-align:center;font-size:14px}.discount-input{width:58px}.change-box[data-kind=due]{background:#fff0d6;color:#8b5a15}.layout aside .panel{box-shadow:0 4px 14px rgba(20,40,33,.08)}
+        .pos-brand{display:flex;align-items:center;gap:9px}.pos-brand-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--green);color:white;font-weight:700}.pos-badge{padding:5px 8px;border-radius:5px;background:var(--green-soft);color:#205d43;font-size:12px;font-weight:600}.layout aside{position:sticky;top:12px}.payment-field{margin-top:16px}.payment-field select,.payment-field input{min-height:42px}.payment-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px}.payment-actions .btn{width:100%;height:auto;min-height:42px;padding:8px;white-space:normal}.autosave-toast{position:fixed;right:22px;bottom:22px;z-index:20;background:var(--green);color:#fff;padding:10px 14px;border-radius:6px;font-size:12px;font-weight:600;box-shadow:0 10px 28px rgba(20,40,33,.2);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}.autosave-toast.show{opacity:1;transform:translateY(0)}.payment-error{color:var(--red);font-size:12px;margin-top:9px}.qty-control{display:flex;align-items:center;justify-content:center;gap:7px}.qty-step{width:31px;height:31px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:18px;line-height:1}.qty-step:hover:not(:disabled){border-color:var(--green);color:var(--green)}.qty-step:disabled{opacity:.45;cursor:not-allowed}.qty-value{min-width:16px;text-align:center;font-size:14px}.discount-input{width:58px}.change-box[data-kind=due]{background:#fff0d6;color:#8b5a15}.layout aside .panel{box-shadow:0 4px 14px rgba(20,40,33,.08)}
         @media(max-width:900px){.layout aside{position:static}}.sale-lines-wrap th:nth-child(3),.sale-lines-wrap td:nth-child(3){min-width:140px}.qty-control{min-width:120px;gap:8px}.qty-step{width:34px;height:34px;flex:0 0 34px}.qty-value{min-width:24px}
     </style>
 </head>
@@ -39,6 +39,7 @@
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
     @unless ($accountingEnabled)<div class="notice error" role="status">Atur saldo awal dan biaya FIFO persediaan sebelum posting transaksi. <a href="{{ route('accounting.setup') }}">Siapkan sekarang</a>.</div>@endunless
     <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span><span id="draftPriceSource">Sumber harga default: {{ $priceSourceOptions ? collect($priceSourceOptions)->firstWhere('value', $priceSource)['label'] : '-' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
+    <div class="autosave-toast" id="autosaveToast" role="status" aria-live="polite">Draft tersimpan otomatis</div>
     <div id="saleForm" data-draft-id="{{ $draft?->id ?? '' }}" data-create-url="{{ route('sales.drafts.store') }}" data-draft-base="{{ url('/sales/drafts') }}">
         <div class="layout">
             <div>
@@ -70,7 +71,7 @@
                         <div class="form-field payment-field"><label for="amountPaid">Jumlah bayar (Rp)</label><input id="amountPaid" name="paid" type="text" inputmode="decimal" autocomplete="off" value="0" required></div>
                         <div class="change-box" id="paymentDifference"><span id="paymentDifferenceTitle">Kembalian</span><strong id="changeLabel">Rp 0</strong></div>
                         <div class="payment-error" id="paymentError" role="alert" hidden></div>
-                        <div class="payment-actions"><button class="btn" id="saveDraftButton" type="button">Simpan Draft</button><button class="btn btn-primary" id="finishSale" type="submit" @disabled(!$draft || !$draft->items->count())>Simpan &amp; Cetak Invoice</button></div>
+                        <div class="payment-actions"><button class="btn btn-primary" id="finishSale" type="submit" @disabled(!$draft || !$draft->items->count())>Simpan &amp; Cetak Invoice</button></div>
                     </div></section>
                 </form>
                 <div class="field-hint">Draft tersimpan otomatis. Stok spare part baru dipotong setelah transaksi di-Finish.</div>
@@ -143,6 +144,30 @@
         const value = Number.parseFloat(text);
         return Number.isFinite(value) ? value : null;
     };
+    const formatMoneyInput = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+    const parseMoneyInput = (raw) => {
+        let text = String(raw ?? '').trim().replace(/\s/g, '');
+        if (! text) return null;
+        if (text.includes(',')) {
+            const parts = text.split(',');
+            if (parts.length !== 2) return null;
+            const whole = parts[0].replace(/\./g, '');
+            const frac = parts[1];
+            if (! /^\d+$/.test(whole) || ! /^\d{1,2}$/.test(frac)) return null;
+            text = `${whole}.${frac}`;
+        } else if (text.includes('.')) {
+            if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+                text = text.replace(/\./g, '');
+            } else if (! /^\d+(\.\d{1,2})?$/.test(text)) {
+                return null;
+            }
+        } else if (! /^\d+$/.test(text)) {
+            return null;
+        }
+        const value = Number.parseFloat(text);
+        if (! Number.isFinite(value) || value < 0 || value > 999999999999.99) return null;
+        return Math.round(value * 100) / 100;
+    };
     const showMoneyError = (cell, message) => {
         cell.querySelector('.money-input-error')?.remove();
         if (! message) return;
@@ -180,8 +205,15 @@
     const paymentMethod = document.getElementById('paymentMethod');
     const amountPaid = document.getElementById('amountPaid');
     const paymentError = document.getElementById('paymentError');
-    const saveDraftButton = document.getElementById('saveDraftButton');
     let paidManuallyEdited = false;
+    let autosaveToastTimer = null;
+
+    function showAutosaveToast() {
+        const toast = document.getElementById('autosaveToast');
+        toast.classList.add('show');
+        clearTimeout(autosaveToastTimer);
+        autosaveToastTimer = setTimeout(() => toast.classList.remove('show'), 2000);
+    }
 
     function setDraftState(state, message, number = null) {
         draftBanner.dataset.state = state;
@@ -461,17 +493,17 @@
         priceInput.id = `sale-install-price-${lineKey}`;
         priceInput.dataset.testid = `sale-install-price-${lineKey}`;
         priceInput.className = 'price-input';
-        priceInput.value = Number(install.unit_price).toFixed(2);
+        priceInput.value = formatMoneyInput(install.unit_price);
         priceInput.setAttribute('aria-label', `Harga pemasangan ${item.name}`);
         priceInput.addEventListener('change', () => {
-            const value = parseDecimal(priceInput.value);
-            if (value === null || value > 999999999999.99) {
-                priceInput.value = Number(install.unit_price).toFixed(2);
+            const value = parseMoneyInput(priceInput.value);
+            if (value === null) {
+                priceInput.value = formatMoneyInput(install.unit_price);
                 showMoneyError(unitPrice, 'Harga harus berupa angka 0 s.d. 999999999999.99');
                 return;
             }
             showMoneyError(unitPrice, null);
-            install.unit_price = Math.round(value * 100) / 100;
+            install.unit_price = value;
             install.is_manual_price = true;
             renderLines();
         });
@@ -638,17 +670,17 @@
             priceInput.dataset.itemType = item.type;
             priceInput.dataset.itemId = String(item.id);
             priceInput.className = 'price-input';
-            priceInput.value = Number(item.price).toFixed(2);
+            priceInput.value = formatMoneyInput(item.price);
             priceInput.setAttribute('aria-label', `Harga satuan ${item.name}`);
             priceInput.addEventListener('change', () => {
-                const value = parseDecimal(priceInput.value);
-                if (value === null || value > 999999999999.99) {
-                    priceInput.value = Number(item.price).toFixed(2);
+                const value = parseMoneyInput(priceInput.value);
+                if (value === null) {
+                    priceInput.value = formatMoneyInput(item.price);
                     showMoneyError(unitPrice, 'Harga harus berupa angka 0 s.d. 999999999999.99');
                     return;
                 }
                 showMoneyError(unitPrice, null);
-                item.price = Math.round(value * 100) / 100;
+                item.price = value;
                 item.is_manual_price = true;
                 renderLines();
             });
@@ -746,14 +778,13 @@
         document.getElementById('discountLabel').textContent = `Rp ${money(discountCents() / 100)}`;
         document.getElementById('totalLabel').textContent = `Rp ${money(totalCents() / 100)}`;
         finishButton.disabled = !draftId || items.length === 0;
-        saveDraftButton.disabled = !draftId && items.length === 0;
-        if (!paidManuallyEdited) amountPaid.value = paymentMethod.value === 'credit' ? '0' : (totalCents() / 100).toFixed(2);
+        if (!paidManuallyEdited) amountPaid.value = formatMoneyInput(paymentMethod.value === 'credit' ? 0 : totalCents() / 100);
         updatePaymentSummary();
         if (shouldSave) scheduleDraftSave();
     }
 
     function updatePaymentSummary() {
-        const paid = Math.round((parseDecimal(amountPaid.value) ?? 0) * 100);
+        const paid = Math.round((parseMoneyInput(amountPaid.value) ?? 0) * 100);
         const total = totalCents();
         const method = paymentMethod.value;
         const credit = method === 'credit';
@@ -836,6 +867,7 @@
                 draftId = String(data.id);
                 form.dataset.draftId = draftId;
                 setDraftState('saved', 'Draft tersimpan otomatis', data.number);
+                showAutosaveToast();
                 let catalogChanged = false;
                 data.items.forEach((saved) => {
                     const current = items.find((item) => item.type === saved.type && Number(item.id) === Number(saved.id));
@@ -893,14 +925,9 @@
     });
     paymentMethod.addEventListener('change', () => {
         paidManuallyEdited = false;
-        amountPaid.value = paymentMethod.value === 'credit' ? '0' : (totalCents() / 100).toFixed(2);
+        amountPaid.value = formatMoneyInput(paymentMethod.value === 'credit' ? 0 : totalCents() / 100);
         paymentError.hidden = true;
         updatePaymentSummary();
-    });
-    saveDraftButton.addEventListener('click', async () => {
-        saveDraftButton.disabled = true;
-        await saveDraft();
-        saveDraftButton.disabled = !draftId && items.length === 0;
     });
     paymentForm.addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -915,7 +942,7 @@
             const response = await fetch(`${form.dataset.draftBase}/${draftId}/finish`, {
                 method: 'POST',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ payment_method: paymentMethod.value, paid: parseDecimal(amountPaid.value) ?? 0 }),
+                body: JSON.stringify({ payment_method: paymentMethod.value, paid: parseMoneyInput(amountPaid.value) ?? 0 }),
             });
             const data = await response.json();
             if (!response.ok) {

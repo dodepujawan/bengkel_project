@@ -1478,6 +1478,13 @@ class SalesController extends Controller
         return 'JL'.now()->format('y').str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
     }
 
+    public function indexService(): View
+    {
+        $services = Service::query()->orderBy('code')->paginate(20);
+
+        return view('services.index', compact('services'));
+    }
+
     public function storeService(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -1490,7 +1497,7 @@ class SalesController extends Controller
 
         Service::create($data);
 
-        return redirect()->route('sales.index')->with('success', 'Jasa berhasil ditambahkan ke katalog.');
+        return redirect()->route('services.index')->with('success', 'Jasa berhasil ditambahkan ke katalog.');
     }
 
     public function updateService(Request $request, Service $service): RedirectResponse
@@ -1505,7 +1512,7 @@ class SalesController extends Controller
 
         $service->update($data);
 
-        return redirect()->route('sales.index')->with('success', 'Data jasa berhasil diperbarui.');
+        return redirect()->route('services.index')->with('success', 'Data jasa berhasil diperbarui.');
     }
 
     public function destroyService(Service $service): RedirectResponse
@@ -1513,11 +1520,11 @@ class SalesController extends Controller
         if ($service->saleItems()->exists()) {
             $service->update(['is_active' => false]);
 
-            return redirect()->route('sales.index')->with('success', 'Jasa memiliki riwayat transaksi dan telah dinonaktifkan.');
+            return redirect()->route('services.index')->with('success', 'Jasa memiliki riwayat transaksi dan telah dinonaktifkan.');
         }
 
         $service->delete();
 
-        return redirect()->route('sales.index')->with('success', 'Jasa berhasil dihapus.');
+        return redirect()->route('services.index')->with('success', 'Jasa berhasil dihapus.');
     }
 }
