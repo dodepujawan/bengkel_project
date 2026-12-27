@@ -19,6 +19,7 @@
         .catalog-dialog{width:min(620px,calc(100% - 28px));max-height:80vh;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.catalog-dialog .panel-body{max-height:65vh;overflow:auto}.catalog-dialog .results{position:static;max-height:none;box-shadow:none;margin-top:12px}.catalog-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}        .catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
         .price-input{width:110px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}.price-input:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.line-manual-badge{display:inline-block;margin-top:3px;padding:2px 5px;border-radius:3px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700}.price-reset{display:block;margin-top:3px;padding:0;border:0;background:none;color:var(--green);font-size:9px;text-decoration:underline}
         .install-row td{background:#f1f7f2}.install-row .line-name{padding-left:14px}.install-label{display:inline-block;padding:2px 5px;border-radius:3px;background:var(--green-soft);color:#205d43;font-size:9px;font-weight:700}.install-muted{opacity:.5}
+        .line-source-select{display:block;margin-top:5px;max-width:190px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0 6px;background:#fff;color:var(--green);font-size:11px;font-weight:600}.line-source-select:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.money-input-error{display:block;color:var(--red);font-size:10px;margin-top:3px}
     </style>
     <style>
         .sidebar{overflow-y:auto}.sidebar-menus{display:grid;gap:8px}.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#9eaca5;text-align:left;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.04em}.nav-group-toggle:hover,.nav-group-toggle[aria-expanded=true]{background:#22362e;color:#eef3ed}.nav-chevron{font-size:16px;transition:transform .15s}.nav-group-toggle[aria-expanded=true] .nav-chevron{transform:rotate(180deg)}.nav-submenu{padding-left:7px}.nav-submenu .nav-link{width:100%;height:38px;margin-bottom:2px}.nav-submenu .nav-link:hover{background:#22362e;color:#fff}.nav-submenu form{margin:0}.nav-submenu form .nav-link{border:0;background:transparent;text-align:left}
@@ -37,7 +38,7 @@
     <header class="topbar"><div class="topbar-left"><button class="mobile-menu" type="button" aria-label="Kembali ke transaksi" onclick="window.location='{{ route('sales.index') }}'"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg></button><a class="pos-brand" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '110px'])</a><span class="pos-badge">Kasir / POS</span></div><div class="topbar-right"><a href="{{ route('accounting.index') }}" style="font-size:12px;color:var(--green);font-weight:700">COA</a><span class="header-invoice" id="headerInvoice">{{ $draft?->number ?? 'Transaksi baru' }}</span><span class="header-date">{{ now()->format('d M Y') }}</span><span class="header-user"><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span><span>{{ auth()->user()->name }}</span></span></div></header>
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
     @unless ($accountingEnabled)<div class="notice error" role="status">Atur saldo awal dan biaya FIFO persediaan sebelum posting transaksi. <a href="{{ route('accounting.setup') }}">Siapkan sekarang</a>.</div>@endunless
-    <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span><span id="draftPriceSource">Sumber harga: {{ $priceSourceOptions ? collect($priceSourceOptions)->firstWhere('value', $priceSource)['label'] : '-' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
+    <div class="draft-banner" id="draftBanner" data-state="{{ $draft ? 'saved' : 'new' }}"><span class="draft-dot"></span><div><strong id="draftState">{{ $draft ? 'Draft tersimpan' : 'Draft belum dibuat' }}</strong><span id="draftNumber">{{ $draft?->number ?? 'Draft tersimpan otomatis saat item pertama ditambahkan.' }}</span><span id="draftPriceSource">Sumber harga default: {{ $priceSourceOptions ? collect($priceSourceOptions)->firstWhere('value', $priceSource)['label'] : '-' }}</span></div><span class="draft-badge" id="draftBadge">{{ $draft ? 'DRAFT' : 'BARU' }}</span></div>
     <div id="saleForm" data-draft-id="{{ $draft?->id ?? '' }}" data-create-url="{{ route('sales.drafts.store') }}" data-draft-base="{{ url('/sales/drafts') }}">
         <div class="layout">
             <div>
@@ -48,7 +49,7 @@
                     <div class="form-field"><label for="customerPhone">Nomor telepon</label><input id="customerPhone" name="customer_phone" maxlength="40" value="{{ old('customer_phone', $draft?->customer_phone) }}" placeholder="08xx-xxxx-xxxx"></div>
                     <div class="form-field full"><label for="customerSearch">Cari customer (kode / nama / HP)</label><input id="customerSearch" type="search" placeholder="Ketik kode, nama, atau nomor HP customer..." autocomplete="off"></div>
                     <div class="form-field full"><label for="sale-customer-select">Pilih dari master customer</label><select id="sale-customer-select" name="customer_id" data-testid="sale-customer-select"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-search="{{ strtolower(($customer->code ?? '').' '.($customer->name ?? '').' '.($customer->phone ?? '')) }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
-                    <div class="form-field"><label for="sale-price-source">Sumber harga</label><select id="sale-price-source" name="price_source" data-testid="sale-price-source">@foreach ($priceSourceOptions as $option)<option value="{{ $option['value'] }}" @selected($option['value'] === $priceSource)>{{ $option['label'] }}</option>@endforeach</select><span class="field-hint" id="sale-price-source-hint">Harga khusus otomatis dipakai saat customer dengan daftar harga aktif dipilih.</span></div>
+                    <div class="form-field"><label for="sale-price-source">Default sumber harga barang baru</label><select id="sale-price-source" name="price_source" data-testid="sale-price-source">@foreach ($priceSourceOptions as $option)<option value="{{ $option['value'] }}" @selected($option['value'] === $priceSource)>{{ $option['label'] }}</option>@endforeach</select><span class="field-hint" id="sale-price-source-hint">Berlaku untuk barang yang ditambahkan berikutnya. Tiap barang bisa diganti sendiri di tabel rincian.</span></div>
                     <div class="form-field full"><label for="saleNotes">Catatan transaksi</label><textarea id="saleNotes" name="notes" maxlength="1000" placeholder="Keluhan, pekerjaan, atau catatan tambahan">{{ old('notes', $draft?->notes) }}</textarea></div>
                 </div></div></section>
                 <section class="panel"><div class="panel-head sale-items-head"><div class="panel-title">Rincian Jasa &amp; Sparepart <span id="itemCount" class="field-hint">{{ $draft?->items->count() ?? 0 }} item</span></div><div class="code-entry"><input id="itemCode" type="text" autocomplete="off" aria-label="Cari nama, SKU, atau kode jasa" placeholder="Cari nama jasa, sparepart, atau scan barcode..."><button class="btn btn-primary" id="findItem" type="button">Cari master</button></div></div><div class="panel-body">
@@ -61,11 +62,12 @@
                 <form id="paymentForm">
                     <section class="panel"><div class="panel-head"><div class="panel-title">Ringkasan Pembayaran</div></div><div class="summary">
                         <div class="summary-row"><span>Subtotal jasa</span><strong id="serviceSubtotalLabel">Rp 0</strong></div>
+                        <div class="summary-row"><span>Subtotal pemasangan</span><strong id="installationSubtotalLabel">Rp 0</strong></div>
                         <div class="summary-row"><span>Subtotal sparepart</span><strong id="partSubtotalLabel">Rp 0</strong></div>
                         <div class="summary-row"><span>Diskon item</span><strong id="discountLabel">Rp 0</strong></div>
                         <div class="summary-row total"><span>Total akhir</span><strong id="totalLabel">Rp {{ number_format((float) ($draft?->total ?? 0), 0, ',', '.') }}</strong></div>
                         <div class="form-field payment-field"><label for="paymentMethod">Metode pembayaran</label><select id="paymentMethod" name="payment_method" required><option value="cash">Tunai</option><option value="qris">QRIS</option><option value="transfer">Transfer</option><option value="gojek">Gojek</option><option value="debit">Kartu debit</option><option value="ovo">OVO</option><option value="dana">DANA</option><option value="other">Lainnya</option><option value="credit">Kredit / Piutang</option></select></div>
-                        <div class="form-field payment-field"><label for="amountPaid">Jumlah bayar (Rp)</label><input id="amountPaid" name="paid" type="number" min="0" step="1" value="0" required></div>
+                        <div class="form-field payment-field"><label for="amountPaid">Jumlah bayar (Rp)</label><input id="amountPaid" name="paid" type="text" inputmode="decimal" autocomplete="off" value="0" required></div>
                         <div class="change-box" id="paymentDifference"><span id="paymentDifferenceTitle">Kembalian</span><strong id="changeLabel">Rp 0</strong></div>
                         <div class="payment-error" id="paymentError" role="alert" hidden></div>
                         <div class="payment-actions"><button class="btn" id="saveDraftButton" type="button">Simpan Draft</button><button class="btn btn-primary" id="finishSale" type="submit" @disabled(!$draft || !$draft->items->count())>Simpan &amp; Cetak Invoice</button></div>
@@ -135,19 +137,41 @@
     let draftNumber = document.getElementById('draftNumber').textContent;
     const searchUrl = @json(route('sales.catalog.search'));
     const money = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value);
-    const displayPrice = (item) => item.type === 'part' && priceSourceSelect.value === 'hj4'
+    const parseDecimal = (raw) => {
+        const text = String(raw ?? '').trim().replace(/\s/g, '').replace(',', '.');
+        if (! /^\d+(\.\d{0,2})?$/.test(text)) return null;
+        const value = Number.parseFloat(text);
+        return Number.isFinite(value) ? value : null;
+    };
+    const showMoneyError = (cell, message) => {
+        cell.querySelector('.money-input-error')?.remove();
+        if (! message) return;
+        const error = document.createElement('small');
+        error.className = 'money-input-error';
+        error.textContent = message;
+        cell.append(error);
+    };
+    const priceSourceLabels = () => {
+        const listName = customerPriceLists[customerSelect.value];
+        const options = [];
+        if (listName) options.push({ value: 'customer', label: `Harga Khusus - ${listName}` });
+        ['hj1', 'hj2', 'hj3', 'hj4'].forEach((key) => options.push({ value: key, label: hjLabels[key] || key.toUpperCase() }));
+        return options;
+    };
+    const displayPrice = (item) => item.type === 'part' && item.price_source === 'hj4'
         ? Number(item.price) + Number(item.installation_unit_price || 0)
         : Number(item.price);
     const totalsLines = () => items.flatMap((item) => {
-        const install = priceSourceSelect.value === 'hj4' && item.type === 'part' ? item.installation : null;
+        const install = item.type === 'part' && item.price_source === 'hj4' ? item.installation : null;
         return install
-            ? [item, { type: 'service', price: install.unit_price, quantity: install.quantity, discount_percent: install.discount_percent ?? 0 }]
+            ? [item, { type: 'service', is_installation: true, price: install.unit_price, quantity: install.quantity, discount_percent: install.discount_percent ?? 0 }]
             : [item];
     });
     const grossCents = () => totalsLines().reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const discountCents = () => totalsLines().reduce((sum, item) => sum + Math.round(Math.round(item.price * 100) * item.quantity * Number(item.discount_percent || 0) / 100), 0);
     const totalCents = () => grossCents() - discountCents();
-    const serviceGrossCents = () => totalsLines().filter((item) => item.type === 'service').reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const serviceGrossCents = () => totalsLines().filter((item) => item.type === 'service' && ! item.is_installation).reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
+    const installationGrossCents = () => totalsLines().filter((item) => item.is_installation).reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const partGrossCents = () => totalsLines().filter((item) => item.type === 'part').reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0);
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const draftBanner = document.getElementById('draftBanner');
@@ -199,10 +223,7 @@
                 details.append(code, document.createElement('br'), name, document.createElement('br'), meta);
                 const price = document.createElement('span');
                 price.className = 'result-price';
-                const totalPrice = item.type === 'part' && priceSourceSelect.value === 'hj4'
-                    ? Number(item.price) + Number(item.installation_unit_price || 0)
-                    : Number(item.price);
-                price.textContent = `Rp ${money(totalPrice)}`;
+                price.textContent = `Rp ${money(displayPrice(item))}`;
                 button.append(details, price);
                 button.addEventListener('click', () => {
                     if (addItem(item)) {
@@ -317,24 +338,33 @@
         if (requestController) requestController.abort();
     });
 
+    function applyPriceSource(item, source) {
+        item.price_source = source;
+        const sourcePrice = Number(item.prices?.[source] ?? item.price);
+        item.source_price = sourcePrice;
+        if (! item.is_manual_price) item.price = sourcePrice;
+        if (item.type === 'part' && source === 'hj4' && Number(item.installation_unit_price || 0) > 0) {
+            const installPrice = Number(item.installation_unit_price);
+            item.installation = item.installation || {
+                quantity: item.quantity,
+                unit_price: installPrice,
+                source_price: installPrice,
+                is_manual_price: false,
+                discount_percent: 0,
+            };
+            item.installation.source_price = installPrice;
+        } else {
+            delete item.installation;
+        }
+    }
+
     function addItem(item) {
         const existing = items.find((line) => line.type === item.type && line.id === item.id);
         if (existing) {
             existing.quantity += 1;
         } else {
             const line = { ...item, quantity: 1, discount_percent: 0, source_price: item.price, is_manual_price: false };
-            if (line.type === 'part' && priceSourceSelect.value === 'hj4' && Number(line.service_price || 0) > 0) {
-                line.price = Number(line.goods_unit_price ?? line.price);
-                line.source_price = line.price;
-                const installPrice = Number(line.installation_unit_price ?? line.service_price);
-                line.installation = {
-                    quantity: 1,
-                    unit_price: installPrice,
-                    source_price: installPrice,
-                    is_manual_price: false,
-                    discount_percent: 0,
-                };
-            }
+            applyPriceSource(line, priceSourceSelect.value);
             items.push(line);
         }
         renderLines();
@@ -343,18 +373,19 @@
 
     function updateHj4Notice() {
         const notice = document.getElementById('hj4Notice');
-        if (priceSourceSelect.value !== 'hj4' || !items.length) {
+        const hj4Parts = items.filter((item) => item.type === 'part' && item.price_source === 'hj4');
+        if (! hj4Parts.length) {
             notice.hidden = true;
             return;
         }
-        const invalid = items.find((item) => item.type === 'part' && Number(item.price) <= 0);
+        const invalid = hj4Parts.find((item) => Number(item.price) <= 0);
         if (invalid) {
             notice.hidden = false;
             notice.textContent = `Harga komponen barang ${invalid.name} tidak valid (0). Pilih sumber harga lain atau perbaiki master.`;
             finishButton.disabled = true;
             return;
         }
-        const mismatches = items.filter((item) => item.type === 'part' && item.installation && item.indicator_mismatch);
+        const mismatches = hj4Parts.filter((item) => item.installation && item.indicator_mismatch);
         notice.hidden = mismatches.length === 0;
         notice.textContent = mismatches.map((item) => `${item.name}: HJ1 ${money(Number(item.hj1 || 0))} berbeda dengan komponen barang ${money(Number(item.price))} (HJ4 ${money(Number(item.hj4 || 0))} − pasang ${money(Number(item.installation.source_price || 0))}). Total tetap mengikuti HJ4.`).join(' ');
     }
@@ -424,21 +455,22 @@
 
         const unitPrice = document.createElement('td');
         const priceInput = document.createElement('input');
-        priceInput.type = 'number';
+        priceInput.type = 'text';
+        priceInput.inputMode = 'decimal';
+        priceInput.autocomplete = 'off';
         priceInput.id = `sale-install-price-${lineKey}`;
         priceInput.dataset.testid = `sale-install-price-${lineKey}`;
         priceInput.className = 'price-input';
-        priceInput.min = '0';
-        priceInput.max = '999999999999.99';
-        priceInput.step = '0.01';
         priceInput.value = Number(install.unit_price).toFixed(2);
         priceInput.setAttribute('aria-label', `Harga pemasangan ${item.name}`);
         priceInput.addEventListener('change', () => {
-            const value = Number.parseFloat(priceInput.value);
-            if (! Number.isFinite(value) || value < 0 || value > 999999999999.99) {
+            const value = parseDecimal(priceInput.value);
+            if (value === null || value > 999999999999.99) {
                 priceInput.value = Number(install.unit_price).toFixed(2);
+                showMoneyError(unitPrice, 'Harga harus berupa angka 0 s.d. 999999999999.99');
                 return;
             }
+            showMoneyError(unitPrice, null);
             install.unit_price = Math.round(value * 100) / 100;
             install.is_manual_price = true;
             renderLines();
@@ -466,15 +498,20 @@
         const discountCell = document.createElement('td');
         const discount = document.createElement('input');
         discount.className = 'discount-input';
-        discount.type = 'number';
-        discount.min = '0';
-        discount.max = '100';
-        discount.step = '0.01';
+        discount.type = 'text';
+        discount.inputMode = 'decimal';
+        discount.autocomplete = 'off';
         discount.value = String(install.discount_percent ?? 0);
         discount.setAttribute('aria-label', `Diskon pemasangan ${item.name}`);
         discount.addEventListener('change', () => {
-            const value = Number.parseFloat(discount.value);
-            install.discount_percent = Math.max(0, Math.min(Number.isFinite(value) ? value : 0, 100));
+            const value = parseDecimal(discount.value);
+            if (value === null || value > 100) {
+                discount.value = String(install.discount_percent ?? 0);
+                showMoneyError(discountCell, 'Diskon harus berupa angka 0 s.d. 100');
+                return;
+            }
+            showMoneyError(discountCell, null);
+            install.discount_percent = value;
             renderLines();
         });
         discountCell.append(discount, document.createTextNode(' '), Object.assign(document.createElement('small'), { textContent: '%' }));
@@ -532,6 +569,32 @@
             name.className = 'line-name';
             name.textContent = item.name;
             identity.append(code, name);
+            const lineKey = `${item.type}-${item.id}`;
+            if (item.type === 'part') {
+                const sourceSelect = document.createElement('select');
+                sourceSelect.className = 'line-source-select';
+                sourceSelect.id = `sale-line-price-source-${lineKey}`;
+                sourceSelect.dataset.testid = `sale-line-price-source-${lineKey}`;
+                sourceSelect.setAttribute('aria-label', `Sumber harga ${item.name}`);
+                priceSourceLabels().forEach((option) => {
+                    const el = document.createElement('option');
+                    el.value = option.value;
+                    el.textContent = option.label;
+                    sourceSelect.append(el);
+                });
+                if (! [...sourceSelect.options].some((option) => option.value === item.price_source)) {
+                    const fallback = document.createElement('option');
+                    fallback.value = item.price_source;
+                    fallback.textContent = item.price_source.toUpperCase();
+                    sourceSelect.prepend(fallback);
+                }
+                sourceSelect.value = item.price_source || priceSourceSelect.value;
+                sourceSelect.addEventListener('change', () => {
+                    applyPriceSource(item, sourceSelect.value);
+                    renderLines();
+                });
+                identity.append(sourceSelect);
+            }
             const typeCell = document.createElement('td');
             const type = document.createElement('span');
             type.className = `line-kind ${item.type}`;
@@ -566,25 +629,25 @@
             quantityControls.append(decrease, quantity, increase);
             quantityCell.append(quantityControls);
             const unitPrice = document.createElement('td');
-            const lineKey = `${item.type}-${item.id}`;
             const priceInput = document.createElement('input');
-            priceInput.type = 'number';
+            priceInput.type = 'text';
+            priceInput.inputMode = 'decimal';
+            priceInput.autocomplete = 'off';
             priceInput.id = `sale-line-price-${lineKey}`;
             priceInput.dataset.testid = `sale-line-price-${lineKey}`;
             priceInput.dataset.itemType = item.type;
             priceInput.dataset.itemId = String(item.id);
             priceInput.className = 'price-input';
-            priceInput.min = '0';
-            priceInput.max = '999999999999.99';
-            priceInput.step = '0.01';
             priceInput.value = Number(item.price).toFixed(2);
             priceInput.setAttribute('aria-label', `Harga satuan ${item.name}`);
             priceInput.addEventListener('change', () => {
-                const value = Number.parseFloat(priceInput.value);
-                if (! Number.isFinite(value) || value < 0 || value > 999999999999.99) {
+                const value = parseDecimal(priceInput.value);
+                if (value === null || value > 999999999999.99) {
                     priceInput.value = Number(item.price).toFixed(2);
+                    showMoneyError(unitPrice, 'Harga harus berupa angka 0 s.d. 999999999999.99');
                     return;
                 }
+                showMoneyError(unitPrice, null);
                 item.price = Math.round(value * 100) / 100;
                 item.is_manual_price = true;
                 renderLines();
@@ -613,15 +676,20 @@
             discountCell.className = 'discount-cell';
             const discount = document.createElement('input');
             discount.className = 'discount-input';
-            discount.type = 'number';
-            discount.min = '0';
-            discount.max = '100';
-            discount.step = '0.01';
+            discount.type = 'text';
+            discount.inputMode = 'decimal';
+            discount.autocomplete = 'off';
             discount.value = String(item.discount_percent ?? 0);
             discount.setAttribute('aria-label', `Diskon persen ${item.name}`);
             discount.addEventListener('change', () => {
-                const value = Number.parseFloat(discount.value);
-                item.discount_percent = Math.max(0, Math.min(Number.isFinite(value) ? value : 0, 100));
+                const value = parseDecimal(discount.value);
+                if (value === null || value > 100) {
+                    discount.value = String(item.discount_percent ?? 0);
+                    showMoneyError(discountCell, 'Diskon harus berupa angka 0 s.d. 100');
+                    return;
+                }
+                showMoneyError(discountCell, null);
+                item.discount_percent = value;
                 renderLines();
             });
             discountCell.append(discount, document.createTextNode(' '));
@@ -665,7 +733,7 @@
             discountInput.value = String(item.discount_percent ?? 0);
             row.append(typeInput, idInput, quantityInput, discountInput);
             linesBody.append(row);
-            if (priceSourceSelect.value === 'hj4' && item.type === 'part' && item.installation) {
+            if (item.type === 'part' && item.price_source === 'hj4' && item.installation) {
                 linesBody.append(renderInstallRow(item, index, lineKey));
             }
         });
@@ -673,6 +741,7 @@
         updateHj4Notice();
         document.getElementById('itemCount').textContent = `${items.length} item`;
         document.getElementById('serviceSubtotalLabel').textContent = `Rp ${money(serviceGrossCents() / 100)}`;
+        document.getElementById('installationSubtotalLabel').textContent = `Rp ${money(installationGrossCents() / 100)}`;
         document.getElementById('partSubtotalLabel').textContent = `Rp ${money(partGrossCents() / 100)}`;
         document.getElementById('discountLabel').textContent = `Rp ${money(discountCents() / 100)}`;
         document.getElementById('totalLabel').textContent = `Rp ${money(totalCents() / 100)}`;
@@ -684,7 +753,7 @@
     }
 
     function updatePaymentSummary() {
-        const paid = Math.round((Number.parseFloat(amountPaid.value) || 0) * 100);
+        const paid = Math.round((parseDecimal(amountPaid.value) ?? 0) * 100);
         const total = totalCents();
         const method = paymentMethod.value;
         const credit = method === 'credit';
@@ -711,8 +780,9 @@
                     discount_percent: item.discount_percent ?? 0,
                     is_manual_price: Boolean(item.is_manual_price),
                 };
+                if (item.type === 'part') line.price_source = item.price_source || priceSourceSelect.value;
                 if (item.is_manual_price) line.unit_price = item.price;
-                if (item.type === 'part' && priceSourceSelect.value === 'hj4' && item.installation) {
+                if (item.type === 'part' && item.price_source === 'hj4' && item.installation) {
                     line.installation = {
                         quantity: item.installation.quantity,
                         discount_percent: item.installation.discount_percent ?? 0,
@@ -776,6 +846,10 @@
                         current.stock = saved.stock;
                         current.unit = saved.unit;
                         current.is_manual_price = saved.is_manual_price;
+                        if (saved.prices !== undefined && JSON.stringify(current.prices) !== JSON.stringify(saved.prices)) {
+                            current.prices = saved.prices;
+                            catalogChanged = true;
+                        }
                         if (saved.service_price !== undefined) {
                             current.hj1 = saved.hj1;
                             current.hj4 = saved.hj4;
@@ -841,7 +915,7 @@
             const response = await fetch(`${form.dataset.draftBase}/${draftId}/finish`, {
                 method: 'POST',
                 headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrfToken },
-                body: JSON.stringify({ payment_method: paymentMethod.value, paid: amountPaid.value }),
+                body: JSON.stringify({ payment_method: paymentMethod.value, paid: parseDecimal(amountPaid.value) ?? 0 }),
             });
             const data = await response.json();
             if (!response.ok) {
@@ -856,9 +930,8 @@
             finishButton.disabled = !draftId || items.length === 0;
         }
     });
-    function syncPriceSourceOptions(preferred = null) {
+    function syncPriceSourceOptions() {
         const listName = customerPriceLists[customerSelect.value];
-        const previous = priceSourceSelect.value;
         priceSourceSelect.replaceChildren();
         if (listName) {
             const option = document.createElement('option');
@@ -872,15 +945,14 @@
             option.textContent = hjLabels[key] || key.toUpperCase();
             priceSourceSelect.append(option);
         });
-        const target = preferred || (listName ? 'customer' : 'hj1');
+        const target = listName ? 'customer' : 'hj1';
         const available = [...priceSourceSelect.options].some((option) => option.value === target);
         priceSourceSelect.value = available ? target : 'hj1';
         document.getElementById('sale-price-source-hint').textContent = listName
-            ? `Daftar ${listName} dipakai otomatis. HJ1-HJ4 tetap dapat dipilih manual.`
-            : 'Customer ini tidak memiliki daftar khusus aktif; HJ1 dipakai otomatis.';
-        document.getElementById('draftPriceSource').textContent = `Sumber harga: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
+            ? `Default barang baru: daftar ${listName}. Tiap barang bisa diganti sendiri di tabel rincian.`
+            : 'Default barang baru: HJ1. Tiap barang bisa diganti sendiri di tabel rincian.';
+        document.getElementById('draftPriceSource').textContent = `Sumber harga default: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
         previousPriceSource = priceSourceSelect.value;
-        return priceSourceSelect.value !== previous;
     }
 
     customerSelect.addEventListener('change', () => {
@@ -891,38 +963,13 @@
             document.getElementById('vehiclePlate').value = selected.dataset.vehiclePlate || '';
         }
         syncPriceSourceOptions();
+        renderLines();
         scheduleDraftSave();
     });
     priceSourceSelect.addEventListener('change', () => {
         const next = priceSourceSelect.value;
-        const hasInstallation = items.some((item) => item.type === 'part' && item.installation);
-        if (previousPriceSource === 'hj4' && next !== 'hj4' && hasInstallation
-            && ! window.confirm('Pindah dari HJ4 akan melepas semua biaya pemasangan dari transaksi ini. Lanjutkan?')) {
-            priceSourceSelect.value = previousPriceSource;
-            return;
-        }
-        items.forEach((item) => {
-            if (item.type !== 'part') return;
-            if (next === 'hj4' && Number(item.service_price || 0) > 0) {
-                if (! item.installation) {
-                    const installPrice = Number(item.installation_unit_price ?? item.service_price);
-                    item.price = Number(item.goods_unit_price ?? item.price);
-                    item.source_price = item.price;
-                    item.installation = {
-                        quantity: item.quantity,
-                        unit_price: installPrice,
-                        source_price: installPrice,
-                        is_manual_price: false,
-                        discount_percent: 0,
-                    };
-                }
-            } else {
-                delete item.installation;
-            }
-        });
         previousPriceSource = next;
-        document.getElementById('draftPriceSource').textContent = `Sumber harga: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
-        renderLines();
+        document.getElementById('draftPriceSource').textContent = `Sumber harga default: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
         scheduleDraftSave();
     });
     ['customerName', 'customerPhone'].forEach((id) => {

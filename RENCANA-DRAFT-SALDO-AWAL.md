@@ -60,7 +60,7 @@ Pekerjaan berikutnya harus mengikuti milestone/checklist yang masih relevan dan 
 ## Status PR Saat Ini
 
 - Rencana berisi **3 PR**: PR1 saldo awal; PR2 pilihan harga customer dan harga manual sales; PR3 pemisahan HJ4 menjadi sparepart dan pemasangan.
-- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang); **PR3.0 dan PR3.1 SELESAI**. Berikutnya **PR3.2 — Penyimpanan dan Jurnal**.
+- Posisi sekarang: **PR2 SELESAI** (PR2.0–PR2.3 + Definisi Selesai PR2 tercentang); **PR3.0, PR3.1, PR3.2, dan PR3.4 SELESAI**. Berikutnya **PR3.3 — QA dan Selesai PR3** (verifikasi akhir).
 - PR1: implementasi dan tes otomatis utamanya sudah ada, termasuk halaman proses batch; QA browser visual masih bisa dilakukan pemilik aplikasi bila diinginkan.
 - PR2.0–PR2.3 sudah selesai dan dicentang; migration terkait sudah dijalankan di MySQL produksi.
 - PR3 bergantung pada `price_source` dan edit harga per baris dari PR2.2.
@@ -732,29 +732,39 @@ Tes UI/feature minimum:
 
 ### Milestone PR3.2 — Penyimpanan dan Jurnal
 
-- [ ] Validasi server: `installation` hanya diperbolehkan pada part ketika `price_source=hj4`; qty integer `0..batas sistem`; harga komponen derived server-side kecuali harga manual tervalidasi.
-- [ ] Hitung komponen barang dari `hj4 - service_price` (fallback `hj1` bila `hj4 = 0`) dan komponen pasang dari `service_price`; `hj4` menentukan total tagihan. Bila komponen barang berbeda dari `hj1`, kirim notifikasi ke UI bersama angka selisihnya dan tetap lanjut — `hj1` tidak mengubah total HJ4. Terima harga manual tervalidasi untuk kedua komponen dan simpan `source_price` untuk reset. Tolak transaksi bila komponen barang `<= 0` atau semua harga nol.
-- [ ] Server membuat child jasa hanya jika `installation_quantity > 0` dan `service_price`/harga manual bernilai valid.
-- [ ] Qty 0 tetap disimpan sebagai `sale_items.installation_quantity=0` pada parent, tetapi tidak membuat sale item jasa berqty nol.
-- [ ] Sumber harga selain HJ4 tidak membuat child pemasangan; jangan menerima child pemasangan buatan browser pada mode lain.
-- [ ] Persist parent dan child atomik di dalam transaction existing. Gagal menyimpan child harus rollback perubahan parent, total, dan semua baris draft.
-- [ ] Hitung total sale sebagai penjumlahan subtotal parent part, child installation, jasa katalog, dan baris lain setelah diskon.
-- [ ] `recordSale()` mencatat total parent ke pendapatan part dan child ke pendapatan jasa. Karena fungsi saat ini sudah mengelompokkan `item_type`, pastikan child `service_id=NULL` tetap ikut akun `41100000`.
-- [ ] Pastikan COGS/FIFO/pending reconciliation hanya memproses parent part. Child tidak mempunyai allocation dan tidak mengubah stok.
-- [ ] Sesuaikan invoice show/raw print agar dua komponen tampil terpisah.
-- [ ] Sesuaikan validasi/retur untuk child jasa terkait: refund jasa boleh dicatat tanpa stok/FIFO; retur parent sparepart tetap memakai FIFO. Jasa katalog biasa tidak berubah.
+- [x] Validasi server: `installation` hanya diperbolehkan pada part ketika `price_source=hj4`; qty integer `0..batas sistem`; harga komponen derived server-side kecuali harga manual tervalidasi. (`validatedDraft()` memvalidasi `installation.quantity` 0..9999, `discount_percent` 0..100, `is_manual_price`, `unit_price` 0..999999999999.99; `persistDraft()` menolak `installation` bila bukan HJ4/part.)
+- [x] Hitung komponen barang dari `hj4 - service_price` (fallback `hj1` bila `hj4 = 0`) dan komponen pasang dari `service_price`; `hj4` menentukan total tagihan. Bila komponen barang berbeda dari `hj1`, kirim notifikasi ke UI bersama angka selisihnya dan tetap lanjut — `hj1` tidak mengubah total HJ4. Terima harga manual tervalidasi untuk kedua komponen dan simpan `source_price` untuk reset. Tolak transaksi bila komponen barang `<= 0` atau semua harga nol. (Komponen dikirim lagi lewat `cartItemsFor()` bersama `indicator_mismatch`; `source_price` disimpan pada `sale_items` dan dikembalikan saat reload; komponen barang `<= 0` ditolak.)
+- [x] Server membuat child jasa hanya jika `installation_quantity > 0` dan `service_price`/harga manual bernilai valid. (Child `item_type='service'`, `service_id=NULL`, `parent_sale_item_id`, nama `Pemasangan {nama part}`, diskon & subtotal sendiri; harga nol tidak membuat child.)
+- [x] Qty 0 tetap disimpan sebagai `sale_items.installation_quantity=0` pada parent, tetapi tidak membuat sale item jasa berqty nol.
+- [x] Sumber harga selain HJ4 tidak membuat child pemasangan; jangan menerima child pemasangan buatan browser pada mode lain.
+- [x] Persist parent dan child atomik di dalam transaction existing. Gagal menyimpan child harus rollback perubahan parent, total, dan semua baris draft. (Diverifikasi dengan tes injeksi kegagalan penulisan child.)
+- [x] Hitung total sale sebagai penjumlahan subtotal parent part, child installation, jasa katalog, dan baris lain setelah diskon.
+- [x] `recordSale()` mencatat total parent ke pendapatan part dan child ke pendapatan jasa. Karena fungsi saat ini sudah mengelompokkan `item_type`, pastikan child `service_id=NULL` tetap ikut akun `41100000`. (`AccountingService::recordSale()` tidak diubah; diverifikasi kredit `41000000` = komponen barang, `41100000` = pemasangan + jasa katalog.)
+- [x] Pastikan COGS/FIFO/pending reconciliation hanya memproses parent part. Child tidak mempunyai allocation dan tidak mengubah stok. (Terverifikasi: `PendingSaleReconciliationService`, `ReturnController` tidak diubah dan diuji.)
+- [x] Sesuaikan invoice show/raw print agar dua komponen tampil terpisah. (`sales/show.blade.php` menampilkan label `Pemasangan`, `returns/sales_create.blade.php` menampilkan `PEMASANGAN`, `rawPrintData()` mengirim `is_installation` + diskon.)
+- [x] Sesuaikan validasi/retur untuk child jasa terkait: refund jasa boleh dicatat tanpa stok/FIFO; retur parent sparepart tetap memakai FIFO. Jasa katalog biasa tidak berubah. (Terverifikasi lewat tes retur child + parent.)
 
 Tes minimum:
 
-- [ ] HJ4 membuat tepat satu parent `part` dan satu child `service` saat qty pasang positif.
-- [ ] Parent menyimpan `installation_quantity`; child memiliki `parent_sale_item_id`, `service_id=NULL`, qty/harga/subtotal yang benar.
-- [ ] Qty 0 menyimpan parent dengan qty instalasi 0 dan tanpa child.
-- [ ] HJ1-HJ3/customer tidak membuat child pemasangan.
-- [ ] Kegagalan pada penulisan child rollback seluruh draft update.
-- [ ] Jurnal kredit akun `41000000` sebesar komponen barang dan `41100000` sebesar komponen pemasangan + jasa katalog.
-- [ ] HPP dan FIFO hanya menghitung qty part; tidak ada allocation untuk pemasangan.
-- [ ] Nota menampilkan dua baris, qty, harga, dan subtotal masing-masing.
-- [ ] Retur pemasangan tidak menyentuh stok; retur part mengurangi/mengembalikan stok sesuai FIFO existing.
+- [x] HJ4 membuat tepat satu parent `part` dan satu child `service` saat qty pasang positif.
+- [x] Parent menyimpan `installation_quantity`; child memiliki `parent_sale_item_id`, `service_id=NULL`, qty/harga/subtotal yang benar.
+- [x] Qty 0 menyimpan parent dengan qty instalasi 0 dan tanpa child.
+- [x] HJ1-HJ3/customer tidak membuat child pemasangan.
+- [x] Kegagalan pada penulisan child rollback seluruh draft update.
+- [x] Jurnal kredit akun `41000000` sebesar komponen barang dan `41100000` sebesar komponen pemasangan + jasa katalog.
+- [x] HPP dan FIFO hanya menghitung qty part; tidak ada allocation untuk pemasangan.
+- [x] Nota menampilkan dua baris, qty, harga, dan subtotal masing-masing.
+- [x] Retur pemasangan tidak menyentuh stok; retur part mengurangi/mengembalikan stok sesuai FIFO existing.
+
+## Catatan Handoff PR3.2 — Penyimpanan dan Jurnal (2026-12-27)
+
+- Migration `2026_12_27_000000_add_installation_fields_to_sale_items` menambah `parent_sale_item_id` (nullable self-reference FK `cascadeOnDelete`) dan `installation_quantity` (nullable unsigned integer) pada `sale_items`. **Sudah dijalankan di MySQL produksi `sari_murni2`** (`php artisan migrate --force`); kolom dan FK terverifikasi via `SHOW COLUMNS`/`information_schema`. `up()` dan `down()` juga terverifikasi di SQLite in-memory/temp (`migrate:rollback --path=...` sukses). Catatan: `migrate:rollback` penuh di SQLite menemui error `down()` bawaan migration lama `2026_11_27_000000_add_status_to_journal_entries` (index `status`), bukan bug PR3.2.
+- `SaleItem`: fillable + cast integer untuk kedua kolom, relasi `parent()`/`installations()`.
+- `SalesController`: `validatedDraft()` menerima `installation`; `persistDraft()` menghitung komponen barang (`hj4 - service_price`, fallback `hj1`) dan pasang (`service_price`), menolak `installation` di luar HJ4/part, menolak komponen barang `<= 0`, mempertahankan manual price lama (termasuk manual child) saat klien tidak mengirim flag, membuat child `service_id=NULL` bila `installation_quantity > 0` dan harga pasang > 0, menyimpan semuanya dalam satu `DB::transaction`. `cartItemsFor()` dipakai bersama `editDraft()` dan `draftPayload()` untuk merangkai child kembali ke `installation` pada parent dan menyembunyikan child dari daftar item mandiri. `rawPrintData()` menambah `is_installation`, `discount_percent`, `discount_amount`.
+- `AccountingService::recordSale()`, `PendingSaleReconciliationService`, dan `ReturnController` **tidak diubah** — pemisahan akun `41000000`/`41100000` dan pengecualian child dari stok/FIFO sudah otomatis lewat `item_type`.
+- Penyesuaian tes PR2: dua tes di `SalesPriceSourceTest` yang dulu menuntut HJ4 satu baris total diperbarui menjadi kontrak PR3.2 (parent + child, total tetap sama).
+- Tes baru `tests/Feature/SalesHj4PersistenceTest.php` — **10 tes / 121 assertion lulus**. Suite penuh: **124 tes / 1.498 assertion lulus**; `git diff --check` bersih.
+- Batas milestone: QA browser interaksi JS (PR3.1) dan QA manual menyeluruh masih menjadi pekerjaan PR3.3; project tidak punya harness browser.
 
 ### Milestone PR3.3 — QA dan Selesai PR3
 
@@ -765,6 +775,16 @@ Tes minimum:
 - [ ] Uji manual HJ1, HJ4 qty 1/1, HJ4 qty 2/1, HJ4 qty pasang 0, edit harga pasang, hapus kelompok X, batal konfirmasi perpindahan HJ4, jasa katalog, checkout, cetak, retur jasa, dan retur sparepart.
 - [ ] Pastikan tidak ada jasa pasang ganda, harga nol tak disengaja, stok jasa berkurang, atau HPP jasa tercatat.
 - [ ] Pastikan PR3 tidak mengubah data master impor, harga di invoice lama, atau jasa pada tabel `services`.
+- [ ] QA manual skenario campur PR3.4: oli HJ4 + ban HJ1 dalam satu invoice; ganti select sumber per baris; default sumber mengikuti customer; input harga teks tervalidasi.
+
+## Catatan Handoff PR3.4 — Sumber Harga per Baris & Input Harga Ramah UX (2026-12-27)
+
+- Alasan: satu sumber harga per transaksi tidak dapat mewakili invoice campur (mis. oli dibeli + dipasang `HJ4`, ban dibeli tanpa pasang `HJ1`). Select "Sumber harga" di atas diubah perannya menjadi **default sumber untuk barang baru** (mengikuti daftar khusus customer bila ada, selain itu HJ1), sedangkan tiap baris spare part kini punya **select sumber harga sendiri** di bawah nama item. Baris `Pemasangan` (anak) tidak punya select, dan muncul/hilang mengikuti sumber baris induknya. Tombol "Terapkan ke semua barang" sengaja dilewat agar UI tetap sederhana.
+- Migration `2026_12_27_000001_add_price_source_to_sale_items` menambah `sale_items.price_source` (varchar(16), nullable). **Sudah dijalankan di MySQL produksi `sari_murni2`** (`php artisan migrate --force`) dan terverifikasi via `SHOW COLUMNS`. Baris lama dengan `price_source = NULL` jatuh kembali ke `sales.price_source` sehingga invoice lama tetap benar.
+- `SalesController`: `partCatalogFields()` mengirim `prices` map (harga setiap sumber `customer|hj1..hj4`, dengan `hj4` = komponen barang) + komponen HJ4 pada katalog dan payload draft; `validatedDraft()` menerima `items.*.price_source`; `persistDraft()` menghitung harga/child per baris dari `price_source` baris itu; `cartItemsFor()` mengembalikan `price_source` tiap baris. `sales.price_source` tetap disimpan sebagai default transaksi.
+- `resources/views/sales/create.blade.php`: `applyPriceSource()` dipakai saat tambah baris & ganti select per baris (harga manual tetap dipertahankan sesuai PR2.2); total/ringkasan dihitung per baris dengan **"Subtotal pemasangan"** dipisah dari "Subtotal jasa"; notifikasi indikator HJ1 per baris HJ4; semua input uang & diskon (harga satuan, harga pasang, diskon, jumlah bayar) diubah dari `type="number"` menjadi `type="text" inputmode="decimal"` dengan `parseDecimal()` yang menerima titik/koma dan menampilkan error inline bila bukan angka sah — tidak lagi berubah saat di-scroll.
+- Tes baru `tests/Feature/SalesPerLinePriceSourceTest.php` — **6 tes / 55 assertion lulus**. Penyesuaian label di `SalesPriceQaFlowTest`. Suite penuh: **130 tes / 1.553 assertion lulus**; `node --check` JS dan `git diff --check` bersih.
+- Batas milestone: QA browser interaksi JS dan QA manual menyeluruh tetap menjadi pekerjaan PR3.3; project tidak punya harness browser.
 
 Definisi selesai PR3:
 

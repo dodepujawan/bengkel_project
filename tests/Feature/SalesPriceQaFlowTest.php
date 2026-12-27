@@ -70,7 +70,7 @@ class SalesPriceQaFlowTest extends TestCase
             ->assertOk()
             ->assertSee('id="sale-price-source"', false)
             ->assertSee('id="sale-customer-select"', false)
-            ->assertSee('Sumber harga:', false)
+            ->assertSee('Sumber harga default:', false)
             ->assertDontSee('<option value="5"', false);
 
         $sale = $this->draft([

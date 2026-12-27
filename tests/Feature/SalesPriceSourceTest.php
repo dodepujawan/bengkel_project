@@ -202,7 +202,7 @@ class SalesPriceSourceTest extends TestCase
             ->assertSee('value="hj3" selected', false);
     }
 
-    public function test_hj4_uses_total_price_without_installation_row(): void
+    public function test_hj4_splits_total_into_parent_part_and_installation_child(): void
     {
         $part = $this->part(['hj4' => 60000, 'service_price' => 10000]);
 
@@ -211,11 +211,15 @@ class SalesPriceSourceTest extends TestCase
             'items' => [['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0]],
         ]);
 
-        $this->assertCount(1, $sale->items);
-        $this->assertSame('60000.00', $sale->items()->firstOrFail()->unit_price);
+        $this->assertCount(2, $sale->items);
+        $parent = $sale->items()->whereNull('parent_sale_item_id')->firstOrFail();
+        $child = $sale->items()->whereNotNull('parent_sale_item_id')->firstOrFail();
+        $this->assertSame('50000.00', $parent->unit_price);
+        $this->assertSame('10000.00', $child->unit_price);
+        $this->assertSame('60000.00', $sale->total);
     }
 
-    public function test_hj4_empty_uses_hj1_plus_service_price(): void
+    public function test_hj4_empty_uses_hj1_plus_service_price_split_into_two_rows(): void
     {
         $part = $this->part(['hj4' => 0, 'hj1' => 50000, 'service_price' => 10000]);
 
@@ -224,7 +228,10 @@ class SalesPriceSourceTest extends TestCase
             'items' => [['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0]],
         ]);
 
-        $this->assertSame('60000.00', $sale->items()->firstOrFail()->unit_price);
+        $this->assertCount(2, $sale->items);
+        $this->assertSame('50000.00', $sale->items()->whereNull('parent_sale_item_id')->firstOrFail()->unit_price);
+        $this->assertSame('10000.00', $sale->items()->whereNotNull('parent_sale_item_id')->firstOrFail()->unit_price);
+        $this->assertSame('60000.00', $sale->total);
     }
 
     public function test_old_draft_manual_price_is_preserved_on_autosave(): void

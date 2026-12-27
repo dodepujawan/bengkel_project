@@ -800,51 +800,91 @@ class SalesController extends Controller
         return view('sales.create', [
             'draft' => $sale,
             'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
-            'initialItems' => $sale->items->map(function ($item) use ($resolver, $priceList, $priceSource) {
-                $catalogItem = $item->item_type === 'part' ? $item->sparePart : $item->service;
-                $sourcePrice = $catalogItem
-                    ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
-                    : (float) $item->unit_price;
-                $components = $item->item_type === 'part' && $catalogItem
-                    ? $resolver->hj4Components($catalogItem)
-                    : null;
-                $hj4Part = $priceSource === 'hj4' && $components !== null;
-                $line = [
-                    'type' => $item->item_type,
-                    'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
-                    'code' => $item->code,
-                    'name' => $item->name,
-                    'price' => $hj4Part ? $components['goods_unit_price'] : (float) $item->unit_price,
-                    'source_price' => $hj4Part ? $components['goods_unit_price'] : round($sourcePrice, 2),
-                    'stock' => $item->item_type === 'part' ? ($item->sparePart?->stock ?? 0) : null,
-                    'unit' => $item->item_type === 'part' ? ($item->sparePart?->unit ?? 'pcs') : 'jasa',
-                    'quantity' => $item->quantity,
-                    'discount_percent' => (float) $item->discount_percent,
-                    'is_manual_price' => (bool) $item->is_manual_price,
-                ];
-                if ($hj4Part) {
-                    $line['hj1'] = $components['hj1'];
-                    $line['hj4'] = $components['hj4'];
-                    $line['service_price'] = $components['service_price'];
-                    $line['goods_unit_price'] = $components['goods_unit_price'];
-                    $line['installation_unit_price'] = $components['installation_unit_price'];
-                    $line['indicator_mismatch'] = $components['indicator_mismatch'];
-                    $line['installation'] = $components['installation_unit_price'] > 0 ? [
-                        'quantity' => $item->quantity,
-                        'unit_price' => $components['installation_unit_price'],
-                        'source_price' => $components['installation_unit_price'],
-                        'is_manual_price' => false,
-                    ] : null;
-                }
-
-                return $line;
-            })->all(),
+            'initialItems' => $this->cartItemsFor($sale),
             'accountingEnabled' => AccountingSetting::query()->exists(),
             'priceSourceOptions' => $context['options'],
             'priceSource' => $context['source'],
             'customerPriceLists' => $this->customerPriceLists(),
             'hjNames' => Setting::hjPriceNames(),
         ]);
+    }
+
+    private function cartItemsFor(Sale $sale): array
+    {
+        $sale->load(['items' => fn ($query) => $query->orderBy('id'), 'items.sparePart', 'items.service']);
+        $resolver = app(SalesPriceResolver::class);
+        $priceList = $resolver->priceListFor($sale->customer_id);
+        $priceSource = $sale->price_source ?: $resolver->defaultSource($sale->customer_id);
+        $childrenByParentId = $sale->items->whereNotNull('parent_sale_item_id')->groupBy('parent_sale_item_id');
+
+        return $sale->items->whereNull('parent_sale_item_id')->map(function ($item) use (
+            $resolver,
+            $priceList,
+            $priceSource,
+            $childrenByParentId,
+        ) {
+            $catalogItem = $item->item_type === 'part' ? $item->sparePart : $item->service;
+            $lineSource = $item->price_source ?: $priceSource;
+            $sourcePrice = $catalogItem
+                ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $lineSource)
+                : (float) $item->unit_price;
+            $components = $item->item_type === 'part' && $catalogItem
+                ? $resolver->hj4Components($catalogItem)
+                : null;
+            $hj4Part = $lineSource === 'hj4' && $components !== null;
+            $line = [
+                'type' => $item->item_type,
+                'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
+                'code' => $item->code,
+                'name' => $item->name,
+                'price' => (float) $item->unit_price,
+                'source_price' => $hj4Part ? $components['goods_unit_price'] : round($sourcePrice, 2),
+                'price_source' => $lineSource,
+                'stock' => $item->item_type === 'part' ? ($item->sparePart?->stock ?? 0) : null,
+                'unit' => $item->item_type === 'part' ? ($item->sparePart?->unit ?? 'pcs') : 'jasa',
+                'quantity' => $item->quantity,
+                'discount_percent' => (float) $item->discount_percent,
+                'is_manual_price' => (bool) $item->is_manual_price,
+            ];
+            if ($item->item_type === 'part' && $catalogItem) {
+                $line = array_merge($line, $this->partCatalogFields($catalogItem, $priceList, $resolver));
+            }
+            if ($hj4Part) {
+                $child = $childrenByParentId->get($item->id)?->first();
+                $installationActive = $item->installation_quantity !== null
+                    && $components['installation_unit_price'] > 0;
+                $line['installation'] = $installationActive ? [
+                    'quantity' => (int) $item->installation_quantity,
+                    'unit_price' => $child ? (float) $child->unit_price : $components['installation_unit_price'],
+                    'source_price' => $components['installation_unit_price'],
+                    'is_manual_price' => (bool) ($child?->is_manual_price ?? false),
+                    'discount_percent' => (float) ($child?->discount_percent ?? 0),
+                ] : null;
+            }
+
+            return $line;
+        })->values()->all();
+    }
+
+    private function partCatalogFields(SparePart $part, ?PriceList $priceList, SalesPriceResolver $resolver): array
+    {
+        $components = $resolver->hj4Components($part);
+        $prices = [];
+        foreach (SalesPriceResolver::SOURCES as $source) {
+            $prices[$source] = $source === 'hj4'
+                ? $components['goods_unit_price']
+                : round($resolver->resolve('part', $part, $priceList, $source), 2);
+        }
+
+        return [
+            'hj1' => $components['hj1'],
+            'hj4' => $components['hj4'],
+            'service_price' => $components['service_price'],
+            'goods_unit_price' => $components['goods_unit_price'],
+            'installation_unit_price' => $components['installation_unit_price'],
+            'indicator_mismatch' => $components['indicator_mismatch'],
+            'prices' => $prices,
+        ];
     }
 
     private function customerPriceLists(): array
@@ -937,13 +977,8 @@ class SalesController extends Controller
                         : $resolver->resolve('part', $part, $priceList, $priceSource),
                     'stock' => $part->stock,
                     'unit' => $part->unit,
-                    'hj1' => $components['hj1'],
-                    'hj4' => $components['hj4'],
-                    'service_price' => $components['service_price'],
-                    'goods_unit_price' => $components['goods_unit_price'],
-                    'installation_unit_price' => $components['installation_unit_price'],
-                    'indicator_mismatch' => $components['indicator_mismatch'],
-                ];
+                    'price_source' => $priceSource,
+                ] + $this->partCatalogFields($part, $priceList, $resolver);
             });
 
         return response()->json($services->concat($parts)->values());
@@ -1103,7 +1138,10 @@ class SalesController extends Controller
                 'code' => $item->code,
                 'quantity' => $item->quantity,
                 'unit_price' => (float) $item->unit_price,
+                'discount_percent' => (float) $item->discount_percent,
+                'discount_amount' => (float) $item->discount_amount,
                 'subtotal' => (float) $item->subtotal,
+                'is_installation' => $item->parent_sale_item_id !== null,
             ])->values(),
         ]);
     }
@@ -1174,6 +1212,12 @@ class SalesController extends Controller
             'items.*.discount_percent' => ['required', 'numeric', 'min:0', 'max:100'],
             'items.*.is_manual_price' => ['sometimes', 'boolean'],
             'items.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'items.*.price_source' => ['nullable', 'string', Rule::in(SalesPriceResolver::SOURCES)],
+            'items.*.installation' => ['nullable', 'array'],
+            'items.*.installation.quantity' => ['required_with:items.*.installation', 'integer', 'min:0', 'max:9999'],
+            'items.*.installation.discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'items.*.installation.is_manual_price' => ['sometimes', 'boolean'],
+            'items.*.installation.unit_price' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
         ]);
     }
 
@@ -1208,8 +1252,21 @@ class SalesController extends Controller
                 $priceSource = $resolver->defaultSource($customer?->id);
             }
             $manualPrices = [];
+            $manualInstallations = [];
             if ($draft) {
-                foreach ($draft->items()->get() as $existingItem) {
+                $existingItems = $draft->items()->orderBy('id')->get();
+                $parentKeys = $existingItems->whereNull('parent_sale_item_id')
+                    ->mapWithKeys(fn ($item) => [$item->id => 'part:'.$item->spare_part_id]);
+                foreach ($existingItems as $existingItem) {
+                    if ($existingItem->parent_sale_item_id !== null) {
+                        if ($existingItem->is_manual_price) {
+                            $parentKey = $parentKeys->get($existingItem->parent_sale_item_id);
+                            if ($parentKey) {
+                                $manualInstallations[$parentKey] = (float) $existingItem->unit_price;
+                            }
+                        }
+                        continue;
+                    }
                     if (! $existingItem->is_manual_price) {
                         continue;
                     }
@@ -1223,7 +1280,24 @@ class SalesController extends Controller
                 $catalogItem = $line['type'] === 'part' ? $parts->get($line['id']) : $services->get($line['id']);
                 $code = $line['type'] === 'part' ? $catalogItem->sku : $catalogItem->code;
                 $key = $line['type'].':'.$catalogItem->id;
-                $sourcePrice = $resolver->resolve($line['type'], $catalogItem, $priceList, $priceSource);
+                $installationInput = $line['installation'] ?? null;
+                $lineSource = ! empty($line['price_source']) && in_array($line['price_source'], SalesPriceResolver::SOURCES, true)
+                    ? $line['price_source']
+                    : $priceSource;
+                $isHj4Part = $line['type'] === 'part' && $lineSource === 'hj4';
+
+                if ($installationInput !== null && ! $isHj4Part) {
+                    throw ValidationException::withMessages(['items' => 'Pemasangan hanya diperbolehkan pada spare part dengan sumber harga HJ4.']);
+                }
+
+                $components = $isHj4Part ? $resolver->hj4Components($catalogItem) : null;
+                if ($components !== null && $components['goods_unit_price'] <= 0) {
+                    throw ValidationException::withMessages(['items' => "Komponen barang {$catalogItem->name} tidak valid untuk HJ4. Periksa hj4 dan service_price pada master barang."]);
+                }
+
+                $sourcePrice = $components !== null
+                    ? $components['goods_unit_price']
+                    : $resolver->resolve($line['type'], $catalogItem, $priceList, $lineSource);
                 if (array_key_exists('is_manual_price', $line)) {
                     $isManual = (bool) $line['is_manual_price'];
                 } else {
@@ -1247,6 +1321,7 @@ class SalesController extends Controller
                 $discountCents = (int) round($grossCents * $discountPercent / 100);
                 $subtotalCents = $grossCents - $discountCents;
                 $totalCents += $subtotalCents;
+                $parentIndex = count($preparedItems);
                 $preparedItems[] = [
                     'type' => $line['type'],
                     'id' => $catalogItem->id,
@@ -1257,10 +1332,70 @@ class SalesController extends Controller
                     'unit' => $line['type'] === 'part' ? $catalogItem->unit : 'jasa',
                     'unit_price' => $this->money($unitPriceCents),
                     'source_price' => $this->money((int) round($sourcePrice * 100)),
+                    'price_source' => $lineSource,
                     'is_manual_price' => $isManual,
                     'discount_percent' => number_format($discountPercent, 2, '.', ''),
                     'discount_amount' => $this->money($discountCents),
                     'subtotal' => $this->money($subtotalCents),
+                    'installation_quantity' => null,
+                ];
+
+                if ($components === null || $components['installation_unit_price'] <= 0) {
+                    continue;
+                }
+
+                $installationQuantity = $installationInput !== null
+                    ? (int) $installationInput['quantity']
+                    : (int) $line['quantity'];
+                $preparedItems[$parentIndex]['installation_quantity'] = $installationQuantity;
+                if ($installationQuantity < 1) {
+                    continue;
+                }
+
+                $installationSourcePrice = $components['installation_unit_price'];
+                if (array_key_exists('is_manual_price', $installationInput ?? [])) {
+                    $installIsManual = (bool) $installationInput['is_manual_price'];
+                } else {
+                    $installIsManual = array_key_exists($key, $manualInstallations);
+                }
+                if ($installIsManual) {
+                    if ($installationInput !== null && array_key_exists('is_manual_price', $installationInput)) {
+                        if (! array_key_exists('unit_price', $installationInput) || $installationInput['unit_price'] === null || $installationInput['unit_price'] === '') {
+                            throw ValidationException::withMessages(['items' => 'Harga pemasangan manual wajib diisi.']);
+                        }
+                        $installPrice = (float) $installationInput['unit_price'];
+                    } else {
+                        $installPrice = $manualInstallations[$key];
+                    }
+                } else {
+                    $installPrice = $installationSourcePrice;
+                }
+                $installUnitPriceCents = (int) round($installPrice * 100);
+                if ($installUnitPriceCents <= 0) {
+                    continue;
+                }
+                $installGrossCents = $installUnitPriceCents * $installationQuantity;
+                $installDiscountPercent = (float) ($installationInput['discount_percent'] ?? 0);
+                $installDiscountCents = (int) round($installGrossCents * $installDiscountPercent / 100);
+                $installSubtotalCents = $installGrossCents - $installDiscountCents;
+                $totalCents += $installSubtotalCents;
+                $preparedItems[] = [
+                    'type' => 'service',
+                    'id' => null,
+                    'parent_index' => $parentIndex,
+                    'code' => $code,
+                    'name' => 'Pemasangan '.$catalogItem->name,
+                    'quantity' => $installationQuantity,
+                    'stock' => null,
+                    'unit' => 'jasa',
+                    'unit_price' => $this->money($installUnitPriceCents),
+                    'source_price' => $this->money((int) round($installationSourcePrice * 100)),
+                    'price_source' => null,
+                    'is_manual_price' => $installIsManual,
+                    'discount_percent' => number_format($installDiscountPercent, 2, '.', ''),
+                    'discount_amount' => $this->money($installDiscountCents),
+                    'subtotal' => $this->money($installSubtotalCents),
+                    'installation_quantity' => null,
                 ];
             }
 
@@ -1284,11 +1419,15 @@ class SalesController extends Controller
             $draft->save();
             $draft->items()->delete();
 
-            foreach ($preparedItems as $line) {
-                $draft->items()->create([
+            $createdItemIds = [];
+            foreach ($preparedItems as $index => $line) {
+                $created = $draft->items()->create([
                     'item_type' => $line['type'],
-                    'service_id' => $line['type'] === 'service' ? $line['id'] : null,
+                    'service_id' => $line['type'] === 'service' && $line['id'] !== null ? $line['id'] : null,
                     'spare_part_id' => $line['type'] === 'part' ? $line['id'] : null,
+                    'parent_sale_item_id' => isset($line['parent_index']) ? ($createdItemIds[$line['parent_index']] ?? null) : null,
+                    'installation_quantity' => $line['installation_quantity'],
+                    'price_source' => $line['price_source'],
                     'code' => $line['code'],
                     'name' => $line['name'],
                     'quantity' => $line['quantity'],
@@ -1298,6 +1437,7 @@ class SalesController extends Controller
                     'discount_amount' => $line['discount_amount'],
                     'subtotal' => $line['subtotal'],
                 ]);
+                $createdItemIds[$index] = $created->id;
             }
 
             return $draft->load('items');
@@ -1306,58 +1446,13 @@ class SalesController extends Controller
 
     private function draftPayload(Sale $sale): array
     {
-        $sale->load('items.sparePart', 'items.service');
-        $resolver = app(SalesPriceResolver::class);
-        $priceList = $resolver->priceListFor($sale->customer_id);
-        $priceSource = $sale->price_source ?: $resolver->defaultSource($sale->customer_id);
-
         return [
             'id' => $sale->id,
             'number' => $sale->number,
             'status' => $sale->status,
             'total' => (float) $sale->total,
             'price_source' => $sale->price_source,
-            'items' => $sale->items->map(function ($item) use ($resolver, $priceList, $priceSource) {
-                $catalogItem = $item->item_type === 'part' ? $item->sparePart : $item->service;
-                $sourcePrice = $catalogItem
-                    ? $resolver->resolve($item->item_type, $catalogItem, $priceList, $priceSource)
-                    : (float) $item->unit_price;
-                $components = $item->item_type === 'part' && $catalogItem
-                    ? $resolver->hj4Components($catalogItem)
-                    : null;
-                $hj4Part = $priceSource === 'hj4' && $components !== null;
-                $line = [
-                    'type' => $item->item_type,
-                    'id' => $item->item_type === 'part' ? $item->spare_part_id : $item->service_id,
-                    'code' => $item->code,
-                    'name' => $item->name,
-                    'price' => $hj4Part ? $components['goods_unit_price'] : (float) $item->unit_price,
-                    'source_price' => $hj4Part ? $components['goods_unit_price'] : round($sourcePrice, 2),
-                    'is_manual_price' => (bool) $item->is_manual_price,
-                    'discount_percent' => (float) $item->discount_percent,
-                    'stock' => $item->item_type === 'part' ? $item->sparePart?->stock ?? 0 : null,
-                    'unit' => $item->item_type === 'part' ? $item->sparePart?->unit ?? 'pcs' : 'jasa',
-                    'quantity' => $item->quantity,
-                ];
-                if ($hj4Part) {
-                    $line['hj1'] = $components['hj1'];
-                    $line['hj4'] = $components['hj4'];
-                    $line['service_price'] = $components['service_price'];
-                    $line['goods_unit_price'] = $components['goods_unit_price'];
-                    $line['installation_unit_price'] = $components['installation_unit_price'];
-                    $line['indicator_mismatch'] = $components['indicator_mismatch'];
-                    $line['installation'] = $components['installation_unit_price'] > 0
-                        ? [
-                            'quantity' => $item->quantity,
-                            'unit_price' => $components['installation_unit_price'],
-                            'source_price' => $components['installation_unit_price'],
-                            'is_manual_price' => false,
-                        ]
-                        : null;
-                }
-
-                return $line;
-            })->all(),
+            'items' => $this->cartItemsFor($sale),
         ];
     }
 
