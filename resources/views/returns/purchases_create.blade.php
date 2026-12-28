@@ -31,6 +31,21 @@
             document.getElementById(toggle.getAttribute('aria-controls')).hidden = expanded;
         });
     });
+
+    const qtyInputs = Array.from(document.querySelectorAll('input.qty:not(:disabled)'));
+    qtyInputs.forEach((input, index) => {
+        input.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') {
+                return;
+            }
+            event.preventDefault();
+            const next = qtyInputs[index + 1];
+            if (next) {
+                next.focus();
+                next.select();
+            }
+        });
+    });
 </script>
 @include('partials.menu-icons')
 </body></html>
