@@ -55,6 +55,7 @@
                 <a class="nav-link {{ request()->routeIs('accounting.ledger') ? 'active' : '' }}" href="{{ route('accounting.ledger') }}">Buku besar</a>
                 <a class="nav-link {{ request()->routeIs('accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.trial-balance') }}">Neraca saldo</a>
                 <a class="nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal</a>
+                <a class="nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal</a>
             </div>
         </section>
         <section>

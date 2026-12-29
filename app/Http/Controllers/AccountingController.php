@@ -1345,6 +1345,35 @@ class AccountingController extends Controller
             ->where('status', 'posted')
             ->latest('posted_at')
             ->get();
+        $batchParts = [];
+        $batchLines = [];
+        foreach ($postedBatches as $batch) {
+            $batch->setAttribute('item_count', collect((array) $batch->lines)
+                ->filter(fn ($line) => (int) ($line['quantity'] ?? 0) > 0)
+                ->count());
+            $totalCents = 0;
+            foreach ((array) $batch->lines as $line) {
+                $quantity = (int) ($line['quantity'] ?? 0);
+                $unitCost = $line['unit_cost'] ?? null;
+                if ($quantity > 0 && is_numeric($unitCost) && (float) $unitCost > 0) {
+                    $totalCents += (int) round($quantity * (float) $unitCost * 100);
+                }
+            }
+            $batch->setAttribute('opening_value_display', 'Rp '.number_format(intdiv($totalCents, 100), 0, ',', '.')
+                .','.str_pad((string) ($totalCents % 100), 2, '0', STR_PAD_LEFT));
+            $batchLines[$batch->id] = [];
+            foreach ((array) $batch->lines as $line) {
+                $partId = ! empty($line['part_id']) ? (int) $line['part_id'] : null;
+                if ($partId === null || (int) ($line['quantity'] ?? 0) <= 0) {
+                    continue;
+                }
+                $batchLines[$batch->id][$partId] = [
+                    'quantity' => (int) ($line['quantity'] ?? 0),
+                    'unit_cost' => (string) ($line['unit_cost'] ?? ''),
+                ];
+            }
+            $batchParts[$batch->id] = array_keys($batchLines[$batch->id]);
+        }
         $corrections = OpeningStockCorrection::query()
             ->with(['batch', 'part', 'journalEntry', 'user'])
             ->latest('correction_date')
@@ -1353,11 +1382,21 @@ class AccountingController extends Controller
         $postedParts = SparePart::query()
             ->where('fifo_opening_confirmed', true)
             ->orderBy('name')
-            ->get(['id', 'sku', 'name', 'stock', 'fifo_opening_confirmed']);
+            ->get(['id', 'sku', 'name', 'stock', 'purchase_price', 'fifo_opening_confirmed']);
+        $remainingByPart = InventoryCostLayer::query()
+            ->where('source_type', 'staged_opening_batch')
+            ->whereIn('spare_part_id', $postedParts->pluck('id'))
+            ->selectRaw('spare_part_id, SUM(quantity_remaining) AS remaining, SUM(value_remaining) AS value_remaining')
+            ->groupBy('spare_part_id')
+            ->get()
+            ->keyBy('spare_part_id');
 
         return view('accounting.opening_corrections', [
             'startDate' => $startDate,
             'postedBatches' => $postedBatches,
+            'batchParts' => $batchParts,
+            'batchLines' => $batchLines,
+            'remainingByPart' => $remainingByPart,
             'corrections' => $corrections,
             'postedParts' => $postedParts,
             'correctionTypes' => OpeningStockCorrectionService::TYPES,

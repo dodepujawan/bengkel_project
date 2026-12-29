@@ -219,7 +219,15 @@ class OpeningStockCorrectionTest extends TestCase
         $this->assertSame('20000.00', $entry->lines->firstWhere('account.code', '12000000')->debit);
         $this->assertSame('20000.00', $entry->lines->firstWhere('account.code', '39000000')->credit);
 
-        $this->get(route('accounting.opening-corrections.index'))->assertOk()->assertSee($correction->number);
+        $this->get(route('accounting.opening-corrections.index'))
+            ->assertOk()
+            ->assertSee('accounting-content')
+            ->assertSee('batch-picker-dialog')
+            ->assertSee('batch-filter-from')
+            ->assertSee('koreksi-current-info')
+            ->assertSee('Stok awal tercatat di batch')
+            ->assertSee('data-pick-batch="'.$batch->id.'"', false)
+            ->assertSee($correction->number);
     }
 
     public function test_qty_decrease_after_sale_reduces_remaining_layer_without_touching_allocation(): void
