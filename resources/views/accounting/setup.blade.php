@@ -19,6 +19,7 @@
     @include('partials.accounting-sidebar')
     <main class="wrap accounting-content">
     <h1>Saldo awal pembukuan</h1>
+    <p class="help"><a href="{{ route('accounting.opening-corrections.index') }}">Buka Koreksi Saldo Awal →</a> untuk memperbaiki batch yang sudah diproses setelah ada transaksi.</p>
     @if ($accountingEnabled)
         <p class="help">Pembukuan sudah aktif. Pilih <strong>Proses</strong> pada batch draft di bawah untuk mencatat stok awal, FIFO, dan jurnal persediaan.</p>
     @else
@@ -198,7 +199,7 @@
                             @if ($batch->status === 'draft')
                                 <a href="{{ route('accounting.setup', ['batch' => $batch->id]) }}">Lanjutkan</a>
                                 @if ($accountingEnabled)
-                                    <form method="POST" action="{{ route('accounting.opening-stock-batches.process', $batch) }}" style="display:inline" onsubmit="return confirm('Proses batch ini sebagai saldo awal stok?')">
+                                    <form method="POST" action="{{ route('accounting.opening-stock-batches.process', $batch) }}" style="display:inline" data-confirm="{{ $batch->process_confirm }}" onsubmit="return confirm(this.dataset.confirm)">
                                         @csrf
                                         <button id="stock-batch-process-{{ $batch->id }}" type="submit">Proses</button>
                                     </form>
@@ -209,6 +210,10 @@
                                 </form>
                             @else
                                 <a href="{{ route('accounting.setup', ['batch' => $batch->id]) }}">Lihat</a>
+                                <form method="POST" action="{{ route('accounting.opening-stock-batches.unpost', $batch) }}" style="display:inline" onsubmit="return confirm('Batalkan posting batch ini? Batch kembali menjadi draft agar qty, harga pokok, atau barang dapat diperbaiki. Hanya diizinkan bila belum ada transaksi yang memakai barang pada batch ini.')">
+                                    @csrf
+                                    <button type="submit">Batalkan posting</button>
+                                </form>
                             @endif
                         </td>
                     </tr>

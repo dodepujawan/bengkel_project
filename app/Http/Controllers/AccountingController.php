@@ -11,10 +11,12 @@ use App\Models\JournalLine;
 use App\Models\OperatingExpense;
 use App\Models\OpeningBalanceDraft;
 use App\Models\OpeningStockBatch;
+use App\Models\OpeningStockCorrection;
 use App\Models\SparePart;
 use App\Models\Sale;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
+use App\Services\OpeningStockCorrectionService;
 use App\Services\PendingSaleReconciliationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -241,6 +243,27 @@ class AccountingController extends Controller
                     .','.str_pad((string) ($totalCents % 100), 2, '0', STR_PAD_LEFT);
             }
             $batch->setAttribute('opening_value_display', $display);
+
+            $summaryLines = [];
+            foreach ((array) $batch->lines as $line) {
+                $quantity = (int) ($line['quantity'] ?? 0);
+                $unitCost = $line['unit_cost'] ?? null;
+                if ($quantity <= 0 || ! is_numeric($unitCost) || (float) $unitCost <= 0) {
+                    continue;
+                }
+                $label = trim((string) ($line['sku'] ?? '')) ?: ('Barang #'.$line['part_id']);
+                $lineCents = (int) round($quantity * (float) $unitCost * 100);
+                $lineDisplay = 'Rp '.number_format(intdiv($lineCents, 100), 0, ',', '.')
+                    .','.str_pad((string) ($lineCents % 100), 2, '0', STR_PAD_LEFT);
+                $summaryLines[] = $label.' · '.$quantity.' × Rp '.number_format((float) $unitCost, 2, ',', '.').' = '.$lineDisplay;
+            }
+            $confirm = 'Proses batch ini sebagai saldo awal stok?';
+            if ($summaryLines !== []) {
+                $confirm .= "\n\n".implode("\n", $summaryLines);
+                $confirm .= "\n\nTotal nilai batch: ".($display ?? '—');
+            }
+            $confirm .= "\n\nPastikan jumlah fisik, harga pokok, dan barang sudah benar. Setelah diproses, batch menjadi arsip.";
+            $batch->setAttribute('process_confirm', $confirm);
         });
         $selectedStockBatch = null;
         if ($request->filled('batch')) {
@@ -1304,6 +1327,73 @@ class AccountingController extends Controller
         });
 
         return redirect()->route('accounting.setup')->with('success', 'Batch stok berhasil diproses dan menjadi arsip.');
+    }
+
+    public function unpostOpeningStockBatch(Request $request, OpeningStockBatch $batch): RedirectResponse
+    {
+        app(OpeningStockCorrectionService::class)->unpostBatch($batch, (int) $request->user()->id);
+
+        return redirect()->route('accounting.setup')->with('success', 'Posting batch dibatalkan. Batch kembali menjadi draft dan dapat diperbaiki atau dihapus.');
+    }
+
+    public function openingCorrections(Request $request): View
+    {
+        $startDate = AccountingSetting::query()->value('start_date');
+        $postedBatches = OpeningStockBatch::query()
+            ->with('poster')
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'posted')
+            ->latest('posted_at')
+            ->get();
+        $corrections = OpeningStockCorrection::query()
+            ->with(['batch', 'part', 'journalEntry', 'user'])
+            ->latest('correction_date')
+            ->latest('id')
+            ->paginate(15);
+        $postedParts = SparePart::query()
+            ->where('fifo_opening_confirmed', true)
+            ->orderBy('name')
+            ->get(['id', 'sku', 'name', 'stock', 'fifo_opening_confirmed']);
+
+        return view('accounting.opening_corrections', [
+            'startDate' => $startDate,
+            'postedBatches' => $postedBatches,
+            'corrections' => $corrections,
+            'postedParts' => $postedParts,
+            'correctionTypes' => OpeningStockCorrectionService::TYPES,
+        ]);
+    }
+
+    public function storeOpeningCorrection(Request $request): RedirectResponse
+    {
+        $startDate = AccountingSetting::query()->value('start_date');
+        if (! $startDate) {
+            throw ValidationException::withMessages(['accounting' => 'Pembukuan belum aktif.']);
+        }
+
+        $data = $request->validate([
+            'batch_id' => ['required', 'integer', Rule::exists('opening_stock_batches', 'id')->where(fn ($query) => $query->where('user_id', $request->user()->id)->where('status', 'posted'))],
+            'part_id' => ['required', 'integer', 'exists:spare_parts,id'],
+            'type' => ['required', Rule::in(OpeningStockCorrectionService::TYPES)],
+            'quantity' => ['required_if:type,qty_naik,qty_turun', 'nullable', 'integer', 'min:1', 'max:4294967295'],
+            'unit_cost' => ['required_if:type,harga_pokok', 'nullable', 'numeric', 'min:0.01', 'max:999999999999.99'],
+            'reason' => ['required', 'string', 'max:500'],
+            'correction_date' => ['required', 'date', 'after_or_equal:'.$startDate, 'before_or_equal:today'],
+        ]);
+
+        $correction = app(OpeningStockCorrectionService::class)->correct(
+            OpeningStockBatch::query()->findOrFail((int) $data['batch_id']),
+            SparePart::query()->findOrFail((int) $data['part_id']),
+            $data['type'],
+            (int) ($data['quantity'] ?? 0),
+            $data['unit_cost'] ?? null,
+            $data['reason'],
+            $data['correction_date'],
+            (int) $request->user()->id,
+        );
+
+        return redirect()->route('accounting.opening-corrections.index')
+            ->with('success', 'Koreksi saldo awal '.$correction->number.' berhasil dicatat. Stok, layer FIFO, dan jurnal penyesuaian baru sudah dibuat.');
     }
 
     private function balances(?string $from, string $to, bool $range): array
