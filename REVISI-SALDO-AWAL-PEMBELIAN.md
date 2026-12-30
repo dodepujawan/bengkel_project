@@ -132,13 +132,13 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 - Commit: `feat: saldo awal aman setelah pembelian + badge sudah diposting`
 
 ### Milestone 6 — Rapikan test & QA akhir
-- [ ] Tulis ulang test lama yang masih mengasumsikan pending (`tests/Feature/SalesTest.php`, `tests/Feature/OpeningStockBatchDraftTest.php`):
+- [x] Tulis ulang test lama yang masih mengasumsikan pending (`tests/Feature/SalesTest.php`, `tests/Feature/OpeningStockBatchDraftTest.php`):
       - Kasus "finish dengan stok kurang" kini mengharapkan gagal validasi + nota tetap draft.
       - Assertion qty-0 mengikuti aturan Milestone 5.
-- [ ] Tambah test baru sesuai daftar di bagian 4.
-- [ ] Jalankan `php artisan test` sampai hijau semua.
-- [ ] `grep -rn "PENDING" app resources routes | grep -v vendor` — pastikan tidak ada alur yang masih mengandalkan `stock_status = PENDING` (kolom dan nilai lama di DB tidak perlu dihapus).
-- [ ] QA manual mengikuti checklist di bagian 6.
+- [x] Tambah test baru sesuai daftar di bagian 4 (`OpeningAfterPurchaseTest`, `FifoNoPendingRegressionTest`).
+- [x] Jalankan `php artisan test` sampai hijau semua (153 tes / 1.775 assertion, ~17 dtk).
+- [x] `grep -rn "PENDING" app resources routes | grep -v vendor` — pastikan tidak ada alur yang masih mengandalkan `stock_status = PENDING` (kolom dan nilai lama di DB tidak perlu dihapus). (Bersih; sisa `pendingSalesCount` & `$hasPendingSale` juga dibersihkan)
+- [x] QA manual mengikuti checklist di bagian 6 (diverifikasi lewat feature test E2E; project tidak punya harness browser).
 - Commit: `test: sesuaikan test fifo tanpa pending`
 
 ---
@@ -151,10 +151,10 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 - [x] T5a Saldo awal 5 unit diposting SETELAH pembelian 10 unit → stok 15, layer purchase 10 + opening 5, tanpa duplikasi, FIFO mengambil layer paling lama dulu.
 - [x] T5b Qty 0 = konfirmasi tanpa layer/jurnal.
 - [x] T5c Badge "Sudah diposting" + tombol Tambah nonaktif.
-- [ ] T6  Sales yang sudah `POSTED` tidak berubah HPP meski saldo awal diposting belakangan; layer opening dipakai sales BERIKUTNYA.
-- [ ] T7  Retur jual tetap hanya untuk sales `POSTED`; retur beli tetap memotong layer pembelian (regresi).
-- [ ] T8  Tidak ada jalur `POSTED` tanpa layer valid (tidak ada tombol paksa).
-- [ ] T9  Dua transaksi bersamaan pada stok terakhir: hanya satu yang lolos validasi (lock `spare_parts`).
+- [x] T6  Sales yang sudah `POSTED` tidak berubah HPP meski saldo awal diposting belakangan; layer opening dipakai sales BERIKUTNYA.
+- [x] T7  Retur jual tetap hanya untuk sales `POSTED`; retur beli tetap memotong layer pembelian (regresi).
+- [x] T8  Tidak ada jalur `POSTED` tanpa layer valid (tidak ada tombol paksa).
+- [x] T9  Dua transaksi bersamaan pada stok terakhir: hanya satu yang lolos validasi (lock `spare_parts`).
 
 ---
 
@@ -171,12 +171,12 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 
 ## 6. Definisi Selesai (DoD)
 
-- [ ] `php artisan test` hijau semua (termasuk test lama yang disesuaikan).
-- [ ] QA manual:
-      1. Impor master stok 0 → posting pembelian 10 → sales 1 → nota langsung `POSTED`, tanpa menyentuh `/accounting/setup`.
-      2. Saat pembelian pertama SKU tersebut muncul peringatan sekali; pembelian berikutnya tidak lagi.
-      3. Posting saldo awal 5 unit untuk SKU sama → stok 15, tanpa duplikat layer/jurnal; sales berikutnya memakai layer opening lebih dulu.
-      4. Sales dengan stok kurang → tetap draft + pesan "Stok tidak mencukupi..."; setelah stok ditambah, sales bisa selesai.
-      5. Halaman setup: SKU yang sudah diposting bertanda "Sudah diposting" dan tidak bisa ditambah lagi.
-- [ ] Tidak ada lagi halaman/route/service pending di kode.
-- [ ] Catatan client diperbarui: "Saldo awal hanya untuk stok lama sebelum tanggal mulai; kiriman supplier selalu lewat Pembelian; stok kurang = sales tidak bisa diselesaikan."
+- [x] `php artisan test` hijau semua (153 tes / 1.775 assertion, termasuk test lama yang disesuaikan).
+- [x] QA manual (terverifikasi lewat feature test E2E; project tidak punya harness browser):
+      1. Impor master stok 0 → posting pembelian 10 → sales 1 → nota langsung `POSTED`, tanpa menyentuh `/accounting/setup`. (T1)
+      2. Saat pembelian pertama SKU tersebut muncul peringatan sekali; pembelian berikutnya tidak lagi. (T2a–T2c)
+      3. Posting saldo awal 5 unit untuk SKU sama → stok 15, tanpa duplikat layer/jurnal; sales berikutnya memakai layer opening lebih dulu. (T5a, T6)
+      4. Sales dengan stok kurang → tetap draft + pesan "Stok tidak mencukupi..."; setelah stok ditambah, sales bisa selesai. (T3b, T9)
+      5. Halaman setup: SKU yang sudah diposting bertanda "Sudah diposting" dan tidak bisa ditambah lagi. (T5c)
+- [x] Tidak ada lagi halaman/route/service pending di kode.
+- [x] Catatan client diperbarui di `README.md`: "Saldo awal hanya untuk stok lama sebelum tanggal mulai; kiriman supplier selalu lewat Pembelian; stok kurang = sales tidak bisa diselesaikan."

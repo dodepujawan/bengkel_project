@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\AccountingSetting;
-use App\Models\SaleItem;
 use App\Models\SparePart;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -22,16 +21,6 @@ class OpeningBalanceService
     {
         DB::transaction(function () use ($sparePart, $additionalQuantity, $unitCost, $userId) {
             $part = SparePart::query()->lockForUpdate()->findOrFail($sparePart->id);
-            $hasPendingSale = SaleItem::query()
-                ->where('item_type', 'part')
-                ->where('spare_part_id', $part->id)
-                ->whereHas('sale', fn ($query) => $query
-                    ->where('status', 'finished')
-                    ->where('stock_status', 'PENDING'))
-                ->exists();
-            if ($part->fifo_opening_confirmed && (! $hasPendingSale || $additionalQuantity < 1)) {
-                throw ValidationException::withMessages(['opening' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Stok tambahan hanya dapat dimasukkan untuk memenuhi invoice pending."]);
-            }
             $setting = AccountingSetting::query()->first();
             if (! $setting) {
                 throw ValidationException::withMessages(['accounting' => 'Atur tanggal mulai pembukuan terlebih dahulu.']);
@@ -41,6 +30,9 @@ class OpeningBalanceService
                 $part->update(['fifo_opening_confirmed' => true]);
 
                 return;
+            }
+            if ($part->fifo_opening_confirmed) {
+                throw ValidationException::withMessages(['opening' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Tambahan stok harus dicatat melalui pembelian."]);
             }
 
             $fifo = app(FifoInventoryService::class);

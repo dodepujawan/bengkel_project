@@ -32,7 +32,7 @@ Aplikasi manajemen bengkel berbasis **Laravel 12** untuk mengelola persediaan sp
 - Cetak nota langsung lewat QZ Tray pada halaman detail penjualan, selain cetak PDF/browser yang sudah tersedia.
 - Pembayaran tunai/transfer/kredit; piutang dapat dibayar bertahap.
 - Rekap dan kartu piutang per customer.
-- Pemotongan stok berbasis FIFO; transaksi masuk antrean pending bila saldo belum cukup.
+- Pemotongan stok berbasis FIFO; transaksi langsung selesai (`POSTED`) bila stok dan layer cukup, jika tidak tetap draft tanpa pembayaran/jurnal.
 - Retur penjualan parsial dari invoice.
 
 ### Pembelian & Hutang
@@ -88,9 +88,9 @@ Ubah kredensial ini sebelum aplikasi dipublikasikan. Anda dapat menimpa nilainya
 ## Alur penggunaan
 
 1. **Login** menggunakan akun di atas.
-2. **Atur saldo awal** — buka *Keuangan / COA → Atur saldo awal*. Masukkan tanggal mulai, saldo kas/bank/piutang/utang, dan harga pokok aktual untuk tiap barang yang sudah memiliki stok. Transaksi sebelum tanggal mulai tidak dibuatkan jurnal otomatis; retur hanya tersedia untuk transaksi yang diposting setelah akuntansi dimulai.
-3. **Input stok opname** — gunakan *Transaksi → Stok opname* untuk mencatat jumlah fisik tiap barang sambil berkeliling gudang. Jika barang belum ada di master, tambahkan master + komponennya langsung dari halaman tersebut; semua entri dicatat sebagai saldo awal (layer FIFO + jurnal). Invoice pending yang memenuhi FIFO direkonsiliasi berurutan; nilai persediaan dijurnal ke debit 12000000 dan kredit 39000000.
-4. **Mulai transaksi** — catat penjualan, pembelian, mutasi stok, dan pembayaran.
+2. **Atur saldo awal** — buka *Keuangan / COA → Atur saldo awal*. Masukkan tanggal mulai dan saldo kas/bank/piutang/utang. Saldo awal persediaan **hanya untuk stok lama sebelum tanggal mulai pembukuan**; kiriman supplier selalu dicatat lewat *Pembelian* (boleh diposting sebelum saldo awal, layer pembelian langsung dipakai sales). Transaksi sebelum tanggal mulai tidak dibuatkan jurnal otomatis; retur hanya tersedia untuk transaksi yang diposting setelah akuntansi dimulai.
+3. **Input stok lama / stok opname** — gunakan *Keuangan / COA → Atur saldo awal* (batch) atau *Transaksi → Stok opname* untuk mencatat stok lama yang belum tercatat. Jika barang belum ada di master, tambahkan master + komponennya langsung dari halaman tersebut; nilai persediaan dijurnal ke debit 12000000 dan kredit 39000000. Barang yang sudah diposting saldo awalnya ditandai "Sudah diposting" dan tidak bisa ditambahkan lagi.
+4. **Mulai transaksi** — catat penjualan, pembelian, mutasi stok, dan pembayaran. Stok kurang = sales tidak bisa diselesaikan (tetap draft); tambah stok dulu lewat Pembelian atau Saldo Awal.
 5. **Pantau laporan** — buka menu *Akuntansi* untuk neraca, laba-rugi, buku besar, dan neraca saldo.
 
 Menu laporan tetap dapat dibuka sebelum saldo awal diatur, tetapi akan menampilkan peringatan dan hanya memakai jurnal yang tersedia. Lengkapi setup saldo awal agar pencatatan transaksi aktif dan laporan mencerminkan saldo pembukuan.
@@ -101,7 +101,7 @@ Menu laporan tetap dapat dibuka sebelum saldo awal diatur, tetapi akan menampilk
 app/
   Http/Controllers/   # Kontroler tiap modul (Inventori, Penjualan, Pembelian, Akuntansi, ...)
   Models/             # Model Eloquent (SparePart, Sale, Purchase, JournalEntry, ...)
-  Services/           # Logika bisnis (akuntansi, FIFO, rekonsiliasi stok pending)
+  Services/           # Logika bisnis (akuntansi, FIFO, saldo awal)
 database/
   migrations/         # Skema database
   seeders/            # Data contoh & akun admin

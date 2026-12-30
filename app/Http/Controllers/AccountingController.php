@@ -13,7 +13,6 @@ use App\Models\OpeningBalanceDraft;
 use App\Models\OpeningStockBatch;
 use App\Models\OpeningStockCorrection;
 use App\Models\SparePart;
-use App\Models\Sale;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
 use App\Services\OpeningStockCorrectionService;
@@ -647,12 +646,6 @@ class AccountingController extends Controller
             'from' => $from,
             'to' => $to,
             'profitAndLoss' => $profitAndLoss,
-            'pendingSalesCount' => Sale::query()
-                ->where('status', 'finished')
-                ->where('stock_status', 'PENDING')
-                ->whereDate('finished_at', '>=', $from)
-                ->whereDate('finished_at', '<=', $to)
-                ->count(),
             'initialized' => $initialized,
         ]);
     }
