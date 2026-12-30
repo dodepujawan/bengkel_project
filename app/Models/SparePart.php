@@ -27,6 +27,7 @@ class SparePart extends Model
             'hj4' => 'decimal:0',
             'hj5' => 'decimal:0',
             'fifo_opening_confirmed' => 'boolean',
+            'opening_notice_sent_at' => 'datetime',
         ];
     }
 

@@ -212,11 +212,41 @@ class PurchaseController extends Controller
             app(PendingSaleReconciliationService::class)->reconcilePendingForPart((int) $partId, $request->user()->id);
         }
 
+        $warning = $this->openingNoticeWarning($purchase);
+
         if ($request->expectsJson()) {
-            return response()->json(['redirect' => route('purchases.show', $purchase)]);
+            return response()->json(['redirect' => route('purchases.show', $purchase)] + ($warning !== null ? ['warning' => $warning] : []));
         }
 
-        return redirect()->route('purchases.show', $purchase)->with('success', 'Pembelian diposting, stok diperbarui, dan invoice supplier dibuat.');
+        $redirect = redirect()->route('purchases.show', $purchase)->with('success', 'Pembelian diposting, stok diperbarui, dan invoice supplier dibuat.');
+        if ($warning !== null) {
+            $redirect->with('warning', $warning);
+        }
+
+        return $redirect;
+    }
+
+    private function openingNoticeWarning(Purchase $purchase): ?string
+    {
+        $partIds = $purchase->items->pluck('spare_part_id')->filter()->unique()->values();
+        if ($partIds->isEmpty()) {
+            return null;
+        }
+
+        $parts = SparePart::query()
+            ->whereIn('id', $partIds)
+            ->where('fifo_opening_confirmed', false)
+            ->whereNull('opening_notice_sent_at')
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        if ($parts->isEmpty()) {
+            return null;
+        }
+
+        SparePart::query()->whereIn('id', $parts->modelKeys())->update(['opening_notice_sent_at' => now()]);
+
+        return 'Perhatian: '.implode(', ', $parts->pluck('name')->all()).' belum diinput saldo awal. Pembelian ini dianggap sebagai stok FIFO pertama.';
     }
 
     public function show(Purchase $purchase): View|RedirectResponse

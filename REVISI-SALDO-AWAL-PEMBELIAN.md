@@ -59,22 +59,22 @@ Situasi client: ±6.000 SKU diimpor dengan stok 0 (belum dihitung). Pembelian su
 ## 3. Milestone
 
 ### Milestone 1 — Persiapan (wajib pertama)
-- [ ] Jalankan `php artisan test`, catat hasilnya sebagai baseline.
-- [ ] Backup: `cp database/database.sqlite database/database.sqlite.backup-$(date +%d%m%Y)`.
-- [ ] Buat branch: `git checkout -b fix/purchase-opening-fifo`.
+- [x] Jalankan `php artisan test`, catat hasilnya sebagai baseline. (144 tes / 1.686 assertion, 14,11 detik)
+- [x] Backup: `cp database/database.sqlite database/database.sqlite.backup-$(date +%d%m%Y)`. (`database/database.sqlite.backup-30122026`)
+- [x] Buat branch: `git checkout -b fix/purchase-opening-fifo`.
 - Acceptance: baseline tercatat, branch aktif.
 - Commit: `chore: baseline sebelum revisi fifo`
 
 ### Milestone 2 — Peringatan pembelian sekali per SKU
 File: migration baru, `app/Http/Controllers/PurchaseController.php`, `app/Models/SparePart.php`
-- [ ] Migration: tambah kolom `opening_notice_sent_at` (timestamp, nullable) ke `spare_parts`. Jalankan `php artisan migrate`.
-- [ ] Tambah `$casts` untuk `opening_notice_sent_at` di model `SparePart`.
-- [ ] Di `PurchaseController::post()`, SETELAH transaksi berhasil (di luar `DB::transaction`, sebelum redirect):
+- [x] Migration: tambah kolom `opening_notice_sent_at` (timestamp, nullable) ke `spare_parts`. Jalankan `php artisan migrate`. (`2026_12_30_000000_add_opening_notice_sent_at_to_spare_parts`, sudah dijalankan di MySQL `sari_murni2`)
+- [x] Tambah `$casts` untuk `opening_notice_sent_at` di model `SparePart`.
+- [x] Di `PurchaseController::post()`, SETELAH transaksi berhasil (di luar `DB::transaction`, sebelum redirect):
       1. Ambil ID unik `spare_part_id` dari item pembelian.
       2. Query `SparePart` whereIn id tsb, `where('fifo_opening_confirmed', false)`, `whereNull('opening_notice_sent_at')`.
       3. Jika ada: simpan nama-namanya, update `opening_notice_sent_at = now()` untuk id tsb.
-      4. Tambahkan flash kedua pada redirect: `->with('warning', 'Perhatian: '.implode(', ', $nama). ' belum diinput saldo awal. Pembelian ini dianggap sebagai stok FIFO pertama.')` (hanya jika ada yang perlu diingatkan).
-- Acceptance (`php artisan test --filter=PurchaseNoticeTest`):
+      4. Tambahkan flash kedua pada redirect: `->with('warning', 'Perhatian: '.implode(', ', $nama). ' belum diinput saldo awal. Pembelian ini dianggap sebagai stok FIFO pertama.')` (hanya jika ada yang perlu diingatkan). (+ tampilkan `session('warning')` di `purchases/show.blade.php`)
+- Acceptance (`php artisan test --filter=PurchaseNoticeTest`): ✅ 2 tes / 19 assertion lulus
   - T2a: posting pembelian SKU tanpa saldo awal → redirect berisi `warning`, kolom terisi.
   - T2b: posting pembelian kedua SKU sama → **tanpa** `warning`.
   - T2c: SKU dengan `fifo_opening_confirmed = true` → tidak pernah ada `warning`.
@@ -146,7 +146,7 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 ## 4. Skenario test baru
 
 - [ ] T1  Pembelian diposting sebelum saldo awal → sales setelahnya langsung `POSTED`, HPP = harga beli pembelian.
-- [ ] T2a–T2c Peringatan pembelian sekali per SKU (lihat Milestone 2).
+- [x] T2a–T2c Peringatan pembelian sekali per SKU (lihat Milestone 2).
 - [ ] T3a–T3d Sales cukup/kekurangan stok/layer, rollback penuh saat gagal (lihat Milestone 3).
 - [ ] T5a Saldo awal 5 unit diposting SETELAH pembelian 10 unit → stok 15, layer purchase 10 + opening 5, tanpa duplikasi, FIFO mengambil layer paling lama dulu.
 - [ ] T5b Qty 0 = konfirmasi tanpa layer/jurnal.
