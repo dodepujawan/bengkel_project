@@ -105,6 +105,7 @@
     };
     const total = () => taxBreakdown().total;
     const paymentDialog = document.getElementById('paymentDialog');
+    const paymentForm = document.getElementById('paymentForm');
     const partSearchDialog = document.getElementById('partSearchDialog');
     const partSearchInput = document.getElementById('partSearchInput');
     const partSearchResults = document.getElementById('partSearchResults');
@@ -197,7 +198,7 @@
             quantity.setAttribute('aria-label', 'Jumlah barang');
             quantity.addEventListener('input', () => {
                 line.quantity = Number(quantity.value) || 1;
-                subtotal.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
+                subtotalCell.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
                 updateTotals();
             });
             quantityCell.append(quantity);
@@ -214,7 +215,7 @@
             discount.setAttribute('aria-label', 'Diskon persen');
             discount.addEventListener('input', () => {
                 line.discount_percent = Math.max(0, Math.min(Number(discount.value) || 0, 100));
-                subtotal.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
+                subtotalCell.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
                 updateTotals();
             });
             discountCell.append(discount, document.createTextNode(' %'));
@@ -230,7 +231,7 @@
             cost.setAttribute('aria-label', 'Harga beli per unit');
             cost.addEventListener('input', () => {
                 line.unit_cost = Number(cost.value) || 0;
-                subtotal.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
+                subtotalCell.textContent = `Rp ${money(lineTotalCents(line) / 100)}`;
                 updateTotals();
             });
             costCell.append(cost);

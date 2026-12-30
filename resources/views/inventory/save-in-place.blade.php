@@ -22,6 +22,60 @@
 (() => {
     const pending = new WeakSet();
     const noticeTimers = new WeakMap();
+    const formatPrice = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(value) || 0);
+
+    function syncInventoryRow(part) {
+        const editButton = document.querySelector(`[data-edit-part][data-id="${CSS.escape(String(part.id))}"]`);
+        if (!editButton) return;
+
+        const attributes = {
+            sku: part.sku,
+            name: part.name,
+            brandId: part.brand_id,
+            vehicle: part.vehicle_model,
+            unit: part.unit,
+            stock: part.stock,
+            minimum: part.minimum_stock,
+            purchase: part.purchase_price,
+            servicePrice: part.service_price,
+            selling: part.selling_price,
+            hj1: part.hj1,
+            hj2: part.hj2,
+            hj3: part.hj3,
+            hj4: part.hj4,
+            hj5: part.hj5,
+            hj1Description: part.hj1_description,
+            hj2Description: part.hj2_description,
+            hj3Description: part.hj3_description,
+            hj4Description: part.hj4_description,
+            hj5Description: part.hj5_description,
+            location: part.location,
+            category: part.category_id,
+            supplier: part.supplier_id,
+        };
+        Object.entries(attributes).forEach(([key, value]) => {
+            editButton.dataset[key] = value ?? '';
+        });
+
+        const cells = editButton.closest('tr')?.cells;
+        if (!cells) return;
+        cells[0]?.querySelector('.part-code')?.replaceChildren(document.createTextNode(part.sku));
+        const name = cells[1]?.querySelector('.part-name');
+        const meta = cells[1]?.querySelector('.part-meta');
+        if (name) name.textContent = part.name;
+        if (meta) {
+            const brand = part.brand_relation?.name || part.brand || 'Tanpa merek';
+            meta.textContent = `${brand}${part.vehicle_model ? ` · ${part.vehicle_model}` : ''}`;
+        }
+        if (cells[2]) cells[2].textContent = part.category?.name || '—';
+        if (cells[4]) {
+            const prices = [part.hj1, part.hj2, part.hj3, part.hj4, part.hj5]
+                .map(Number).filter((price) => price > 0);
+            cells[4].textContent = formatPrice(prices.length ? Math.min(...prices) : part.selling_price);
+        }
+        if (cells[5]) cells[5].textContent = part.location || '—';
+    }
+
     document.addEventListener('submit', async (event) => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement)) return;
@@ -65,6 +119,7 @@
             // Apply only server-calculated prices; do not rebuild or reset the form.
             const part = data.part;
             if (part) {
+                syncInventoryRow(part);
                 const sku = form.querySelector('[name="sku"]');
                 if (sku) sku.value = part.sku;
                 const unitNames = [...form.querySelectorAll('[name^="units["][name$="[name]"]')];

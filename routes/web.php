@@ -5,7 +5,8 @@ use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\PurchaseController;
+ use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseCorrectionController;
 use App\Http\Controllers\PayableController;
 use App\Http\Controllers\PriceListController;
 use App\Http\Controllers\ReturnController;
@@ -97,6 +98,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/purchases/{purchase}/payments', [PurchaseController::class, 'storePayment'])->name('purchases.payments.store');
     Route::get('/purchases/{purchase}/returns/create', [ReturnController::class, 'createPurchase'])->name('purchases.returns.create');
     Route::post('/purchases/{purchase}/returns', [ReturnController::class, 'storePurchase'])->name('purchases.returns.store');
+    Route::get('/purchases/{purchase}/corrections/create', [PurchaseCorrectionController::class, 'create'])->name('purchases.corrections.create');
+    Route::post('/purchases/{purchase}/corrections', [PurchaseCorrectionController::class, 'store'])->name('purchases.corrections.store');
     Route::get('/purchases/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
     Route::get('/returns/sales', [ReturnController::class, 'salesIndex'])->name('returns.sales.index');
     Route::get('/returns/purchases', [ReturnController::class, 'purchasesIndex'])->name('returns.purchases.index');

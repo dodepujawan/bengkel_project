@@ -64,4 +64,9 @@ class Purchase extends Model
     {
         return $this->hasMany(PurchaseReturn::class);
     }
+
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(PurchaseCorrection::class);
+    }
 }

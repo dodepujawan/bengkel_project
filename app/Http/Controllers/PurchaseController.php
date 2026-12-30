@@ -10,6 +10,7 @@ use App\Models\SparePart;
 use App\Models\Supplier;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
+use App\Services\PurchaseCorrectionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -250,7 +251,7 @@ class PurchaseController extends Controller
             return redirect()->route('purchases.edit', $purchase);
         }
 
-        $purchase->load(['supplier', 'items', 'payments.user', 'user', 'returns.items.purchaseItem']);
+        $purchase->load(['supplier', 'items', 'payments.user', 'user', 'returns.items.purchaseItem', 'corrections.items.purchaseItem', 'corrections.user']);
 
         return view('purchases.show', [
             'purchase' => $purchase,
@@ -258,6 +259,10 @@ class PurchaseController extends Controller
             'itemsSubtotal' => $purchase->items->sum(fn ($item) => (float) $item->subtotal),
             'priceTotal' => $purchase->items->sum(fn ($item) => (float) $item->unit_cost * $item->quantity),
             'returnable' => JournalEntry::query()->where('source_type', 'purchase')->where('source_id', $purchase->id)->exists(),
+            'correctionUnavailableReason' => app(PurchaseCorrectionService::class)->unavailableReason($purchase),
+            'supplierRefundDue' => (float) $purchase->paid > (float) $purchase->total
+                ? (float) $purchase->paid - (float) $purchase->total
+                : 0,
         ]);
     }
 

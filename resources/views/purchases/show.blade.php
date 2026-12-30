@@ -13,11 +13,13 @@
     </style>
 </head>
 <body>
-<div class="actions"><a class="btn" href="{{ route('purchases.index') }}">Kembali ke pembelian</a><a class="btn" href="{{ route('accounting.index') }}">Keuangan / COA</a>@if ($returnable)<a class="btn btn-primary" href="{{ route('purchases.returns.create', $purchase) }}">Retur pembelian</a>@endif<button class="btn btn-primary" type="button" onclick="window.print()">Cetak invoice</button></div>
+<div class="actions"><a class="btn" href="{{ route('purchases.index') }}">Kembali ke pembelian</a><a class="btn" href="{{ route('accounting.index') }}">Keuangan / COA</a>@if ($returnable)<a class="btn btn-primary" href="{{ route('purchases.returns.create', $purchase) }}">Retur pembelian</a>@endif @if (! $correctionUnavailableReason)<a class="btn btn-primary" href="{{ route('purchases.corrections.create', $purchase) }}">Koreksi pembelian</a>@endif<button class="btn" type="button" onclick="window.print()">Cetak invoice</button></div>
 <main class="invoice">
     @if (session('success'))<div class="notice success" role="status">{{ session('success') }}</div>@endif
     @if (session('warning'))<div class="notice warning" role="alert">{{ session('warning') }}</div>@endif
     @if ($errors->any())<div class="notice error" role="alert">{{ $errors->first() }}</div>@endif
+    @if ($correctionUnavailableReason)<div class="notice warning">Koreksi invoice tidak tersedia: {{ $correctionUnavailableReason }}</div>@endif
+    @if ($supplierRefundDue > 0)<div class="notice warning" role="status">Piutang pengembalian supplier akibat koreksi: Rp {{ number_format($supplierRefundDue, 0, ',', '.') }}. Pastikan pengembalian dana dari supplier dipantau.</div>@endif
     <header class="invoice-head"><div class="brand">@include('partials.workshop-logo', ['width' => '150px'])<small>BUKTI PEMBELIAN BARANG</small></div><div class="meta"><strong>{{ $purchase->number }}</strong>{{ $purchase->posted_at->format('d/m/Y H:i') }}<br>Petugas: {{ $purchase->user?->name ?? 'Pengguna dihapus' }}</div></header>
     <section class="supplier">
         <div><div class="label">Supplier</div><div class="value">{{ $purchase->supplier?->name ?? 'Supplier dihapus' }}</div><div class="value" style="font-weight:400;color:var(--muted)">{{ $purchase->supplier?->phone ?: '—' }}</div></div>
@@ -38,6 +40,7 @@
         <div class="total-row"><strong>Sisa utang supplier</strong><strong>Rp {{ number_format((float) $purchase->remaining, 0, ',', '.') }}</strong></div>
     </section>
     @if ($purchase->returns->isNotEmpty())<section class="payments"><h2>Riwayat retur</h2><div class="table-wrap"><table><thead><tr><th>NOMOR RETUR</th><th>TANGGAL</th><th>PENYELESAIAN</th><th class="right">TOTAL</th></tr></thead><tbody>@foreach ($purchase->returns as $return)<tr><td>{{ $return->number }}</td><td>{{ $return->return_date->format('d/m/Y') }}</td><td>{{ $return->settlement_method === 'supplier_credit' ? 'Pengurang utang' : 'Piutang pengembalian supplier' }}</td><td class="right">Rp {{ number_format((float) $return->total, 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></section>@endif
+    @if ($purchase->corrections->isNotEmpty())<section class="payments"><h2>Riwayat koreksi pembelian</h2><div class="table-wrap"><table><thead><tr><th>NOMOR</th><th>TANGGAL</th><th>ALASAN</th><th class="right">TOTAL SEBELUM</th><th class="right">TOTAL SESUDAH</th></tr></thead><tbody>@foreach ($purchase->corrections as $correction)<tr><td>{{ $correction->number }}</td><td>{{ $correction->correction_date->format('d/m/Y') }}</td><td>{{ $correction->reason }}</td><td class="right">Rp {{ number_format((float) $correction->total_before, 0, ',', '.') }}</td><td class="right">Rp {{ number_format((float) $correction->total_after, 0, ',', '.') }}</td></tr>@endforeach</tbody></table></div></section>@endif
     <section class="payments"><h2>Riwayat pembayaran</h2>
         <div class="table-wrap"><table><thead><tr><th>TANGGAL</th><th>METODE</th><th>CATATAN</th><th class="right">JUMLAH</th></tr></thead><tbody>
             @forelse ($purchase->payments as $payment)<tr><td>{{ $payment->paid_at->format('d/m/Y H:i') }}</td><td>{{ strtoupper($payment->method) }}</td><td>{{ $payment->notes ?: '—' }}</td><td class="right">Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</td></tr>

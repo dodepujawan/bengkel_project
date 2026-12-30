@@ -153,8 +153,54 @@ class InventoryController extends Controller
         return back()->with('success', 'Satuan tambahan berhasil dihapus.');
     }
 
+    private function normalizePriceInput(mixed $value, bool $integer = false): mixed
+    {
+        if (! is_string($value)) {
+            return $value;
+        }
+        $text = trim($value);
+        if ($text === '') {
+            return $value;
+        }
+        if (str_contains($text, ',')) {
+            $parts = explode(',', $text);
+            if (count($parts) === 2) {
+                $text = str_replace('.', '', $parts[0]).'.'.$parts[1];
+            }
+        } elseif (preg_match('/^\d{1,3}(\.\d{3})+$/', $text)) {
+            $text = str_replace('.', '', $text);
+        }
+        if ($integer && preg_match('/^\d+\.0+$/', $text)) {
+            $text = explode('.', $text)[0];
+        }
+
+        return $text;
+    }
+
+    private function normalizePartPriceInputs(Request $request): void
+    {
+        $merge = [
+            'purchase_price' => $this->normalizePriceInput($request->input('purchase_price')),
+            'service_price' => $this->normalizePriceInput($request->input('service_price')),
+        ];
+        foreach (['hj1', 'hj2', 'hj3', 'hj4', 'hj5'] as $field) {
+            $merge[$field] = $this->normalizePriceInput($request->input($field), true);
+        }
+        $units = $request->input('units');
+        if (is_array($units)) {
+            $merge['units'] = $units;
+            foreach ($units as $index => $unit) {
+                foreach (['hj1', 'hj2', 'hj3', 'hj4', 'hj5'] as $field) {
+                    $merge['units'][$index][$field] = $this->normalizePriceInput($unit[$field] ?? null, true);
+                }
+            }
+        }
+        $request->merge($merge);
+    }
+
     public function store(Request $request): RedirectResponse
     {
+        $this->normalizePartPriceInputs($request);
         $data = $request->validate([
             'sku' => ['required', 'string', 'max:80', 'unique:spare_parts,sku'],
             'name' => ['required', 'string', 'max:160'],
@@ -238,6 +284,7 @@ class InventoryController extends Controller
 
     public function update(Request $request, SparePart $sparePart): RedirectResponse|\Illuminate\Http\JsonResponse
     {
+        $this->normalizePartPriceInputs($request);
         $data = $request->validate([
             'sku' => ['required', 'string', 'max:80', Rule::unique('spare_parts', 'sku')->ignore($sparePart->id)],
             'name' => ['required', 'string', 'max:160'],
@@ -282,7 +329,7 @@ class InventoryController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => 'Data spare part berhasil diperbarui.',
-                'part' => $sparePart->fresh('units'),
+                'part' => $sparePart->fresh(['units', 'category', 'brandRelation', 'supplier']),
             ]);
         }
 

@@ -111,16 +111,16 @@
         <div class="form-field" id="initialStockField"><label for="initialStock">Stok awal *</label><input id="initialStock" name="initial_stock" type="number" min="0" step="1" value="0"><span class="form-help">Akan dicatat sebagai saldo awal.</span></div>
         <div class="form-field"><label for="minimumStock">Batas stok minimum *</label><input id="minimumStock" name="minimum_stock" type="number" min="0" step="1" value="5" required></div>
         <div class="form-field"><label for="location">Lokasi penyimpanan</label><input id="location" name="location" maxlength="120" placeholder="Contoh: Rak A-02"></div>
-        <div class="form-field"><label for="purchasePrice">Harga beli (<span class="unit-label">pcs</span>) *</label><input id="purchasePrice" name="purchase_price" type="number" min="0" step="100" value="0" required></div>
-        <div class="form-field"><label for="servicePrice">Harga jasa (opsional)</label><input id="servicePrice" name="service_price" type="number" min="0" step="0.01" placeholder="Kosongkan jika tidak ada"></div>
+        <div class="form-field"><label for="purchasePrice">Harga beli (<span class="unit-label">pcs</span>) *</label><input id="purchasePrice" name="purchase_price" class="money-input" type="text" inputmode="decimal" value="0" required></div>
+        <div class="form-field"><label for="servicePrice">Harga jasa (opsional)</label><input id="servicePrice" name="service_price" class="money-input" type="text" inputmode="decimal" placeholder="Kosongkan jika tidak ada"></div>
         <div class="form-field full">
             <label>Harga jual (HJ1–HJ5)</label>
             <div class="hj-group">
-                <div class="hj-item"><label for="hj1"><span class="unit-label">pcs</span> · {{ $hjNames['hj1'] }} (default)</label><input id="hj1" name="hj1" type="number" min="0" step="1" value="0" required><input id="hj1_description" name="hj1_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
-                <div class="hj-item"><label for="hj2"><span class="unit-label">pcs</span> · {{ $hjNames['hj2'] }}</label><input id="hj2" name="hj2" type="number" min="0" step="1" value="0"><input id="hj2_description" name="hj2_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
-                <div class="hj-item"><label for="hj3"><span class="unit-label">pcs</span> · {{ $hjNames['hj3'] }}</label><input id="hj3" name="hj3" type="number" min="0" step="1" value="0"><input id="hj3_description" name="hj3_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
-                <div class="hj-item"><label for="hj4"><span class="unit-label">pcs</span> · {{ $hjNames['hj4'] }}</label><input id="hj4" name="hj4" type="number" min="0" step="1" value="0"><input id="hj4_description" name="hj4_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
-                <div class="hj-item"><label for="hj5"><span class="unit-label">pcs</span> · {{ $hjNames['hj5'] }}</label><input id="hj5" name="hj5" type="number" min="0" step="1" value="0"><input id="hj5_description" name="hj5_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
+                <div class="hj-item"><label for="hj1"><span class="unit-label">pcs</span> · {{ $hjNames['hj1'] }} (default)</label><input id="hj1" name="hj1" class="money-input" type="text" inputmode="decimal" value="0" required><input id="hj1_description" name="hj1_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
+                <div class="hj-item"><label for="hj2"><span class="unit-label">pcs</span> · {{ $hjNames['hj2'] }}</label><input id="hj2" name="hj2" class="money-input" type="text" inputmode="decimal" value="0"><input id="hj2_description" name="hj2_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
+                <div class="hj-item"><label for="hj3"><span class="unit-label">pcs</span> · {{ $hjNames['hj3'] }}</label><input id="hj3" name="hj3" class="money-input" type="text" inputmode="decimal" value="0"><input id="hj3_description" name="hj3_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
+                <div class="hj-item"><label for="hj4"><span class="unit-label">pcs</span> · {{ $hjNames['hj4'] }}</label><input id="hj4" name="hj4" class="money-input" type="text" inputmode="decimal" value="0"><input id="hj4_description" name="hj4_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
+                <div class="hj-item"><label for="hj5"><span class="unit-label">pcs</span> · {{ $hjNames['hj5'] }}</label><input id="hj5" name="hj5" class="money-input" type="text" inputmode="decimal" value="0"><input id="hj5_description" name="hj5_description" type="text" maxlength="60" placeholder="Keterangan" style="margin-top:5px"></div>
             </div>
             <span class="form-help">HJ1 = harga jual default. HJ2–HJ5 otomatis mengikuti HJ1 bila dikosongkan.</span>
         </div>
@@ -139,7 +139,7 @@
         <div class="form-field full"><label for="movementPart">Spare part *</label><select id="movementPart" required><option value="">Pilih spare part</option>@foreach ($allParts as $part)<option value="{{ $part->id }}">{{ $part->sku }} · {{ $part->name }} (stok {{ $part->stock }})</option>@endforeach</select></div>
         <div class="form-field"><label for="movementType">Jenis mutasi *</label><select name="type" id="movementType" required><option value="masuk">Barang masuk</option><option value="keluar">Barang keluar</option><option value="opname">Penyesuaian stok (opname)</option></select></div>
         <div class="form-field"><label for="movementQuantity" id="quantityLabel">Jumlah *</label><input id="movementQuantity" name="quantity" type="number" min="1" step="1" required><span class="form-help" id="quantityHelp">Jumlah unit yang diterima.</span></div>
-        @if ($accountingEnabled)<div class="form-field" id="movementCostField"><label for="movementUnitCost">Harga pokok / unit ()</label><input id="movementUnitCost" name="unit_cost" type="number" min="0" step="0.01"><span class="form-help">Wajib jika jumlah stok bertambah, untuk menjaga nilai FIFO.</span></div>@endif
+        @if ($accountingEnabled)<div class="form-field" id="movementCostField"><label for="movementUnitCost">Harga pokok / unit ()</label><input id="movementUnitCost" name="unit_cost" class="money-input" type="text" inputmode="decimal"><span class="form-help">Wajib jika jumlah stok bertambah, untuk menjaga nilai FIFO.</span></div>@endif
         <div class="form-field full"><label for="reference">Referensi / nomor nota</label><input id="reference" name="reference" maxlength="120" placeholder="Contoh: PO-2026-001"></div>
         <div class="form-field full"><label for="notes">Catatan</label><textarea id="notes" name="notes" maxlength="1000" placeholder="Keterangan tambahan"></textarea></div>
     </div></div><div class="modal-foot"><button class="btn" type="button" data-close>Batal</button><button class="btn btn-primary" type="submit">Simpan mutasi</button></div>
@@ -223,6 +223,30 @@
 @endphp
 
 <script>
+    const formatMoneyInput = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
+    const parseMoneyInput = (raw) => {
+        let text = String(raw ?? '').trim().replace(/\s/g, '');
+        if (! text) return '';
+        if (text.includes(',')) {
+            const parts = text.split(',');
+            if (parts.length !== 2) return text;
+            const whole = parts[0].replace(/\./g, '');
+            const frac = parts[1];
+            if (! /^\d+$/.test(whole) || ! /^\d{1,2}$/.test(frac)) return text;
+            text = `${whole}.${frac}`;
+        } else if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+            text = text.replace(/\./g, '');
+        }
+        const num = Number(text);
+        return Number.isFinite(num) ? String(num) : text;
+    };
+    const normalizeMoneyInputs = (root) => {
+        root.querySelectorAll('.money-input').forEach((input) => {
+            if (input.disabled) return;
+            input.value = parseMoneyInput(input.value);
+        });
+    };
+
     document.querySelectorAll('.nav-group-toggle').forEach((toggle) => {
         toggle.addEventListener('click', () => {
             const expanded = toggle.getAttribute('aria-expanded') === 'true';
@@ -275,13 +299,13 @@
         document.getElementById('unit').value = data.unit;
         if (window.syncUnitLabels) window.syncUnitLabels();
         document.getElementById('minimumStock').value = data.minimum;
-        document.getElementById('purchasePrice').value = data.purchase;
-        document.getElementById('servicePrice').value = data.servicePrice || '';
-        document.getElementById('hj1').value = data.hj1;
-        document.getElementById('hj2').value = data.hj2;
-        document.getElementById('hj3').value = data.hj3;
-        document.getElementById('hj4').value = data.hj4;
-        document.getElementById('hj5').value = data.hj5;
+        document.getElementById('purchasePrice').value = formatMoneyInput(data.purchase);
+        document.getElementById('servicePrice').value = Number(data.servicePrice) > 0 ? formatMoneyInput(data.servicePrice) : '';
+        document.getElementById('hj1').value = formatMoneyInput(data.hj1);
+        document.getElementById('hj2').value = formatMoneyInput(data.hj2);
+        document.getElementById('hj3').value = formatMoneyInput(data.hj3);
+        document.getElementById('hj4').value = formatMoneyInput(data.hj4);
+        document.getElementById('hj5').value = formatMoneyInput(data.hj5);
         document.getElementById('hj1_description').value = data.hj1Description || '';
         document.getElementById('hj2_description').value = data.hj2Description || '';
         document.getElementById('hj3_description').value = data.hj3Description || '';
@@ -294,6 +318,12 @@
         document.getElementById('partSupplier').value = data.supplier;
         partDialog.showModal();
     }));
+    partForm.addEventListener('submit', () => normalizeMoneyInputs(partForm));
+    document.getElementById('movementForm')?.addEventListener('submit', (event) => normalizeMoneyInputs(event.currentTarget));
+    document.addEventListener('submit', (event) => {
+        if (event.target === partForm) normalizeMoneyInputs(partForm);
+        else normalizeMoneyInputs(event.target);
+    }, true);
 
     const categoryEditDialog = document.getElementById('categoryEditDialog');
     const categoryEditForm = document.getElementById('categoryEditForm');
@@ -674,7 +704,7 @@
         block.className = 'extra-unit-block';
         const hjInputs = ['hj1', 'hj2', 'hj3', 'hj4', 'hj5'].map(k => {
             const label = hjNames[k] || k.toUpperCase();
-            return '<div class="hj-item"><label>' + label + '</label><input class="unit-' + k + '" type="number" min="0" step="1" value="' + (unit[k] ?? 0) + '"></div>';
+            return '<div class="hj-item"><label>' + label + '</label><input class="unit-' + k + ' money-input" type="text" inputmode="decimal" value="' + formatMoneyInput(unit[k] ?? 0) + '"></div>';
         }).join('');
         block.innerHTML = '<div class="extra-unit-head"><input class="unit-name" maxlength="24" placeholder="Nama satuan (mis. dus)" value="' + escUnit(unit.name || '') + '"><input class="unit-conv" type="number" min="1" step="1" placeholder="Isi (mis. 12)" value="' + (unit.conversion_quantity || '') + '"><small class="unit-isi-label"></small><button class="unit-remove" type="button" data-remove-unit>✕</button></div><div class="hj-group">' + hjInputs + '</div>';
         extraUnitsList.appendChild(block);

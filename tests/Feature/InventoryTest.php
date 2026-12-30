@@ -56,6 +56,30 @@ class InventoryTest extends TestCase
             ->assertDontSee('Katalog bengkel');
     }
 
+    public function test_dashboard_pagination_uses_plain_buttons_and_price_inputs_avoid_number_scroll(): void
+    {
+        for ($i = 1; $i <= 18; $i++) {
+            SparePart::create([
+                'sku' => 'PAG-'.$i,
+                'name' => 'Barang pagination '.$i,
+                'unit' => 'pcs',
+                'stock' => 5,
+                'minimum_stock' => 1,
+                'purchase_price' => 25000,
+                'selling_price' => 30000,
+            ]);
+        }
+
+        $response = $this->get('/')->assertOk();
+        $response->assertSee('Berikutnya')
+            ->assertSee('rel="next"', false)
+            ->assertDontSee('w-5 h-5', false)
+            ->assertSee('id="purchasePrice" name="purchase_price" class="money-input" type="text" inputmode="decimal"', false)
+            ->assertSee('id="servicePrice" name="service_price" class="money-input" type="text" inputmode="decimal"', false)
+            ->assertSee('const formatMoneyInput', false)
+            ->assertSee('const parseMoneyInput', false);
+    }
+
     public function test_new_part_records_initial_stock_as_a_movement(): void
     {
         $category = Category::create(['name' => 'Filter']);
@@ -238,6 +262,52 @@ class InventoryTest extends TestCase
             ->assertSee('Kelola satuan')
             ->assertSee('id="brandDialog"', false)
             ->assertSee('id="unitDialog"', false);
+    }
+
+    public function test_formatted_indonesian_price_inputs_are_accepted_on_update(): void
+    {
+        $category = Category::create(['name' => 'Komponen']);
+        $brand = Brand::create(['name' => 'Merek Baru']);
+        $part = SparePart::create([
+            'sku' => 'FMT-001',
+            'name' => 'Barang format rupiah',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 25000,
+            'selling_price' => 60000,
+            'hj1' => 60000,
+            'hj2' => 60000,
+            'hj3' => 60000,
+            'hj4' => 60000,
+            'hj5' => 60000,
+        ]);
+
+        $response = $this->putJson("/parts/{$part->id}", [
+            'sku' => 'FMT-001',
+            'name' => 'Barang format rupiah diperbarui',
+            'unit' => 'pcs',
+            'minimum_stock' => 0,
+            'purchase_price' => '25.000',
+            'service_price' => '12.500,50',
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'hj1' => '60.000',
+            'hj2' => '60.000',
+            'hj3' => '60.000',
+            'hj4' => '60.000',
+            'hj5' => '60.000',
+        ])->assertOk();
+
+        $response->assertJsonPath('part.name', 'Barang format rupiah diperbarui')
+            ->assertJsonPath('part.category.name', 'Komponen')
+            ->assertJsonPath('part.brand_relation.name', 'Merek Baru');
+        $this->assertSame('Barang format rupiah diperbarui', $part->fresh()->name);
+        $this->assertSame($category->id, $part->fresh()->category_id);
+        $this->assertSame($brand->id, $part->fresh()->brand_id);
+        $this->assertSame('25000.00', $part->fresh()->purchase_price);
+        $this->assertSame('12500.50', $part->fresh()->service_price);
+        $this->assertSame('60000', $part->fresh()->hj1);
     }
 
     public function test_part_can_store_hj_price_tiers(): void
