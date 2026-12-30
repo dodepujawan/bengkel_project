@@ -251,7 +251,7 @@
                 name.textContent = item.name;
                 const meta = document.createElement('span');
                 meta.className = 'result-meta';
-                meta.textContent = item.type === 'part' ? `Stok sistem: ${item.stock} ${item.unit} · FIFO dapat direkonsiliasi setelah saldo tersedia` : 'Layanan bengkel';
+                meta.textContent = item.type === 'part' ? `Stok sistem: ${item.stock} ${item.unit} · stok & layer FIFO harus cukup saat transaksi selesai` : 'Layanan bengkel';
                 details.append(code, document.createElement('br'), name, document.createElement('br'), meta);
                 const price = document.createElement('span');
                 price.className = 'result-price';

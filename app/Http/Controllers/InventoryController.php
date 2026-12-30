@@ -13,7 +13,6 @@ use App\Models\StockMovement;
 use App\Models\Setting;
 use App\Models\Supplier;
 use App\Services\OpeningBalanceService;
-use App\Services\PendingSaleReconciliationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -355,9 +354,7 @@ class InventoryController extends Controller
             $data['unit_cost'],
             (int) $request->user()->id,
         );
-        app(PendingSaleReconciliationService::class)->reconcilePendingForPart($sparePart->id, (int) $request->user()->id);
-
-        return redirect()->route('sales.pending-stock')->with('success', 'Saldo awal persediaan berhasil dicatat dan invoice pending telah diperiksa.');
+        return redirect()->route('inventory.index')->with('success', 'Saldo awal persediaan berhasil dicatat.');
     }
 
     public function opname(Request $request): View
@@ -604,7 +601,7 @@ class InventoryController extends Controller
             $additionalQuantity = $physicalQuantity - $part->stock;
             if ($part->fifo_opening_confirmed && $additionalQuantity > 0) {
                 throw ValidationException::withMessages([
-                    'lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Tambahan stok harus dicatat melalui pembelian atau alur invoice pending.",
+                    'lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Tambahan stok harus dicatat melalui pembelian.",
                 ]);
             }
             if (! $part->fifo_opening_confirmed || $additionalQuantity > 0) {
@@ -615,7 +612,6 @@ class InventoryController extends Controller
                     $userId,
                 );
             }
-            app(PendingSaleReconciliationService::class)->reconcilePendingForPart($part->id, $userId);
         }
     }
 

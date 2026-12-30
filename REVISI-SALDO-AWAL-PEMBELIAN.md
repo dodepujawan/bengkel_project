@@ -101,15 +101,15 @@ File: `app/Http/Controllers/SalesController.php` (metode `finish`, sekitar baris
 
 ### Milestone 4 — Hapus fitur pending
 File: `routes/web.php`, `app/Http/Controllers/SalesController.php`, `app/Http/Controllers/PurchaseController.php`, view terkait, `app/Services/PendingSaleReconciliationService.php`
-- [ ] `routes/web.php`: hapus route `sales/pending-stock` dan route rekonsiliasi (`reconcileStock`).
-- [ ] `SalesController.php`: hapus metode `pendingStock()` dan `reconcileStock()`.
-- [ ] `PurchaseController::post()`: hapus loop `reconcilePendingForPart` (sekitar baris 211–213) beserta `use App\Services\PendingSaleReconciliationService;`.
-- [ ] Hapus file `app/Services/PendingSaleReconciliationService.php`.
-- [ ] `resources/views/sales/show.blade.php`: hapus tombol "Stok menunggu rekonsiliasi", banner `"Invoice sah; stok dan HPP FIFO belum diposting..."`, dan teks "Stok/HPP menunggu rekonsiliasi". Cari kata `pending` / `rekonsiliasi`.
-- [ ] Cek sidebar/menu: tidak ada lagi tautan pending stok.
-- [ ] Verifikasi dengan `grep -rn "pending-stock\|PendingSaleReconciliation\|reconcilePendingForPart" app resources routes tests` → hasil kosong (kecuali sejarah di dokumen .md).
-- [ ] Data lama: tidak perlu migrasi. Jika DB dev masih punya sales `finished` + `stock_status = PENDING`, biarkan; fiturnya saja yang hilang.
-- Acceptance: `php artisan test` hijau (test lama yang memakai pending ditulis ulang di Milestone 6), semua route pending 404/hilang.
+- [x] `routes/web.php`: hapus route `sales/pending-stock` dan route rekonsiliasi (`reconcileStock`).
+- [x] `SalesController.php`: hapus metode `pendingStock()` dan `reconcileStock()` (termasuk `pendingStockCount`).
+- [x] `PurchaseController::post()`: hapus loop `reconcilePendingForPart` (sekitar baris 211–213) beserta `use App\Services\PendingSaleReconciliationService;`. (Juga pemanggilan sama di `AccountingController` & `InventoryController` agar service bisa dihapus)
+- [x] Hapus file `app/Services/PendingSaleReconciliationService.php` (dan view `sales/pending_stock.blade.php`).
+- [x] `resources/views/sales/show.blade.php`: hapus tombol "Stok menunggu rekonsiliasi", banner `"Invoice sah; stok dan HPP FIFO belum diposting..."`, dan teks "Stok/HPP menunggu rekonsiliasi". Cari kata `pending` / `rekonsiliasi`. (+ tombol "Pending stok" di `sales/index.blade.php`, teks di `sales/create.blade.php`)
+- [x] Cek sidebar/menu: tidak ada lagi tautan pending stok.
+- [x] Verifikasi dengan `grep -rn "pending-stock\|PendingSaleReconciliation\|reconcilePendingForPart" app resources routes tests` → hasil kosong (kecuali sejarah di dokumen .md).
+- [x] Data lama: tidak perlu migrasi. Jika DB dev masih punya sales `finished` + `stock_status = PENDING`, biarkan; fiturnya saja yang hilang.
+- Acceptance: ✅ `php artisan test` hijau (146 tes / 1.692 assertion), semua route pending 404/hilang.
 - Commit: `refactor: hapus fitur sales pending`
 
 ### Milestone 5 — Halaman setup & batch saldo awal aman setelah pembelian

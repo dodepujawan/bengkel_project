@@ -123,7 +123,7 @@ class OpeningStockFullQaTest extends TestCase
         $this->assertSame(0.0, round($openingEntry->lines->sum(fn ($l) => (float) $l->debit) - $openingEntry->lines->sum(fn ($l) => (float) $l->credit), 2));
         $this->assertFalse($openingEntry->lines->contains(fn ($l) => $l->account->code === '12000000'));
 
-        // 4. Penjualan dibuat sebelum layer ada: harus tetap pending-stock.
+        // 4. Draft penjualan dibuat sebelum layer ada; diselesaikan setelah layer terbentuk.
         $customer = Customer::create(['name' => 'Pelanggan QA', 'phone' => '08123456789']);
         $this->postJson('/sales/drafts', [
             'customer_id' => $customer->id,

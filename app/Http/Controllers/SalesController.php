@@ -16,7 +16,6 @@ use App\Models\SaleItem;
 use App\Models\Setting;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
-use App\Services\PendingSaleReconciliationService;
 use App\Services\SalesPriceResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -34,7 +33,6 @@ class SalesController extends Controller
     {
         return view('sales.index', [
             'sales' => Sale::query()->with('user')->withCount('items')->latest()->paginate(12),
-            'pendingStockCount' => Sale::query()->where('status', 'finished')->where('stock_status', 'PENDING')->count(),
         ]);
     }
 
@@ -718,55 +716,6 @@ class SalesController extends Controller
         DB::table('receivable_receipt_sequences')->where('year', $year)->update(['last_number' => $nextNumber]);
 
         return 'AR'.now()->format('y').str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
-    }
-
-    public function pendingStock(): View
-    {
-        $sales = Sale::query()
-            ->where('status', 'finished')
-            ->where('stock_status', 'PENDING')
-            ->with(['items.sparePart', 'user'])
-            ->orderBy('finished_at')
-            ->orderBy('id')
-            ->paginate(20);
-        $fifo = app(FifoInventoryService::class);
-        foreach ($sales as $sale) {
-            foreach ($sale->items->where('item_type', 'part') as $item) {
-                $available = $item->sparePart
-                    ? $fifo->availableQuantity($item->spare_part_id, $sale->finished_at)
-                    : 0;
-                $item->setAttribute('fifo_available', $available);
-                $item->setAttribute('stock_shortage', max(0, $item->quantity - min($available, $item->sparePart?->stock ?? 0)));
-            }
-        }
-
-        return view('sales.pending_stock', [
-            'sales' => $sales,
-            'unconfirmedParts' => SparePart::query()
-                ->where(function ($query) {
-                    $query->where('fifo_opening_confirmed', false)
-                        ->orWhereIn('id', SaleItem::query()
-                            ->where('item_type', 'part')
-                            ->whereHas('sale', fn ($query) => $query
-                                ->where('status', 'finished')
-                                ->where('stock_status', 'PENDING'))
-                            ->select('spare_part_id'));
-                })
-                ->withSum(['inventoryCostLayers as fifo_quantity' => fn ($query) => $query->where('quantity_remaining', '>', 0)], 'quantity_remaining')
-                ->orderBy('name')
-                ->get(),
-            'startDate' => AccountingSetting::query()->value('start_date'),
-        ]);
-    }
-
-    public function reconcileStock(Request $request, Sale $sale): RedirectResponse
-    {
-        $posted = app(PendingSaleReconciliationService::class)->reconcile($sale, $request->user()->id);
-        if (! $posted) {
-            return back()->with('error', 'Stok atau layer FIFO belum mencukupi, atau transaksi yang lebih lama untuk barang ini masih menunggu rekonsiliasi.');
-        }
-
-        return back()->with('success', "Stok invoice {$sale->number} berhasil direkonsiliasi dan HPP FIFO dicatat.");
     }
 
     public function create(): View

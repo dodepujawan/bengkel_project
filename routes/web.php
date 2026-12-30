@@ -115,8 +115,6 @@ Route::middleware('auth')->group(function () {
     Route::put('/receivables/{receipt}', [SalesController::class, 'updateReceivableReceipt'])->name('receivables.receipts.update');
     Route::delete('/receivables/{receipt}', [SalesController::class, 'destroyReceivableReceipt'])->name('receivables.receipts.destroy');
     Route::post('/receivables/{sale}/payments', [SalesController::class, 'storeReceivablePayment'])->name('receivables.payments.store');
-    Route::get('/sales/pending-stock', [SalesController::class, 'pendingStock'])->name('sales.pending-stock');
-    Route::post('/sales/{sale}/reconcile-stock', [SalesController::class, 'reconcileStock'])->name('sales.reconcile-stock');
     Route::get('/sales/{sale}/print-data', [SalesController::class, 'rawPrintData'])->name('sales.print-data');
     Route::put('/qz/printer-preference', [SalesController::class, 'saveDefaultPrinter'])->name('qz.printer-preference.update');
     Route::get('/qz/certificate', [SalesController::class, 'qzCertificate'])->name('qz.certificate');

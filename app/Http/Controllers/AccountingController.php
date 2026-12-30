@@ -17,7 +17,6 @@ use App\Models\Sale;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
 use App\Services\OpeningStockCorrectionService;
-use App\Services\PendingSaleReconciliationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -1311,11 +1310,6 @@ class AccountingController extends Controller
                         ['account' => '39000000', 'credit' => $inventoryCents],
                     ],
                 );
-            }
-
-            $reconciliation = app(PendingSaleReconciliationService::class);
-            foreach (array_values(array_unique($processedPartIds)) as $partId) {
-                $reconciliation->reconcilePendingForPart($partId, (int) $request->user()->id);
             }
 
             $lockedBatch->update([

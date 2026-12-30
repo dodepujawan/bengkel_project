@@ -10,7 +10,6 @@ use App\Models\SparePart;
 use App\Models\Supplier;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
-use App\Services\PendingSaleReconciliationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -207,10 +206,6 @@ class PurchaseController extends Controller
             }
             return $purchase;
         });
-
-        foreach ($purchase->items->pluck('spare_part_id')->unique() as $partId) {
-            app(PendingSaleReconciliationService::class)->reconcilePendingForPart((int) $partId, $request->user()->id);
-        }
 
         $warning = $this->openingNoticeWarning($purchase);
 
