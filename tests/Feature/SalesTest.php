@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Sale;
+use App\Models\Purchase;
+use App\Models\Supplier;
 use App\Models\Customer;
 use App\Models\JournalEntry;
 use App\Models\ReceivableReceipt;
@@ -215,18 +217,29 @@ class SalesTest extends TestCase
             ->assertSee('10,00%');
     }
 
-    public function test_sale_with_unreconciled_opening_stock_is_paid_and_reconciled_later(): void
+    public function test_sale_finishes_as_posted_with_fifo_cost_from_purchase(): void
     {
+        $supplier = Supplier::create(['name' => 'Supplier Sales']);
         $part = SparePart::create([
             'sku' => 'PAD-001',
             'name' => 'Kampas rem',
             'unit' => 'set',
-            'stock' => 2,
+            'stock' => 0,
             'minimum_stock' => 1,
             'purchase_price' => 20000,
             'selling_price' => 30000,
         ]);
         $this->initializeAccounting();
+
+        $this->postJson(route('purchases.drafts.store'), [
+            'supplier_id' => $supplier->id,
+            'items' => [['spare_part_id' => $part->id, 'quantity' => 4, 'unit_cost' => 20000, 'discount_percent' => 0]],
+        ])->assertOk();
+        $purchase = Purchase::firstOrFail();
+        $this->postJson(route('purchases.post', $purchase), [
+            'payment_method' => 'credit',
+            'paid' => 0,
+        ])->assertOk();
 
         $this->postJson('/sales/drafts', [
             'payment_method' => 'cash',
@@ -238,8 +251,6 @@ class SalesTest extends TestCase
 
         $sale = Sale::firstOrFail();
         $this->getJson(route('sales.print-data', $sale))->assertNotFound();
-        $this->assertSame(2, $part->fresh()->stock);
-        $this->assertSame(0, StockMovement::count());
 
         $this->postJson(route('sales.finish', $sale), [
             'payment_method' => 'cash',
@@ -248,12 +259,13 @@ class SalesTest extends TestCase
             ->assertOk()
             ->assertJsonPath('redirect', route('sales.show', $sale));
 
-        $this->assertSame(2, $part->fresh()->stock);
+        $this->assertSame(1, $part->fresh()->stock);
         $this->assertSame('finished', $sale->fresh()->status);
         $this->assertSame('PAID', $sale->fresh()->payment_status);
-        $this->assertSame('PENDING', $sale->fresh()->stock_status);
+        $this->assertSame('POSTED', $sale->fresh()->stock_status);
+        $this->assertSame('60000.00', $sale->items()->firstOrFail()->cost_total);
         $this->assertDatabaseHas('journal_entries', ['source_type' => 'sale', 'source_id' => $sale->id]);
-        $this->assertDatabaseMissing('journal_entries', ['source_type' => 'sale_cogs', 'source_id' => $sale->id]);
+        $this->assertDatabaseHas('journal_entries', ['source_type' => 'sale_cogs', 'source_id' => $sale->id]);
         $this->getJson(route('sales.print-data', $sale))
             ->assertOk()
             ->assertJsonPath('number', $sale->number)
@@ -261,35 +273,16 @@ class SalesTest extends TestCase
             ->assertJsonPath('items.0.quantity', 3);
         $this->get(route('sales.show', $sale))
             ->assertOk()
-            ->assertSee('Stok menunggu rekonsiliasi')
             ->assertSee('Cetak Dot Matrix (QZ)')
             ->assertSee('qz-printer-select')
+            ->assertDontSee('Stok menunggu rekonsiliasi')
             ->assertDontSee('window.prompt');
-        $this->get(route('sales.pending-stock'))->assertOk()->assertSee($sale->number)->assertSee('Saldo awal barang belum dikonfirmasi');
-
-        $this->post(route('inventory.opening-balances.store', $part), [
-            'additional_quantity' => 1,
-            'unit_cost' => 20000,
-        ])->assertRedirect(route('sales.pending-stock'));
-
-        $sale->refresh();
-        $this->assertSame('POSTED', $sale->stock_status);
-        $this->assertSame('60000.00', $sale->items()->firstOrFail()->cost_total);
-        $this->assertSame(0, $part->fresh()->stock);
-        $this->assertDatabaseHas('journal_entries', ['source_type' => 'sale_cogs', 'source_id' => $sale->id]);
-        $openingEntry = JournalEntry::query()
-            ->where('source_type', 'opening_stock')
-            ->with('lines.account')
-            ->firstOrFail();
-        $openingEquityLine = $openingEntry->lines->first(fn ($line) => (float) $line->credit > 0);
-        $this->assertNotNull($openingEquityLine);
-        $this->assertSame('39000000', $openingEquityLine->account->code);
         $this->assertDatabaseHas('stock_movements', [
             'spare_part_id' => $part->id,
             'type' => 'keluar',
             'quantity' => 3,
-            'stock_before' => 3,
-            'stock_after' => 0,
+            'stock_before' => 4,
+            'stock_after' => 1,
             'reference' => $sale->number,
         ]);
     }
@@ -322,7 +315,7 @@ class SalesTest extends TestCase
         $this->assertSame('draft', $sale->fresh()->status);
     }
 
-    public function test_duplicate_part_lines_remain_pending_when_combined_fifo_quantity_is_short(): void
+    public function test_duplicate_part_lines_are_summed_and_rollback_when_combined_stock_is_short(): void
     {
         $part = SparePart::create([
             'sku' => 'FILTER-001',
@@ -349,64 +342,51 @@ class SalesTest extends TestCase
             'payment_method' => 'cash',
             'paid' => 120000,
         ])
-            ->assertOk()
-            ->assertJsonPath('redirect', route('sales.show', $sale));
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('items');
 
         $this->assertSame(3, $part->fresh()->stock);
-        $this->assertSame('finished', $sale->fresh()->status);
-        $this->assertSame('PENDING', $sale->fresh()->stock_status);
+        $this->assertSame('draft', $sale->fresh()->status);
+        $this->assertDatabaseCount('sale_payments', 0);
+        $this->assertDatabaseMissing('journal_entries', ['source_type' => 'sale', 'source_id' => $sale->id]);
+        $this->assertDatabaseMissing('journal_entries', ['source_type' => 'sale_cogs', 'source_id' => $sale->id]);
         $this->assertSame(0, StockMovement::count());
     }
 
-    public function test_staged_opening_stock_reconciles_pending_sales_in_fifo_order(): void
+    public function test_sale_with_sufficient_stock_but_insufficient_fifo_layers_is_rejected(): void
     {
         $part = SparePart::create([
             'sku' => 'BELT-001',
             'name' => 'V-belt',
             'unit' => 'pcs',
-            'stock' => 1,
+            'stock' => 3,
             'minimum_stock' => 1,
             'purchase_price' => 10000,
             'selling_price' => 15000,
         ]);
         $this->initializeAccounting();
 
-        foreach ([1, 2] as $index) {
-            $this->postJson('/sales/drafts', [
-                'payment_method' => 'cash',
-                'paid' => 15000,
-                'items' => [
-                    ['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0],
-                ],
-            ])->assertOk();
+        $this->postJson('/sales/drafts', [
+            'payment_method' => 'cash',
+            'paid' => 15000,
+            'items' => [
+                ['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0],
+            ],
+        ])->assertOk();
 
-            $sale = Sale::orderBy('id')->get()[$index - 1];
-            $this->postJson(route('sales.finish', $sale), [
-                'payment_method' => 'cash',
-                'paid' => 15000,
-            ])->assertOk();
-        }
+        $sale = Sale::firstOrFail();
+        $this->postJson(route('sales.finish', $sale), [
+            'payment_method' => 'cash',
+            'paid' => 15000,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.items.0', 'Layer FIFO tidak mencukupi untuk V-belt. Periksa saldo awal atau pembelian barang ini.');
 
-        $sales = Sale::orderBy('id')->get();
-        $this->assertSame(['PENDING', 'PENDING'], $sales->pluck('stock_status')->all());
-
-        $this->post(route('inventory.opening-balances.store', $part), [
-            'additional_quantity' => 0,
-            'unit_cost' => 10000,
-        ])->assertRedirect(route('sales.pending-stock'));
-
-        $sales = Sale::orderBy('id')->get();
-        $this->assertSame(['POSTED', 'PENDING'], $sales->pluck('stock_status')->all());
-        $this->assertSame(0, $part->fresh()->stock);
-
-        $this->post(route('inventory.opening-balances.store', $part), [
-            'additional_quantity' => 1,
-            'unit_cost' => 12000,
-        ])->assertRedirect(route('sales.pending-stock'));
-
-        $this->assertSame(['POSTED', 'POSTED'], Sale::orderBy('id')->get()->pluck('stock_status')->all());
-        $this->assertSame(0, $part->fresh()->stock);
-        $this->assertSame(2, StockMovement::where('spare_part_id', $part->id)->where('type', 'keluar')->count());
+        $this->assertSame('draft', $sale->fresh()->status);
+        $this->assertSame(3, $part->fresh()->stock);
+        $this->assertDatabaseCount('sale_payments', 0);
+        $this->assertDatabaseCount('journal_entries', 0);
+        $this->assertSame(0, StockMovement::count());
     }
 
     public function test_credit_payment_can_finish_with_a_remaining_balance(): void

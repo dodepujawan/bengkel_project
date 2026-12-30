@@ -82,21 +82,21 @@ File: migration baru, `app/Http/Controllers/PurchaseController.php`, `app/Models
 
 ### Milestone 3 — Sales: validasi ketat, langsung POSTED, tanpa pending
 File: `app/Http/Controllers/SalesController.php` (metode `finish`, sekitar baris 1018–1095)
-- [ ] Di dalam `DB::transaction` pada `finish()`, setelah validasi pembayaran yang ada dan SEBELUM `$sale->update([...])`:
+- [x] Di dalam `DB::transaction` pada `finish()`, setelah validasi pembayaran yang ada dan SEBELUM `$sale->update([...])`:
       1. Kumpulkan baris part (`$sale->items->where('item_type', 'part')`), jumlahkan qty per `spare_part_id`.
       2. `SparePart::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()`. Jika jumlah part kurang dari id yang diminta → lempar `ValidationException`.
       3. Untuk tiap SKU: jika `$part->stock < $qty` → lempar `ValidationException` dengan pesan `"Stok tidak mencukupi untuk {$part->name}. Tambah stok dulu melalui Pembelian atau Saldo Awal."`.
       4. Jika `$fifo->availableQuantity($part->id, now()) < $qty` → lempar `ValidationException` `"Layer FIFO tidak mencukupi untuk {$part->name}. Periksa saldo awal atau pembelian barang ini."`.
-- [ ] Ganti `'stock_status' => 'PENDING'` menjadi `'stock_status' => 'POSTED'` pada `$sale->update(...)`.
-- [ ] Setelah `recordSale(...)`: untuk tiap baris part panggil `$fifo->consume($partId, $qty, $saleItemId, now())`, isi `cost_total`, kumpulkan total biaya; kurangi stok (`stock_before - qty`), buat movement `keluar` dengan reference `$sale->number` dan notes `"Penjualan ".$sale->number`; lalu panggil `AccountingService::recordSaleCost($sale, $userId, $totalCostCents)`.
+- [x] Ganti `'stock_status' => 'PENDING'` menjadi `'stock_status' => 'POSTED'` pada `$sale->update(...)`.
+- [x] Setelah `recordSale(...)`: untuk tiap baris part panggil `$fifo->consume($partId, $qty, $saleItemId, now())`, isi `cost_total`, kumpulkan total biaya; kurangi stok (`stock_before - qty`), buat movement `keluar` dengan reference `$sale->number` dan notes `"Penjualan ".$sale->number`; lalu panggil `AccountingService::recordSaleCost($sale, $userId, $totalCostCents)`.
       (Salin logika konsumsi dari `app/Services/PendingSaleReconciliationService.php` baris 59–92, lalu service itu dihapus di Milestone 4.)
-- [ ] Hapus pemanggilan `app(PendingSaleReconciliationService::class)->reconcile($sale, ...)` di `finish()`.
-- [ ] Sederhanakan pesan sukses di akhir `finish()` menjadi satu: `"Transaksi selesai, stok dan HPP FIFO tercatat, dan nota siap dicetak."`
-- Acceptance (`php artisan test --filter=SalesTest`):
-  - T3a: sales dengan stok + layer cukup (dari pembelian) → selesai, `stock_status = POSTED`, stok berkurang, `cost_total` terisi, ada movement `keluar` dan jurnal HPP.
-  - T3b: sales dengan stok 0 → gagal validasi, nota **tetap draft**, tidak ada `sale_payments`, tidak ada jurnal.
-  - T3c: sales dengan stok cukup tetapi layer kurang → gagal validasi, pesan layer FIFO.
-  - T3d: dua SKU dalam satu nota, salah satu kurang → seluruh transaksi gagal (rollback), tidak ada posting parsial.
+- [x] Hapus pemanggilan `app(PendingSaleReconciliationService::class)->reconcile($sale, ...)` di `finish()`.
+- [x] Sederhanakan pesan sukses di akhir `finish()` menjadi satu: `"Transaksi selesai, stok dan HPP FIFO tercatat, dan nota siap dicetak."`
+- Acceptance (`php artisan test --filter=SalesTest`): ✅ 18 tes / 342 assertion lulus (3 test lama yang mengasumsikan pending ditulis ulang di sini; suite penuh 146 tes / 1.692 assertion lulus)
+  - [x] T3a: sales dengan stok + layer cukup (dari pembelian) → selesai, `stock_status = POSTED`, stok berkurang, `cost_total` terisi, ada movement `keluar` dan jurnal HPP.
+  - [x] T3b: sales dengan stok 0 → gagal validasi, nota **tetap draft**, tidak ada `sale_payments`, tidak ada jurnal.
+  - [x] T3c: sales dengan stok cukup tetapi layer kurang → gagal validasi, pesan layer FIFO.
+  - [x] T3d: dua SKU dalam satu nota, salah satu kurang → seluruh transaksi gagal (rollback), tidak ada posting parsial.
 - Commit: `feat: sales posting langsung tanpa pending`
 
 ### Milestone 4 — Hapus fitur pending
@@ -145,9 +145,9 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 
 ## 4. Skenario test baru
 
-- [ ] T1  Pembelian diposting sebelum saldo awal → sales setelahnya langsung `POSTED`, HPP = harga beli pembelian.
+- [x] T1  Pembelian diposting sebelum saldo awal → sales setelahnya langsung `POSTED`, HPP = harga beli pembelian.
 - [x] T2a–T2c Peringatan pembelian sekali per SKU (lihat Milestone 2).
-- [ ] T3a–T3d Sales cukup/kekurangan stok/layer, rollback penuh saat gagal (lihat Milestone 3).
+- [x] T3a–T3d Sales cukup/kekurangan stok/layer, rollback penuh saat gagal (lihat Milestone 3).
 - [ ] T5a Saldo awal 5 unit diposting SETELAH pembelian 10 unit → stok 15, layer purchase 10 + opening 5, tanpa duplikasi, FIFO mengambil layer paling lama dulu.
 - [ ] T5b Qty 0 = konfirmasi tanpa layer/jurnal.
 - [ ] T5c Badge "Sudah diposting" + tombol Tambah nonaktif.

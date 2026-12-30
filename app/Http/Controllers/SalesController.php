@@ -1054,10 +1054,30 @@ class SalesController extends Controller
                 throw ValidationException::withMessages(['paid' => 'Pembayaran non-tunai harus sama dengan total transaksi.']);
             }
 
+            $partLines = $sale->items->where('item_type', 'part');
+            $requested = $partLines->groupBy('spare_part_id')->map(fn ($lines) => $lines->sum('quantity'));
+            $partIds = $requested->keys()->sort()->values();
+            $fifo = app(FifoInventoryService::class);
+            $parts = $partIds->isEmpty()
+                ? collect()
+                : SparePart::query()->whereIn('id', $partIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($parts->count() !== $partIds->count()) {
+                throw ValidationException::withMessages(['items' => 'Ada barang yang sudah dihapus. Periksa kembali transaksi.']);
+            }
+            foreach ($requested as $partId => $qty) {
+                $part = $parts->get($partId);
+                if ($part->stock < $qty) {
+                    throw ValidationException::withMessages(['items' => "Stok tidak mencukupi untuk {$part->name}. Tambah stok dulu melalui Pembelian atau Saldo Awal."]);
+                }
+                if ($fifo->availableQuantity($part->id, now()) < $qty) {
+                    throw ValidationException::withMessages(['items' => "Layer FIFO tidak mencukupi untuk {$part->name}. Periksa saldo awal atau pembelian barang ini."]);
+                }
+            }
+
             $sale->update([
                 'status' => 'finished',
                 'payment_status' => $paidCents >= $totalCents ? 'PAID' : ($paidCents > 0 ? 'PARTIAL' : 'UNPAID'),
-                'stock_status' => 'PENDING',
+                'stock_status' => 'POSTED',
                 'payment_method' => $payment['payment_method'],
                 'paid' => $this->money($paidCents),
                 'change' => $this->money($changeCents),
@@ -1078,7 +1098,30 @@ class SalesController extends Controller
 
             $sale->load('items');
             app(AccountingService::class)->recordSale($sale, $request->user()->id);
-            app(PendingSaleReconciliationService::class)->reconcile($sale, $request->user()->id);
+
+            $totalCostCents = 0;
+            foreach ($partLines as $line) {
+                $cost = $fifo->consume($line->spare_part_id, $line->quantity, $line->id, now());
+                $line->update(['cost_total' => $fifo->money($cost['cost_cents'])]);
+                $totalCostCents += $cost['cost_cents'];
+            }
+
+            foreach ($requested as $partId => $qty) {
+                $part = $parts->get($partId);
+                $before = $part->stock;
+                $after = $before - $qty;
+                $part->update(['stock' => $after]);
+                $part->movements()->create([
+                    'type' => 'keluar',
+                    'quantity' => $qty,
+                    'stock_before' => $before,
+                    'stock_after' => $after,
+                    'reference' => $sale->number,
+                    'notes' => 'Penjualan '.$sale->number,
+                ]);
+            }
+
+            app(AccountingService::class)->recordSaleCost($sale, $request->user()->id, $totalCostCents);
 
             return $sale->fresh();
         });
@@ -1087,11 +1130,7 @@ class SalesController extends Controller
             return response()->json(['redirect' => route('sales.show', $sale)]);
         }
 
-        $message = $sale->stock_status === 'POSTED'
-            ? 'Transaksi selesai, stok dan HPP FIFO tercatat, dan nota siap dicetak.'
-            : 'Invoice selesai dan nota siap dicetak. Stok/HPP menunggu rekonsiliasi saldo awal.';
-
-        return redirect()->route('sales.show', $sale)->with('success', $message);
+        return redirect()->route('sales.show', $sale)->with('success', 'Transaksi selesai, stok dan HPP FIFO tercatat, dan nota siap dicetak.');
     }
 
     public function show(Request $request, Sale $sale): View|RedirectResponse

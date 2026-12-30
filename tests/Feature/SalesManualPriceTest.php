@@ -23,7 +23,7 @@ class SalesManualPriceTest extends TestCase
         $this->actingAs(User::factory()->create());
     }
 
-    private function initializeAccounting(): void
+    private function initializeAccounting(array $stockCosts = []): void
     {
         $this->post(route('accounting.opening.store'), [
             'start_date' => now()->toDateString(),
@@ -31,7 +31,7 @@ class SalesManualPriceTest extends TestCase
             'bank' => 0,
             'receivables' => 0,
             'payables' => 0,
-            'stock_costs' => [],
+            'stock_costs' => $stockCosts,
         ])->assertRedirect(route('accounting.index'));
     }
 
@@ -192,8 +192,8 @@ class SalesManualPriceTest extends TestCase
 
     public function test_old_invoice_keeps_snapshot_after_master_price_changes(): void
     {
-        $this->initializeAccounting();
         $part = $this->part();
+        $this->initializeAccounting([$part->id => 10000]);
         $this->postJson('/sales/drafts', [
             'payment_method' => 'cash',
             'paid' => 42000,

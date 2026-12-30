@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\FifoInventoryService;
 use App\Models\Customer;
 use App\Models\PriceList;
 use App\Models\PriceListItem;
@@ -53,6 +54,9 @@ class SalesPriceQaFlowTest extends TestCase
     {
         $partA = $this->part(['sku' => 'QA-A', 'name' => 'Barang A']);
         $partB = $this->part(['sku' => 'QA-B', 'name' => 'Barang B', 'hj1' => 30000, 'hj2' => 27000, 'selling_price' => 30000]);
+        foreach ([$partA, $partB] as $part) {
+            app(FifoInventoryService::class)->receive($part->id, 'purchase', $part->id, $part->stock, $part->stock * 10000);
+        }
         $service = Service::create(['code' => 'QA-JASA', 'name' => 'Jasa', 'price' => 15000]);
 
         $emptyList = PriceList::create(['code' => 'kosong', 'name' => 'List Kosong', 'is_active' => true]);
