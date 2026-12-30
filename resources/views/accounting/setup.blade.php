@@ -103,9 +103,10 @@
                 </div>
                 <button id="stock-add-new-sku" class="remove-line" type="button">Tambah SKU yang belum ada di master</button>
         @endif
+            <p class="help">Isi hanya stok lama yang belum tercatat. Barang yang datang lewat Pembelian JANGAN diisi di sini.</p>
             <div style="overflow:auto">
                 <table class="table">
-                    <thead><tr><th>SKU / BARANG</th><th class="right">STOK SISTEM</th><th class="right">JUMLAH FISIK</th><th class="right">HARGA POKOK / UNIT</th><th>STATUS</th><th></th></tr></thead>
+                    <thead><tr><th>SKU / BARANG</th><th class="right">STOK SISTEM</th><th class="right">STOK LAMA (SEBELUM {{ $startDate?->format('d/m/Y') ?? 'TANGGAL MULAI' }})</th><th class="right">HARGA POKOK / UNIT</th><th>STATUS</th><th></th></tr></thead>
                     <tbody id="opening-stock-lines">
                     @forelse ($draftLines as $index => $line)
                         @php
@@ -138,7 +139,7 @@
                                 @if ($readOnlyStockBatch)
                                     {{ $line['quantity'] ?? 0 }}
                                 @else
-                                    <label class="sr-only" for="stock-quantity-{{ $lineKey }}">Jumlah fisik {{ $sku }} {{ $name }}</label>
+                                    <label class="sr-only" for="stock-quantity-{{ $lineKey }}">Stok lama {{ $sku }} {{ $name }}</label>
                                     <input id="stock-quantity-{{ $lineKey }}" data-line-field="quantity" @if($part) data-part-id="{{ $part->id }}" @endif type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off">
                                     @error('lines.'.$index.'.quantity')<small class="validation-error">{{ $message }}</small>@enderror
                                 @endif
@@ -298,7 +299,7 @@
         const quantityLabel = document.createElement('label');
         quantityLabel.className = 'sr-only';
         quantityLabel.htmlFor = quantityId;
-        quantityLabel.textContent = `Jumlah fisik ${item.sku} ${item.name}`;
+        quantityLabel.textContent = `Stok lama ${item.sku} ${item.name}`;
         const quantity = document.createElement('input');
         quantity.id = quantityId;
         quantity.dataset.lineField = 'quantity';
@@ -349,10 +350,17 @@
             result.className = 'stock-search-result';
             const label = document.createElement('span');
             label.textContent = `${item.sku} · ${item.name} · ${item.category || 'Belum dikategorikan'} · Stok ${item.stock} ${item.unit}`;
+            if (item.fifo_opening_confirmed) {
+                const badge = document.createElement('span');
+                badge.className = 'small-help';
+                badge.style.marginLeft = '8px';
+                badge.textContent = 'Sudah diposting';
+                label.append(badge);
+            }
             const add = document.createElement('button');
             add.type = 'button';
-            add.textContent = hasPart(item.id) ? 'Sudah di batch' : 'Tambah';
-            add.disabled = hasPart(item.id);
+            add.textContent = item.fifo_opening_confirmed ? 'Sudah diposting' : (hasPart(item.id) ? 'Sudah di batch' : 'Tambah');
+            add.disabled = item.fifo_opening_confirmed || hasPart(item.id);
             add.addEventListener('click', () => {
                 if (hasPart(item.id)) return;
                 appendLine(item);

@@ -37,12 +37,15 @@ class OpeningBalanceService
                 throw ValidationException::withMessages(['accounting' => 'Atur tanggal mulai pembukuan terlebih dahulu.']);
             }
 
+            if ($additionalQuantity === 0) {
+                $part->update(['fifo_opening_confirmed' => true]);
+
+                return;
+            }
+
             $fifo = app(FifoInventoryService::class);
             $unlayeredQuantity = max(0, $part->stock - $fifo->availableQuantity($part->id));
             $openingQuantity = $unlayeredQuantity + $additionalQuantity;
-            if ($openingQuantity === 0 && $hasPendingSale) {
-                throw ValidationException::withMessages(['additional_quantity' => 'Invoice barang ini masih pending. Masukkan saldo lama yang benar sebelum mengonfirmasi stok nol.']);
-            }
             $newStock = $part->stock + $additionalQuantity;
             if ($newStock > 4294967295) {
                 throw ValidationException::withMessages(['additional_quantity' => 'Stok melebihi kapasitas.']);

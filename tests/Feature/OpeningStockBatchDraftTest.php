@@ -603,7 +603,7 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertSame(2, (int) DB::table('opening_stock_batch_sequences')->where('year', (int) now()->format('Y'))->value('last_number'));
     }
 
-    public function test_process_rejects_snapshot_change_and_below_system_stock_without_changes(): void
+    public function test_process_adds_old_stock_on_top_of_changed_system_stock_without_rejecting(): void
     {
         AccountingSetting::query()->create([
             'id' => 1,
@@ -614,7 +614,7 @@ class OpeningStockBatchDraftTest extends TestCase
 
         $part = SparePart::create([
             'sku' => 'SNAPSHOT-GUARD',
-            'name' => 'Snapshot berubah',
+            'name' => 'Stok lama setelah pembelian',
             'unit' => 'pcs',
             'stock' => 2,
             'minimum_stock' => 0,
@@ -629,18 +629,16 @@ class OpeningStockBatchDraftTest extends TestCase
 
         $part->update(['stock' => 4]);
         $this->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertSessionHasErrors('lines');
-        $this->assertSame(4, $part->fresh()->stock);
-        $this->assertFalse($part->fresh()->fifo_opening_confirmed);
-        $this->assertDatabaseCount('inventory_cost_layers', 0);
-        $this->assertDatabaseCount('journal_entries', 0);
-
-        $part->update(['stock' => 2]);
-        $draft->update(['lines' => [['part_id' => $part->id, 'sku' => $part->sku, 'name' => $part->name, 'unit' => $part->unit, 'quantity' => 1, 'unit_cost' => 5000, 'system_stock_snapshot' => 2, 'fifo_opening_confirmed' => false]]]);
-        $this->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertSessionHasErrors('lines');
-        $this->assertSame(2, $part->fresh()->stock);
-        $this->assertFalse($part->fresh()->fifo_opening_confirmed);
-        $this->assertDatabaseCount('inventory_cost_layers', 0);
+            ->assertRedirect(route('accounting.setup'))
+            ->assertSessionHasNoErrors();
+        $this->assertSame(7, $part->fresh()->stock);
+        $this->assertTrue($part->fresh()->fifo_opening_confirmed);
+        $this->assertDatabaseHas('inventory_cost_layers', [
+            'spare_part_id' => $part->id,
+            'source_type' => 'staged_opening_batch',
+            'quantity_remaining' => 3,
+            'value_remaining' => '15000.00',
+        ]);
+        $this->assertDatabaseCount('journal_entries', 1);
     }
 }

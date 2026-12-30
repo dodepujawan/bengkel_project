@@ -298,6 +298,7 @@ class AccountingController extends Controller
             'draftParts' => $draftParts,
             'stockCategories' => Category::query()->orderBy('name')->get(['id', 'name']),
             'accountingEnabled' => $accountingEnabled,
+            'startDate' => $openingDraft?->start_date ?? AccountingSetting::query()->value('start_date'),
         ]);
     }
 
@@ -333,6 +334,7 @@ class AccountingController extends Controller
                 'name' => $part->name,
                 'unit' => $part->unit,
                 'stock' => $part->stock,
+                'fifo_opening_confirmed' => (bool) $part->fifo_opening_confirmed,
                 'category' => $part->category?->name,
             ])->values(),
             'current_page' => $parts->currentPage(),
@@ -1121,7 +1123,7 @@ class AccountingController extends Controller
                 }
 
                 if ($quantity < 0 || $quantity > 4294967295) {
-                    throw ValidationException::withMessages(['lines' => 'Jumlah fisik berada di luar batas stok yang didukung.']);
+                    throw ValidationException::withMessages(['lines' => 'Jumlah stok lama berada di luar batas stok yang didukung.']);
                 }
                 if ($quantity > 0) {
                     $unitCost = $line['unit_cost'] ?? null;
@@ -1141,143 +1143,6 @@ class AccountingController extends Controller
             $fifo = app(FifoInventoryService::class);
             $accounting = app(AccountingService::class);
             $inventoryCents = 0;
-            $processedPartIds = [];
-
-            foreach ($lines as $line) {
-                $quantity = (int) ($line['quantity'] ?? 0);
-                if ($quantity === 0) {
-                    continue;
-                }
-
-                $unitCostCents = $accounting->cents($line['unit_cost']);
-
-                if (! empty($line['part_id'])) {
-                    $partId = (int) $line['part_id'];
-                    $part = $parts->get($partId);
-                    if (! $part) {
-                        throw ValidationException::withMessages(['lines' => 'Barang master pada batch sudah tidak tersedia. Muat ulang dan simpan ulang batch.']);
-                    }
-                    if ($part->fifo_opening_confirmed) {
-                        throw ValidationException::withMessages(['lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi dan tidak dapat diproses lagi sebagai saldo pembuka."]);
-                    }
-
-                    $snapshot = array_key_exists('system_stock_snapshot', $line)
-                        ? (int) $line['system_stock_snapshot']
-                        : null;
-                    if ($snapshot === null) {
-                        throw ValidationException::withMessages(['lines' => "Snapshot stok {$part->name} tidak tersedia. Muat ulang dan simpan ulang draft batch."]);
-                    }
-                    if ((int) $part->stock !== $snapshot) {
-                        throw ValidationException::withMessages(['lines' => "Stok {$part->name} berubah sejak draft dibuat. Muat ulang atau buat draft baru agar snapshot aman."]);
-                    }
-                    if ($quantity < (int) $part->stock) {
-                        throw ValidationException::withMessages(['lines' => "Jumlah fisik {$part->name} lebih kecil dari stok sistem ({$part->stock}). Koreksi stok berkurang belum didukung."]);
-                    }
-
-                    $additionalQuantity = $quantity - (int) $part->stock;
-                    if ($additionalQuantity > 4294967295 - (int) $part->stock) {
-                        throw ValidationException::withMessages(['lines' => "Stok {$part->name} melebihi kapasitas."]);
-                    }
-
-                    $availableQuantity = $fifo->availableQuantity($part->id, $setting->start_date);
-                    $unlayeredQuantity = max(0, (int) $part->stock - $availableQuantity);
-                    $openingQuantity = $unlayeredQuantity + $additionalQuantity;
-
-                    if ($openingQuantity > 0) {
-                        if ($unitCostCents > intdiv(99999999999999, $openingQuantity)) {
-                            throw ValidationException::withMessages(['lines' => "Nilai saldo awal {$part->name} melebihi batas transaksi."]);
-                        }
-                        $valueCents = $unitCostCents * $openingQuantity;
-                        if ($inventoryCents > 99999999999999 - $valueCents) {
-                            throw ValidationException::withMessages(['lines' => 'Nilai total persediaan batch melebihi batas transaksi.']);
-                        }
-                        $inventoryCents += $valueCents;
-
-                        $before = (int) $part->stock;
-                        $newStock = $quantity;
-                        if ($newStock !== $before) {
-                            $part->update(['stock' => $newStock]);
-                        }
-                        $movement = $part->movements()->create([
-                            'type' => $additionalQuantity > 0 ? 'masuk' : 'opname',
-                            'quantity' => $additionalQuantity,
-                            'stock_before' => $before,
-                            'stock_after' => $newStock,
-                            'reference' => 'Saldo awal batch',
-                            'notes' => 'Saldo awal batch untuk '.$part->sku,
-                        ]);
-                        $fifo->receive(
-                            $part->id,
-                            'staged_opening_batch',
-                            $movement->id,
-                            $openingQuantity,
-                            $valueCents,
-                            $setting->start_date,
-                        );
-                    } else {
-                        $part->update(['stock' => $quantity]);
-                    }
-
-                    $part->update(['fifo_opening_confirmed' => true]);
-                    $processedPartIds[] = $part->id;
-                } else {
-                    $sku = trim((string) ($line['sku'] ?? ''));
-                    $name = trim((string) ($line['name'] ?? ''));
-                    $unit = trim((string) ($line['unit'] ?? ''));
-                    if ($sku === '' || $name === '' || $unit === '') {
-                        throw ValidationException::withMessages(['lines' => 'SKU, nama, dan satuan wajib ada untuk barang baru pada batch.']);
-                    }
-                    if (SparePart::query()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists()) {
-                        throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah menjadi barang master. Muat ulang batch dan pilih barang master."]);
-                    }
-                    if ($quantity > 4294967295) {
-                        throw ValidationException::withMessages(['lines' => 'Stok barang baru melebihi kapasitas.']);
-                    }
-                    if ($unitCostCents > intdiv(99999999999999, $quantity)) {
-                        throw ValidationException::withMessages(['lines' => "Nilai saldo awal {$name} melebihi batas transaksi."]);
-                    }
-                    $valueCents = $unitCostCents * $quantity;
-                    if ($inventoryCents > 99999999999999 - $valueCents) {
-                        throw ValidationException::withMessages(['lines' => 'Nilai total persediaan batch melebihi batas transaksi.']);
-                    }
-                    $inventoryCents += $valueCents;
-
-                    $part = SparePart::query()->create([
-                        'sku' => $sku,
-                        'name' => $name,
-                        'unit' => $unit,
-                        'stock' => 0,
-                        'minimum_stock' => 0,
-                        'purchase_price' => $accounting->money($unitCostCents),
-                        'selling_price' => 0,
-                        'hj1' => 0,
-                        'hj2' => 0,
-                        'hj3' => 0,
-                        'hj4' => 0,
-                        'hj5' => 0,
-                        'fifo_opening_confirmed' => false,
-                    ]);
-                    $part->update(['stock' => $quantity]);
-                    $movement = $part->movements()->create([
-                        'type' => 'masuk',
-                        'quantity' => $quantity,
-                        'stock_before' => 0,
-                        'stock_after' => $quantity,
-                        'reference' => 'Saldo awal batch',
-                        'notes' => 'Saldo awal batch untuk '.$part->sku,
-                    ]);
-                    $fifo->receive(
-                        $part->id,
-                        'staged_opening_batch',
-                        $movement->id,
-                        $quantity,
-                        $valueCents,
-                        $setting->start_date,
-                    );
-                    $part->update(['fifo_opening_confirmed' => true]);
-                    $processedPartIds[] = $part->id;
-                }
-            }
 
             $year = (int) now()->format('Y');
             DB::table('opening_stock_batch_sequences')->insertOrIgnore([
@@ -1296,6 +1161,117 @@ class AccountingController extends Controller
                 'updated_at' => now(),
             ]);
             $transactionNumber = 'OSB'.substr((string) $year, -2).str_pad((string) $nextNumber, 7, '0', STR_PAD_LEFT);
+
+            foreach ($lines as $line) {
+                $quantity = (int) ($line['quantity'] ?? 0);
+                $unitCostCents = $quantity > 0 ? $accounting->cents($line['unit_cost']) : 0;
+
+                if (! empty($line['part_id'])) {
+                    $partId = (int) $line['part_id'];
+                    $part = $parts->get($partId);
+                    if (! $part) {
+                        throw ValidationException::withMessages(['lines' => 'Barang master pada batch sudah tidak tersedia. Muat ulang dan simpan ulang batch.']);
+                    }
+                    if ($part->fifo_opening_confirmed) {
+                        throw ValidationException::withMessages(['lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi dan tidak dapat diproses lagi sebagai saldo pembuka."]);
+                    }
+                    if ($quantity === 0) {
+                        $part->update(['fifo_opening_confirmed' => true]);
+                        continue;
+                    }
+
+                    if ($quantity > 4294967295 - (int) $part->stock) {
+                        throw ValidationException::withMessages(['lines' => "Stok {$part->name} melebihi kapasitas."]);
+                    }
+                    if ($unitCostCents > intdiv(99999999999999, $quantity)) {
+                        throw ValidationException::withMessages(['lines' => "Nilai saldo awal {$part->name} melebihi batas transaksi."]);
+                    }
+                    $valueCents = $unitCostCents * $quantity;
+                    if ($inventoryCents > 99999999999999 - $valueCents) {
+                        throw ValidationException::withMessages(['lines' => 'Nilai total persediaan batch melebihi batas transaksi.']);
+                    }
+                    $inventoryCents += $valueCents;
+
+                    $before = (int) $part->stock;
+                    $part->update(['stock' => $before + $quantity]);
+                    $movement = $part->movements()->create([
+                        'type' => 'masuk',
+                        'quantity' => $quantity,
+                        'stock_before' => $before,
+                        'stock_after' => $before + $quantity,
+                        'reference' => $transactionNumber,
+                        'notes' => 'Saldo awal batch untuk '.$part->sku,
+                    ]);
+                    $fifo->receive(
+                        $part->id,
+                        'staged_opening_batch',
+                        $movement->id,
+                        $quantity,
+                        $valueCents,
+                        $setting->start_date,
+                    );
+                    $part->update(['fifo_opening_confirmed' => true]);
+                } else {
+                    $sku = trim((string) ($line['sku'] ?? ''));
+                    $name = trim((string) ($line['name'] ?? ''));
+                    $unit = trim((string) ($line['unit'] ?? ''));
+                    if ($sku === '' || $name === '' || $unit === '') {
+                        throw ValidationException::withMessages(['lines' => 'SKU, nama, dan satuan wajib ada untuk barang baru pada batch.']);
+                    }
+                    if (SparePart::query()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists()) {
+                        throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah menjadi barang master. Muat ulang batch dan pilih barang master."]);
+                    }
+                    if ($quantity > 4294967295) {
+                        throw ValidationException::withMessages(['lines' => 'Stok barang baru melebihi kapasitas.']);
+                    }
+                    $valueCents = 0;
+                    if ($quantity > 0) {
+                        if ($unitCostCents > intdiv(99999999999999, $quantity)) {
+                            throw ValidationException::withMessages(['lines' => "Nilai saldo awal {$name} melebihi batas transaksi."]);
+                        }
+                        $valueCents = $unitCostCents * $quantity;
+                        if ($inventoryCents > 99999999999999 - $valueCents) {
+                            throw ValidationException::withMessages(['lines' => 'Nilai total persediaan batch melebihi batas transaksi.']);
+                        }
+                        $inventoryCents += $valueCents;
+                    }
+
+                    $part = SparePart::query()->create([
+                        'sku' => $sku,
+                        'name' => $name,
+                        'unit' => $unit,
+                        'stock' => 0,
+                        'minimum_stock' => 0,
+                        'purchase_price' => $quantity > 0 ? $accounting->money($unitCostCents) : 0,
+                        'selling_price' => 0,
+                        'hj1' => 0,
+                        'hj2' => 0,
+                        'hj3' => 0,
+                        'hj4' => 0,
+                        'hj5' => 0,
+                        'fifo_opening_confirmed' => true,
+                    ]);
+                    if ($quantity > 0) {
+                        $part->update(['stock' => $quantity]);
+                        $movement = $part->movements()->create([
+                            'type' => 'masuk',
+                            'quantity' => $quantity,
+                            'stock_before' => 0,
+                            'stock_after' => $quantity,
+                            'reference' => $transactionNumber,
+                            'notes' => 'Saldo awal batch untuk '.$part->sku,
+                        ]);
+                        $fifo->receive(
+                            $part->id,
+                            'staged_opening_batch',
+                            $movement->id,
+                            $quantity,
+                            $valueCents,
+                            $setting->start_date,
+                        );
+                    }
+                }
+            }
 
             if ($inventoryCents > 0) {
                 $accounting->post(

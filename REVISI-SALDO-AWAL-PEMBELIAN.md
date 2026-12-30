@@ -114,21 +114,21 @@ File: `routes/web.php`, `app/Http/Controllers/SalesController.php`, `app/Http/Co
 
 ### Milestone 5 — Halaman setup & batch saldo awal aman setelah pembelian
 File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounting/setup.blade.php`, `app/Services/OpeningBalanceService.php`
-- [ ] `searchOpeningStockParts()` (sekitar baris 331–338): sertakan `fifo_opening_confirmed` dalam hasil JSON.
-- [ ] `setup.blade.php` (hasil pencarian):
+- [x] `searchOpeningStockParts()` (sekitar baris 331–338): sertakan `fifo_opening_confirmed` dalam hasil JSON.
+- [x] `setup.blade.php` (hasil pencarian):
       - Jika `fifo_opening_confirmed = true` → badge `"Sudah diposting"`, tombol "Tambah" dinonaktifkan (`disabled`), baris tidak bisa ditambahkan lagi.
       - Ganti label kolom `"Jumlah Fisik"` menjadi `"Stok lama (sebelum {tanggal mulai pembukuan})"` + teks bantuan: `"Isi hanya stok lama yang belum tercatat. Barang yang datang lewat Pembelian JANGAN diisi di sini."`
-- [ ] Proses batch (`processOpeningStockBatch`, sekitar baris 1142–1290):
-      1. Hapus perhitungan `availableQuantity($part->id, $setting->start_date)` sebagai dasar qty, dan hapus validasi yang menolak karena "kurang dari stok sistem".
+- [x] Proses batch (`processOpeningStockBatch`, sekitar baris 1142–1290):
+      1. Hapus perhitungan `availableQuantity($part->id, $setting->start_date)` sebagai dasar qty, dan hapus validasi yang menolak karena "kurang dari stok sistem". (Juga hapus snapshot guard; nomor batch dibuat sebelum loop untuk reference movement; `OpeningStockCorrectionService` disesuaikan mengenali reference `OSB*`)
       2. Baris `qty == 0`: set `fifo_opening_confirmed = true` saja (tanpa layer/movement/jurnal), lalu lanjut ke baris berikutnya.
       3. Baris `qty > 0`: tambah stok (`stock_before + qty`), buat movement `masuk` (reference = nomor batch), buat layer `staged_opening_batch` dengan qty = nilai baris dan `effective_at` = tanggal mulai pembukuan (pertahankan perilaku existing untuk `effective_at`), nilai = qty × harga pokok baris.
       4. Set `fifo_opening_confirmed = true` untuk semua baris yang diproses.
       5. Jurnal persediaan tetap hanya jika total nilai batch > 0.
-- [ ] `OpeningBalanceService::record()` (baris 43–45): izinkan `additional_quantity = 0` tanpa pesan error — cukup set `fifo_opening_confirmed = true` (tanpa layer/jurnal). Service ini masih dipakai alur stok opname; jangan ubah perilaku lainnya.
-- Acceptance (`php artisan test --filter=OpeningStock`):
-  - T5a: posting pembelian 10 unit, lalu batch saldo awal 5 unit @20.000 untuk SKU sama → sukses, **tidak ada** pesan "kurang dari stok". Stok akhir 15; layer: purchase 10 + opening 5; `SUM(quantity_remaining) == 15`; jurnal opening dan purchase masing-masing sekali.
-  - T5b: baris qty 0 → `fifo_opening_confirmed = true`, tanpa layer baru, tanpa jurnal.
-  - T5c: SKU dengan badge "Sudah diposting" tidak bisa ditambahkan lagi dari halaman setup.
+- [x] `OpeningBalanceService::record()` (baris 43–45): izinkan `additional_quantity = 0` tanpa pesan error — cukup set `fifo_opening_confirmed = true` (tanpa layer/jurnal). Service ini masih dipakai alur stok opname; jangan ubah perilaku lainnya.
+- Acceptance (`php artisan test --filter=OpeningStock`): ✅ 26 tes / 352 assertion lulus (termasuk `OpeningAfterPurchaseTest` T5a–T5c); suite penuh 149 tes / 1.723 assertion lulus
+  - [x] T5a: posting pembelian 10 unit, lalu batch saldo awal 5 unit @20.000 untuk SKU sama → sukses, **tidak ada** pesan "kurang dari stok". Stok akhir 15; layer: purchase 10 + opening 5; `SUM(quantity_remaining) == 15`; jurnal opening dan purchase masing-masing sekali.
+  - [x] T5b: baris qty 0 → `fifo_opening_confirmed = true`, tanpa layer baru, tanpa jurnal.
+  - [x] T5c: SKU dengan badge "Sudah diposting" tidak bisa ditambahkan lagi dari halaman setup.
 - Commit: `feat: saldo awal aman setelah pembelian + badge sudah diposting`
 
 ### Milestone 6 — Rapikan test & QA akhir
@@ -148,9 +148,9 @@ File: `app/Http/Controllers/AccountingController.php`, `resources/views/accounti
 - [x] T1  Pembelian diposting sebelum saldo awal → sales setelahnya langsung `POSTED`, HPP = harga beli pembelian.
 - [x] T2a–T2c Peringatan pembelian sekali per SKU (lihat Milestone 2).
 - [x] T3a–T3d Sales cukup/kekurangan stok/layer, rollback penuh saat gagal (lihat Milestone 3).
-- [ ] T5a Saldo awal 5 unit diposting SETELAH pembelian 10 unit → stok 15, layer purchase 10 + opening 5, tanpa duplikasi, FIFO mengambil layer paling lama dulu.
-- [ ] T5b Qty 0 = konfirmasi tanpa layer/jurnal.
-- [ ] T5c Badge "Sudah diposting" + tombol Tambah nonaktif.
+- [x] T5a Saldo awal 5 unit diposting SETELAH pembelian 10 unit → stok 15, layer purchase 10 + opening 5, tanpa duplikasi, FIFO mengambil layer paling lama dulu.
+- [x] T5b Qty 0 = konfirmasi tanpa layer/jurnal.
+- [x] T5c Badge "Sudah diposting" + tombol Tambah nonaktif.
 - [ ] T6  Sales yang sudah `POSTED` tidak berubah HPP meski saldo awal diposting belakangan; layer opening dipakai sales BERIKUTNYA.
 - [ ] T7  Retur jual tetap hanya untuk sales `POSTED`; retur beli tetap memotong layer pembelian (regresi).
 - [ ] T8  Tidak ada jalur `POSTED` tanpa layer valid (tidak ada tombol paksa).

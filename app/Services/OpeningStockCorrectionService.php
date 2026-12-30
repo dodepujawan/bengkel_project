@@ -73,7 +73,7 @@ class OpeningStockCorrectionService
                 $otherMovements = StockMovement::query()
                     ->where('spare_part_id', $partId)
                     ->where(fn ($query) => $query
-                        ->where('reference', '!=', 'Saldo awal batch')
+                        ->where(fn ($q) => $q->where('reference', '!=', 'Saldo awal batch')->where('reference', 'not like', 'OSB%'))
                         ->orWhereNull('notes')
                         ->orWhere('notes', '!=', 'Saldo awal batch untuk '.$part->sku))
                     ->exists();
@@ -88,7 +88,7 @@ class OpeningStockCorrectionService
 
             $movements = StockMovement::query()
                 ->whereIn('spare_part_id', $allPartIds)
-                ->where('reference', 'Saldo awal batch')
+                ->where(fn ($query) => $query->where('reference', 'Saldo awal batch')->orWhere('reference', 'like', 'OSB%'))
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->get();
@@ -168,7 +168,7 @@ class OpeningStockCorrectionService
 
             $movement = StockMovement::query()
                 ->where('spare_part_id', $lockedPart->id)
-                ->where('reference', 'Saldo awal batch')
+                ->where(fn ($query) => $query->where('reference', 'Saldo awal batch')->orWhere('reference', 'like', 'OSB%'))
                 ->where('notes', 'Saldo awal batch untuk '.$lockedPart->sku)
                 ->orderBy('id')
                 ->first();
