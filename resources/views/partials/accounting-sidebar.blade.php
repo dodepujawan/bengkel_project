@@ -16,7 +16,7 @@
         .accounting-sidebar nav{display:grid;grid-template-columns:1fr;gap:4px}
     }
 </style>
-<aside class="accounting-sidebar">
+<aside class="accounting-sidebar" id="appSidebar">
     <a class="accounting-brand" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '100%'])</a>
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section class="accounting-menu-group">

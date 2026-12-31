@@ -428,5 +428,8 @@
     });
 </script>
 @include('partials.menu-icons')
+<style>
+    @media screen and (max-width:560px){.draft-item>div:last-child{flex-wrap:wrap;justify-content:flex-end}}
+</style>
 </body>
 </html>

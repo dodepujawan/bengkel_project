@@ -15,12 +15,12 @@
 <main class="accounting-content wrap">
     <header class="head"><div><p class="muted">Bengkel / Akuntansi</p><h1>Jurnal penyesuaian</h1><p class="muted">Daftar bukti jurnal penyesuaian dan status posting.</p></div><a class="btn primary" href="{{ route('accounting.adjustments.create') }}">+ Tambah jurnal</a></header>
     @if(session('success'))<div class="notice" role="status">{{ session('success') }}</div>@endif
-    <section class="panel"><table class="table"><thead><tr><th>TANGGAL</th><th>NO. BUKTI</th><th>KETERANGAN</th><th>STATUS</th><th class="right">DEBIT</th><th class="right">KREDIT</th><th>AKSI</th></tr></thead><tbody>
+    <section class="panel"><div class="table-wrap"><table class="table mobile-table-xwide"><thead><tr><th>TANGGAL</th><th>NO. BUKTI</th><th>KETERANGAN</th><th>STATUS</th><th class="right">DEBIT</th><th class="right">KREDIT</th><th>AKSI</th></tr></thead><tbody>
         @forelse($adjustments as $entry)
 
         <tr><td>{{ $entry->entry_date->format('d/m/Y') }}</td><td>{{ $entry->reference }}</td><td>{{ $entry->description }}<div class="sub">{{ $entry->lines->pluck('account.code')->implode(', ') }}</div></td><td><span class="status {{ $entry->status === 'posted' ? 'posted' : '' }}">{{ $entry->status === 'draft' ? 'Draft' : 'Posted' }}</span></td><td class="right">Rp {{ number_format((float)$entry->lines->sum('debit'),2,',','.') }}</td><td class="right">Rp {{ number_format((float)$entry->lines->sum('credit'),2,',','.') }}</td><td><div class="actions"><a class="btn" href="{{ route('accounting.adjustments.edit',$entry) }}" title="Edit">Edit</a>@if($entry->status === 'draft')<form method="POST" action="{{ route('accounting.adjustments.post',$entry) }}">@csrf<button class="btn primary" type="submit" title="Posting">Posting</button></form><form method="POST" action="{{ route('accounting.adjustments.destroy',$entry) }}">@csrf @method('DELETE')<button class="btn" type="submit" title="Hapus">Hapus</button></form>@endif</div></td></tr>
         @empty<tr><td colspan="7">Belum ada bukti jurnal penyesuaian.</td></tr>@endforelse
-    </tbody></table>{{ $adjustments->links() }}</section>
+    </tbody></table></div>{{ $adjustments->links() }}</section>
 </main>
 </body>
 </html>

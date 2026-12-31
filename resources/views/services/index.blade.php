@@ -28,7 +28,7 @@
         <div class="form-field" style="grid-column:1/-1"><label for="serviceDescription">Deskripsi</label><textarea id="serviceDescription" name="description" maxlength="1000" placeholder="Penjelasan singkat pekerjaan">{{ old('description') }}</textarea></div>
     </form></div></section>
 
-    <section class="panel"><div class="panel-head">Daftar Jasa <small>{{ $services->total() }} jasa</small></div><div class="table-wrap"><table><thead><tr><th>KODE</th><th>NAMA JASA</th><th class="right">DURASI</th><th class="right">HARGA</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody>
+     <section class="panel"><div class="panel-head">Daftar Jasa <small>{{ $services->total() }} jasa</small></div><div class="table-wrap"><table class="mobile-table-wide"><thead><tr><th>KODE</th><th>NAMA JASA</th><th class="right">DURASI</th><th class="right">HARGA</th><th>STATUS</th><th>AKSI</th></tr></thead><tbody>
         @forelse ($services as $service)
             <tr>
                 <td><span class="code">{{ $service->code }}</span></td>

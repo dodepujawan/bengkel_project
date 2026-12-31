@@ -3,7 +3,7 @@
     .nav-submenu .nav-sub-toggle:hover,.nav-submenu .nav-sub-toggle[aria-expanded=true]{background:#2c4239;color:#fff}
     .nav-subsubmenu{padding-left:14px;margin-bottom:2px}
 </style>
-<aside class="sidebar">
+<aside class="sidebar" id="appSidebar">
     <a class="brand" style="padding-left:3.5px;padding-right:3.5px" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '100%'])</a>
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section>

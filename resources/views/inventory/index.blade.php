@@ -27,7 +27,7 @@
     @include('partials.sidebar')
 <main class="workspace">
         <header class="topbar">
-            <div class="topbar-left"><button class="mobile-menu" type="button" aria-label="Buka navigasi" onclick="document.getElementById('mobileNav').showModal()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="crumb">Bengkel / Persediaan</span></div>
+            <div class="topbar-left"><button class="mobile-menu" type="button" data-sidebar-toggle aria-label="Buka navigasi" aria-controls="appSidebar" aria-expanded="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span class="crumb">Bengkel / Persediaan</span></div>
             <div class="user"><span>{{ now()->format('d/m/Y') }}</span><span class="avatar">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span><span>{{ auth()->user()->name }}</span><form method="POST" action="{{ route('logout') }}">@csrf<button class="btn btn-quiet" type="submit">Keluar</button></form></div>
         </header>
 
@@ -69,7 +69,7 @@
                     <button class="btn" type="submit" aria-label="Cari">Terapkan</button>
                 </form>
             </div>
-            <div class="table-wrap"><table>
+            <div class="table-wrap"><table class="mobile-table-wide">
                 <thead><tr><th>KODE BARANG</th><th>NAMA BARANG</th><th>KATEGORI</th><th>STOK</th><th>HARGA JUAL</th><th>LOKASI</th><th style="text-align:right">AKSI</th></tr></thead>
                 <tbody>
                     @forelse ($parts as $part)
@@ -201,13 +201,6 @@
     <div class="modal-foot"><button class="btn" type="button" data-close>Tutup</button><button class="btn btn-primary" type="submit" form="unitCreateForm" id="addUnitBtn" disabled>Tambah satuan</button></div>
 </dialog>
 
-<dialog class="modal" id="mobileNav"><div class="modal-head"><div>@include('partials.workshop-logo', ['width' => '180px'])</div><button class="icon-btn" type="button" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="modal-body mobile-nav-groups">
-    <details open><summary>Master</summary><a href="{{ route('inventory.index') }}">Persediaan</a><a href="{{ route('inventory.index') }}#kategori">Kategori</a><a href="{{ route('suppliers.index') }}">Pemasok</a><a href="{{ route('customers.index') }}">Customer</a></details>
-    <details><summary>Transaksi</summary><a href="{{ route('purchases.index') }}">Pembelian</a><a href="{{ route('debts.index') }}">Hutang</a><a href="{{ route('receivables.index') }}">Piutang</a><a href="{{ route('sales.index') }}">Penjualan</a><a href="{{ route('inventory.opname') }}">Stok opname</a></details>
-    <details><summary>Laporan</summary><a href="{{ route('debts.index') }}#laporan-hutang">Laporan hutang</a><a href="{{ route('sales.index') }}#riwayat-transaksi">Riwayat penjualan</a><a href="{{ route('sales.index') }}#riwayat-transaksi">Penjualan kredit</a></details>
-    <details><summary>Utility</summary><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Keluar</button></form></details>
-</div></dialog>
-
 <script>
     const formatMoneyInput = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
     const parseMoneyInput = (raw) => {
@@ -240,9 +233,6 @@
             document.getElementById(toggle.getAttribute('aria-controls')).hidden = expanded;
         });
     });
-    document.querySelectorAll('.mobile-nav-groups a').forEach((link) => link.addEventListener('click', () => {
-        document.getElementById('mobileNav').close();
-    }));
     const dialogs = [...document.querySelectorAll('dialog')];
     document.querySelectorAll('[data-open]').forEach((button) => button.addEventListener('click', () => {
         const dialog = document.getElementById(button.dataset.open);

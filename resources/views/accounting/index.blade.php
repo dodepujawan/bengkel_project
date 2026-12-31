@@ -29,6 +29,15 @@
         .account-row.updated-account{background:#e4f2e9!important;box-shadow:inset 4px 0 #176d52}
         @media(max-width:780px){.account-children{margin-left:10px;padding-left:9px}.tree-toggle{gap:7px}.tree-toggle .account-info{gap:6px}}
     </style>
+    <style>
+        @media(max-width:560px){
+            .account-row{align-items:flex-start;gap:8px;padding:10px}
+            .account-info{flex-wrap:wrap;gap:6px;min-width:0}
+            .account-name{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+            .account-meta{flex-basis:100%;overflow-wrap:anywhere}
+            .tree-actions{flex-wrap:wrap}
+        }
+    </style>
     <style>@media(min-width:781px){.accounting-sidebar{height:100vh;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#50645b transparent}}</style>
 </head>
 <body>

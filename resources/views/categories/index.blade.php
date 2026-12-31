@@ -21,7 +21,7 @@
     <section class="panel"><div class="panel-head">Tambah kategori baru</div><div class="panel-body"><form method="POST" action="{{ route('categories.store') }}">@csrf
         <div class="form-grid"><div class="form-field"><label for="category-name">Nama kategori *</label><input id="category-name" name="name" value="{{ old('_method') ? '' : old('name') }}" maxlength="100" required placeholder="Contoh: Sistem pengereman"></div><div class="form-field" style="display:flex;align-items:flex-end"><button class="btn btn-primary" type="submit">Tambah kategori</button></div></div>
     </form></div></section>
-    <section class="panel"><div class="panel-head">Daftar kategori <small>{{ $categories->total() }} kategori</small></div><div class="table-wrap"><table><thead><tr><th>NAMA KATEGORI</th><th>JUMLAH BARANG</th><th>AKSI</th></tr></thead><tbody>
+     <section class="panel"><div class="panel-head">Daftar kategori <small>{{ $categories->total() }} kategori</small></div><div class="table-wrap"><table class="mobile-table-medium"><thead><tr><th>NAMA KATEGORI</th><th>JUMLAH BARANG</th><th>AKSI</th></tr></thead><tbody>
         @forelse ($categories as $category)
             <tr>
                 <td><form id="category-{{ $category->id }}" method="POST" action="{{ route('categories.update', $category) }}">@csrf @method('PUT')<input name="name" aria-label="Nama kategori {{ $category->name }}" value="{{ (string) old('category_id') === (string) $category->id ? old('name') : $category->name }}" required maxlength="100" style="min-height:40px;border:1px solid var(--line);border-radius:6px;padding:8px 11px;width:100%;max-width:340px"></form></td>

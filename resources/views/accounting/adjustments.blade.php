@@ -24,7 +24,7 @@
             <form method="POST" action="{{ route('accounting.adjustments.store') }}">@csrf
                 @if($editAdjustment)<input type="hidden" name="adjustment_id" value="{{ $editAdjustment->id }}">@endif
                 <div class="row"><div class="field"><label for="entry_reference">Nomor bukti jurnal</label><input id="entry_reference" class="journal-number" value="{{ $editAdjustment?->reference ?? 'Otomatis saat disimpan' }}" readonly></div><div class="field"><label for="entry_date">Tanggal jurnal</label><input id="entry_date" name="entry_date" type="date" value="{{ old('entry_date', $editAdjustment?->entry_date?->toDateString() ?? now()->toDateString()) }}" required></div><div class="field" style="flex:2"><label for="description">Keterangan / memo</label><input id="description" name="description" maxlength="255" value="{{ old('description', $editAdjustment?->description) }}" placeholder="Contoh: Penyesuaian penyusutan peralatan" required></div></div>
-                                <div style="overflow:auto"><table class="table"><thead><tr><th style="width:150px">AKUN</th><th style="width:52px">CARI</th><th style="min-width:220px">NAMA AKUN</th><th class="right" style="width:150px">DEBET (Rp)</th><th class="right" style="width:150px">KREDIT (Rp)</th><th></th></tr></thead><tbody id="linesBody"></tbody><tfoot><tr><td colspan="3"><button class="btn" type="button" id="addLine">+ Tambah baris</button><strong style="margin-left:12px">Total</strong></td><td class="right"><input id="totalDebit" class="total-input" value="0,00" readonly></td><td class="right"><input id="totalCredit" class="total-input" value="0,00" readonly></td><td></td></tr></tfoot></table></div>
+                                 <div class="table-wrap"><table class="table mobile-table-xwide"><thead><tr><th style="width:150px">AKUN</th><th style="width:52px">CARI</th><th style="min-width:220px">NAMA AKUN</th><th class="right" style="width:150px">DEBET (Rp)</th><th class="right" style="width:150px">KREDIT (Rp)</th><th></th></tr></thead><tbody id="linesBody"></tbody><tfoot><tr><td colspan="3"><button class="btn" type="button" id="addLine">+ Tambah baris</button><strong style="margin-left:12px">Total</strong></td><td class="right"><input id="totalDebit" class="total-input" value="0,00" readonly></td><td class="right"><input id="totalCredit" class="total-input" value="0,00" readonly></td><td></td></tr></tfoot></table></div>
                 <button class="btn" type="submit" name="intent" value="draft">Simpan Draft</button>
                 <button class="btn primary" type="submit" name="intent" value="post">Posting Jurnal</button>
             </form>
@@ -267,5 +267,4 @@
         }
     </script>
 </body></html>
-
 

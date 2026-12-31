@@ -24,7 +24,7 @@
         <div class="form-field" style="display:flex;align-items:flex-end"><button class="btn btn-primary" type="submit">Tambah</button></div>
     </form></div></section>
 
-        <section class="panel"><div class="panel-head">Master Satuan <small>{{ $units->total() }} satuan</small></div><div class="table-wrap"><table><thead><tr><th>NAMA SATUAN</th><th>AKSI</th></tr></thead><tbody>
+        <section class="panel"><div class="panel-head">Master Satuan <small>{{ $units->total() }} satuan</small></div><div class="table-wrap"><table class="mobile-table-medium"><thead><tr><th>NAMA SATUAN</th><th>AKSI</th></tr></thead><tbody>
         @forelse ($units as $unit)
             <tr>
                 <td>{{ $unit->name }}</td>
