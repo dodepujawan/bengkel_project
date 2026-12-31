@@ -140,7 +140,7 @@
                                     {{ $line['quantity'] ?? 0 }}
                                 @else
                                     <label class="sr-only" for="stock-quantity-{{ $lineKey }}">Stok lama {{ $sku }} {{ $name }}</label>
-                                    <input id="stock-quantity-{{ $lineKey }}" data-line-field="quantity" @if($part) data-part-id="{{ $part->id }}" @endif type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off">
+                                    <input id="stock-quantity-{{ $lineKey }}" data-line-field="quantity" @if($part) data-part-id="{{ $part->id }}" @else required pattern="[0-9]*[1-9][0-9]*" title="Stok awal SKU baru harus lebih dari nol." @endif type="text" inputmode="numeric" value="{{ old('lines.'.$index.'.quantity', $line['quantity'] ?? 0) }}" autocomplete="off">
                                     @error('lines.'.$index.'.quantity')<small class="validation-error">{{ $message }}</small>@enderror
                                 @endif
                             </td>
@@ -306,8 +306,13 @@
         if (!isNewSku) quantity.dataset.partId = String(item.id);
         quantity.type = 'text';
         quantity.inputMode = 'numeric';
-        quantity.value = '0';
+        quantity.value = isNewSku ? '' : '0';
         quantity.autocomplete = 'off';
+        if (isNewSku) {
+            quantity.required = true;
+            quantity.pattern = '[0-9]*[1-9][0-9]*';
+            quantity.title = 'Stok awal SKU baru harus lebih dari nol.';
+        }
         quantityCell.append(quantityLabel, quantity);
 
         const costCell = document.createElement('td');

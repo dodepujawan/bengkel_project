@@ -81,7 +81,7 @@
                             <td class="price">{{ number_format($part->min_hj_price, 0, ',', '.') }}</td>
                             <td>{{ $part->location ?: '—' }}</td>
                             <td><div class="row-actions">
-                                <button class="icon-btn" type="button" title="Catat mutasi" aria-label="Catat mutasi {{ $part->name }}" data-movement-id="{{ $part->id }}" data-movement-name="{{ $part->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14m-7-7h14"/><circle cx="12" cy="12" r="9"/></svg></button>
+                                <button class="icon-btn" type="button" title="Catat mutasi" aria-label="Catat mutasi {{ $part->name }}" data-movement-id="{{ $part->id }}" data-movement-sku="{{ $part->sku }}" data-movement-name="{{ $part->name }}" data-movement-stock="{{ $part->stock }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14m-7-7h14"/><circle cx="12" cy="12" r="9"/></svg></button>
                                 <button class="icon-btn" type="button" title="Edit spare part" aria-label="Edit {{ $part->name }}" data-edit-part data-id="{{ $part->id }}" data-sku="{{ $part->sku }}" data-name="{{ $part->name }}" data-brand-id="{{ $part->brand_id }}" data-vehicle="{{ $part->vehicle_model }}" data-unit="{{ $part->unit }}" data-stock="{{ $part->stock }}" data-minimum="{{ $part->minimum_stock }}" data-purchase="{{ $part->purchase_price }}" data-service-price="{{ $part->service_price }}" data-selling="{{ $part->selling_price }}" data-hj1="{{ $part->hj1 }}" data-hj2="{{ $part->hj2 }}" data-hj3="{{ $part->hj3 }}" data-hj4="{{ $part->hj4 }}" data-hj5="{{ $part->hj5 }}" data-hj1-description="{{ $part->hj1_description }}" data-hj2-description="{{ $part->hj2_description }}" data-hj3-description="{{ $part->hj3_description }}" data-hj4-description="{{ $part->hj4_description }}" data-hj5-description="{{ $part->hj5_description }}" data-location="{{ $part->location }}" data-category="{{ $part->category_id }}" data-supplier="{{ $part->supplier_id }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/></svg></button>
                                 <form method="POST" action="{{ route('inventory.destroy', $part) }}" onsubmit="return confirm('Hapus {{ addslashes($part->name) }}?')">@csrf @method('DELETE')<button class="icon-btn" type="submit" title="Hapus" aria-label="Hapus {{ $part->name }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></form>
                             </div></td>
@@ -134,15 +134,16 @@
 </form></dialog>
 
 <dialog class="modal" id="movementDialog"><form id="movementForm" method="POST" action="">@csrf
-    <div class="modal-head"><div><h2>Catat mutasi stok</h2><p>Setiap perubahan tersimpan di riwayat persediaan.</p></div><button class="icon-btn" type="button" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
+    <div class="modal-head"><div><h2>Catat stok opname</h2><p>Stok fisik direkonsiliasi dengan FIFO dan jurnal.</p></div><button class="icon-btn" type="button" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="modal-body"><div class="form-grid">
-        <div class="form-field full"><label for="movementPart">Spare part *</label><select id="movementPart" required><option value="">Pilih spare part</option>@foreach ($allParts as $part)<option value="{{ $part->id }}">{{ $part->sku }} · {{ $part->name }} (stok {{ $part->stock }})</option>@endforeach</select></div>
-        <div class="form-field"><label for="movementType">Jenis mutasi *</label><select name="type" id="movementType" required><option value="masuk">Barang masuk</option><option value="keluar">Barang keluar</option><option value="opname">Penyesuaian stok (opname)</option></select></div>
-        <div class="form-field"><label for="movementQuantity" id="quantityLabel">Jumlah *</label><input id="movementQuantity" name="quantity" type="number" min="1" step="1" required><span class="form-help" id="quantityHelp">Jumlah unit yang diterima.</span></div>
-        @if ($accountingEnabled)<div class="form-field" id="movementCostField"><label for="movementUnitCost">Harga pokok / unit ()</label><input id="movementUnitCost" name="unit_cost" class="money-input" type="text" inputmode="decimal"><span class="form-help">Wajib jika jumlah stok bertambah, untuk menjaga nilai FIFO.</span></div>@endif
+        <div class="form-field full"><label for="movementPartSearch">Cari spare part *</label><input class="field" id="movementPartSearch" type="search" placeholder="Ketik nama atau SKU"><select id="movementPart" required><option value="">Pilih spare part</option></select></div>
+        <input type="hidden" name="type" value="opname">
+        <div class="form-field"><label for="movementQuantity" id="quantityLabel">Jumlah fisik *</label><input id="movementQuantity" name="quantity" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" required><span class="form-help" id="quantityHelp">Masukkan hasil hitung; FIFO dan jurnal disesuaikan otomatis.</span></div>
+        @if ($accountingEnabled)<div class="form-field" id="movementCostField"><label id="movementCostLabel" for="movementUnitCost">Biaya fallback / unit</label><input id="movementUnitCost" name="unit_cost" class="money-input" type="text" inputmode="decimal"><span class="form-help" id="movementCostHelp">Untuk opname surplus saja jika barang belum punya riwayat pembelian posted.</span></div>@endif
         <div class="form-field full"><label for="reference">Referensi / nomor nota</label><input id="reference" name="reference" maxlength="120" placeholder="Contoh: PO-2026-001"></div>
         <div class="form-field full"><label for="notes">Catatan</label><textarea id="notes" name="notes" maxlength="1000" placeholder="Keterangan tambahan"></textarea></div>
-    </div></div><div class="modal-foot"><button class="btn" type="button" data-close>Batal</button><button class="btn btn-primary" type="submit">Simpan mutasi</button></div>
+    @unless ($accountingEnabled)<p class="form-help">Atur tanggal mulai pembukuan sebelum memproses opname.</p>@endunless
+    </div></div><div class="modal-foot"><button class="btn" type="button" data-close>Batal</button><button class="btn btn-primary" type="submit" @disabled(!$accountingEnabled)>Simpan opname</button></div>
 </form></dialog>
 
 <dialog class="modal" id="categoryDialog">
@@ -188,7 +189,7 @@
 <dialog class="modal" id="unitDialog">
     <div class="modal-head"><div><h2>Kelola satuan</h2><p>Tambah atau hapus satuan penjualan tambahan per spare part.</p></div><button class="icon-btn" type="button" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="modal-body">
-        <div class="form-field full"><label for="unitPartSelect">Spare part *</label><select id="unitPartSelect"><option value="">Pilih spare part</option>@foreach ($allParts as $part)<option value="{{ $part->id }}">{{ $part->sku }} · {{ $part->name }}</option>@endforeach</select></div>
+        <div class="form-field full"><label for="unitPartSearch">Cari spare part *</label><input class="field" id="unitPartSearch" type="search" placeholder="Ketik nama atau SKU"><select id="unitPartSelect"><option value="">Pilih spare part</option></select></div>
         <div class="manage-list" id="unitList"><div class="empty-small">Pilih spare part untuk melihat satuan tambahan.</div></div>
         <form id="unitCreateForm" method="POST" action="">@csrf
             <div class="form-grid">
@@ -206,21 +207,6 @@
     <details><summary>Laporan</summary><a href="{{ route('debts.index') }}#laporan-hutang">Laporan hutang</a><a href="{{ route('sales.index') }}#riwayat-transaksi">Riwayat penjualan</a><a href="{{ route('sales.index') }}#riwayat-transaksi">Penjualan kredit</a></details>
     <details><summary>Utility</summary><form method="POST" action="{{ route('logout') }}">@csrf<button type="submit">Keluar</button></form></details>
 </div></dialog>
-
-@php
-    $partsUnitsMap = (object) $allParts->mapWithKeys(function ($part) {
-        return [$part->id => $part->units->map(fn ($unit) => [
-            'id' => $unit->id,
-            'name' => $unit->name,
-            'conversion_quantity' => $unit->conversion_quantity,
-            'hj1' => $unit->hj1,
-            'hj2' => $unit->hj2,
-            'hj3' => $unit->hj3,
-            'hj4' => $unit->hj4,
-            'hj5' => $unit->hj5,
-        ])->values()->all()];
-    })->all();
-@endphp
 
 <script>
     const formatMoneyInput = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(Number(value) || 0);
@@ -262,6 +248,8 @@
         const dialog = document.getElementById(button.dataset.open);
         if (button.dataset.mode === 'create') resetPartForm();
         if (dialog) dialog.showModal();
+        if (button.dataset.open === 'movementDialog') populatePartSelect(movementPartSearch, movementPart, true);
+        if (button.dataset.open === 'unitDialog') populatePartSelect(unitPartSearch, unitPartSelect, false);
     }));
     if (window.location.hash === '#kategori') document.getElementById('categoryDialog').showModal();
     document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', () => button.closest('dialog').close()));
@@ -283,7 +271,7 @@
         if (window.syncUnitLabels) window.syncUnitLabels();
         if (window.clearExtraUnits) window.clearExtraUnits();
     }
-    document.querySelectorAll('[data-edit-part]').forEach((button) => button.addEventListener('click', () => {
+    document.querySelectorAll('[data-edit-part]').forEach((button) => button.addEventListener('click', async () => {
         resetPartForm();
         const data = button.dataset;
         partForm.action = `${basePartAction}/${data.id}`;
@@ -312,7 +300,13 @@
         document.getElementById('hj4_description').value = data.hj4Description || '';
         document.getElementById('hj5_description').value = data.hj5Description || '';
         if (window.resetHjPrices) window.resetHjPrices();
-        if (window.loadExtraUnits) window.loadExtraUnits(partsUnits[data.id] || []);
+        if (window.loadExtraUnits) {
+            try {
+                window.loadExtraUnits(await fetchPartUnits(data.id));
+            } catch {
+                window.loadExtraUnits([]);
+            }
+        }
         document.getElementById('location').value = data.location;
         document.getElementById('partCategory').value = data.category;
         document.getElementById('partSupplier').value = data.supplier;
@@ -343,15 +337,67 @@
         brandEditDialog.showModal();
     }));
 
-    const partsUnits = @json($partsUnitsMap);
     const unitBase = @json(url('/parts'));
+    const partSearchUrl = @json(route('inventory.parts.search'));
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const unitPartSelect = document.getElementById('unitPartSelect');
+    const unitPartSearch = document.getElementById('unitPartSearch');
     const unitList = document.getElementById('unitList');
     const unitCreateForm = document.getElementById('unitCreateForm');
     const addUnitBtn = document.getElementById('addUnitBtn');
+    const partsUnits = new Map();
+    async function fetchPartUnits(partId) {
+        if (partsUnits.has(partId)) return partsUnits.get(partId);
+        const response = await fetch(`${unitBase}/${partId}/units`, { headers: { Accept: 'application/json' } });
+        if (!response.ok) throw new Error('Gagal memuat satuan spare part.');
+        const { units } = await response.json();
+        partsUnits.set(partId, units);
+        return units;
+    }
+    async function populatePartSelect(searchInput, select, includeStock) {
+        const requestId = Number(searchInput.dataset.requestId || 0) + 1;
+        searchInput.dataset.requestId = String(requestId);
+        const selectedId = select.value;
+        const selectedText = select.selectedOptions[0]?.textContent || '';
+        const params = new URLSearchParams({ search: searchInput.value.trim() });
+        try {
+            const response = await fetch(`${partSearchUrl}?${params}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok || Number(searchInput.dataset.requestId) !== requestId) return;
+            const { parts } = await response.json();
+            select.replaceChildren(new Option('Pilih spare part', ''));
+            parts.forEach((part) => {
+                const suffix = includeStock ? ` (stok ${part.stock})` : '';
+                select.add(new Option(`${part.sku} · ${part.name}${suffix}`, part.id));
+            });
+            if (selectedId) {
+                if (![...select.options].some((option) => option.value === selectedId)) {
+                    select.add(new Option(selectedText, selectedId));
+                }
+                select.value = selectedId;
+            }
+            select.dispatchEvent(new Event('change'));
+        } catch {
+            if (Number(searchInput.dataset.requestId) === requestId) {
+                select.replaceChildren(new Option('Katalog gagal dimuat', ''));
+            }
+        }
+    }
+    function enablePartSearch(searchInput, select, includeStock) {
+        let timer;
+        searchInput.addEventListener('input', () => {
+            clearTimeout(timer);
+            searchInput.dataset.requestId = String(Number(searchInput.dataset.requestId || 0) + 1);
+            select.value = '';
+            select.dispatchEvent(new Event('change'));
+            timer = setTimeout(() => populatePartSelect(searchInput, select, includeStock), 250);
+        });
+    }
+    const movementPartSearch = document.getElementById('movementPartSearch');
+    const movementPart = document.getElementById('movementPart');
+    enablePartSearch(movementPartSearch, movementPart, true);
+    enablePartSearch(unitPartSearch, unitPartSelect, false);
     const trashSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>';
-    function renderUnitList() {
+    async function renderUnitList() {
         const partId = unitPartSelect.value;
         if (!partId) {
             unitList.innerHTML = '<div class="empty-small">Pilih spare part untuk melihat satuan tambahan.</div>';
@@ -359,9 +405,18 @@
             unitCreateForm.action = '';
             return;
         }
-        addUnitBtn.disabled = false;
         unitCreateForm.action = `${unitBase}/${partId}/units`;
-        const units = partsUnits[partId] || [];
+        addUnitBtn.disabled = true;
+        unitList.innerHTML = '<div class="empty-small">Memuat satuan...</div>';
+        let units;
+        try {
+            units = await fetchPartUnits(partId);
+        } catch {
+            if (unitPartSelect.value === partId) unitList.innerHTML = '<div class="empty-small">Satuan gagal dimuat. Coba pilih ulang barang.</div>';
+            return;
+        }
+        if (unitPartSelect.value !== partId) return;
+        addUnitBtn.disabled = false;
         unitList.innerHTML = units.length === 0
             ? '<div class="empty-small">Belum ada satuan tambahan.</div>'
             : units.map((unit) => `<div class="manage-item"><span>${unit.name} <small>· isi ${unit.conversion_quantity}</small></span><div class="row-actions"><form method="POST" action="${unitBase}/${partId}/units/${unit.id}" onsubmit="return confirm('Hapus satuan ${unit.name}?')"><input type="hidden" name="_token" value="${csrfToken}"><input type="hidden" name="_method" value="DELETE"><button class="icon-btn" type="submit" aria-label="Hapus satuan ${unit.name}">${trashSvg}</button></form></div></div>`).join('');
@@ -369,6 +424,7 @@
     unitPartSelect.addEventListener('change', renderUnitList);
     document.getElementById('unitDialog').addEventListener('close', () => {
         unitPartSelect.value = '';
+        unitPartSearch.value = '';
         renderUnitList();
         unitCreateForm.reset();
     });
@@ -376,32 +432,32 @@
     const movementDialog = document.getElementById('movementDialog');
     const movementForm = document.getElementById('movementForm');
     const movementBase = @json(url('/parts'));
-    const movementPart = document.getElementById('movementPart');
-    function setMovementPart(id) {
+    function setMovementPart(id, sku = '', name = '', stock = '') {
+        if (id && ![...movementPart.options].some((option) => option.value === String(id))) {
+            movementPart.add(new Option(`${sku} · ${name} (stok ${stock})`, id));
+        }
         movementPart.value = id || '';
         movementForm.action = id ? `${movementBase}/${id}/movements` : '';
     }
     movementPart.addEventListener('change', () => setMovementPart(movementPart.value));
     document.querySelectorAll('[data-movement-id]').forEach((button) => button.addEventListener('click', () => {
-        setMovementPart(button.dataset.movementId);
+        setMovementPart(button.dataset.movementId, button.dataset.movementSku, button.dataset.movementName, button.dataset.movementStock);
         movementDialog.showModal();
+        populatePartSelect(movementPartSearch, movementPart, true);
     }));
-    document.getElementById('movementType').addEventListener('change', (event) => {
-        const opname = event.target.value === 'opname';
-        document.getElementById('movementQuantity').min = opname ? '0' : '1';
-        document.getElementById('quantityLabel').textContent = opname ? 'Jumlah fisik saat ini *' : 'Jumlah *';
-        document.getElementById('quantityHelp').textContent = opname ? 'Masukkan jumlah hasil hitung fisik.' : 'Jumlah unit yang ' + (event.target.value === 'masuk' ? 'diterima.' : 'dikeluarkan.');
-        const costField = document.getElementById('movementCostField');
-        if (costField) {
-            costField.hidden = event.target.value === 'keluar';
-            document.getElementById('movementUnitCost').required = event.target.value === 'masuk';
-        }
+    const movementQuantity = document.getElementById('movementQuantity');
+    movementQuantity?.addEventListener('input', () => {
+        const cursor = movementQuantity.selectionStart ?? movementQuantity.value.length;
+        const digits = movementQuantity.value.replace(/\D/g, '');
+        const nextCursor = movementQuantity.value.slice(0, cursor).replace(/\D/g, '').length;
+        movementQuantity.value = digits;
+        movementQuantity.setSelectionRange(nextCursor, nextCursor);
     });
-    document.getElementById('movementType').dispatchEvent(new Event('change'));
+    const movementUnitCost = document.getElementById('movementUnitCost');
+    if (movementUnitCost) movementUnitCost.required = false;
     movementDialog.addEventListener('close', () => {
         movementForm.reset();
         setMovementPart('');
-        document.getElementById('movementType').dispatchEvent(new Event('change'));
     });
 </script>
 <style>

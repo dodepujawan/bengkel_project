@@ -2,14 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\OpeningStockBatch;
-use App\Models\Category;
-use App\Models\SparePart;
-use App\Models\User;
 use App\Models\AccountingSetting;
+use App\Models\Category;
 use App\Models\InventoryCostLayer;
 use App\Models\JournalEntry;
+use App\Models\OpeningStockBatch;
+use App\Models\SparePart;
 use App\Models\StockMovement;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -193,7 +193,53 @@ class OpeningStockBatchDraftTest extends TestCase
             ->assertSee('NEW-DRAFT-SKU')
             ->assertSee('Barang baru draft')
             ->assertSee('data-line-field="sku"', false)
+            ->assertSee('pattern="[0-9]*[1-9][0-9]*"', false)
             ->assertSee('name="lines_payload"', false);
+    }
+
+    public function test_new_sku_with_zero_opening_quantity_is_rejected(): void
+    {
+        $this->post(route('accounting.opening-stock-batches.store'), [
+            'lines' => [[
+                'sku' => 'ZERO-NEW-SKU',
+                'name' => 'Barang tanpa stok awal',
+                'unit' => 'pcs',
+                'quantity' => 0,
+                'unit_cost' => 0,
+            ]],
+        ])->assertSessionHasErrors('lines');
+
+        $this->assertSame(0, OpeningStockBatch::count());
+        $this->assertDatabaseMissing('spare_parts', ['sku' => 'ZERO-NEW-SKU']);
+    }
+
+    public function test_legacy_new_sku_draft_with_zero_quantity_cannot_be_posted(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->subDay()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+        $draft = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'lines' => [[
+                'part_id' => null,
+                'sku' => 'LEGACY-ZERO-SKU',
+                'name' => 'Barang draft lama',
+                'unit' => 'pcs',
+                'quantity' => 0,
+                'unit_cost' => null,
+            ]],
+        ]);
+
+        $this->from(route('accounting.setup'))->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertRedirect(route('accounting.setup'))
+            ->assertSessionHasErrors('lines');
+
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->assertDatabaseMissing('spare_parts', ['sku' => 'LEGACY-ZERO-SKU']);
     }
 
     public function test_existing_part_line_prefills_and_can_be_edited_without_sku_field(): void

@@ -1,14 +1,14 @@
 <?php
 
- use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AccountingController;
-use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\InventoryController;
- use App\Http\Controllers\PurchaseController;
-use App\Http\Controllers\PurchaseCorrectionController;
 use App\Http\Controllers\PayableController;
 use App\Http\Controllers\PriceListController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\PurchaseCorrectionController;
 use App\Http\Controllers\ReturnController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\SupplierController;
@@ -63,11 +63,14 @@ Route::middleware('auth')->group(function () {
     Route::post('/parts', [InventoryController::class, 'store'])->name('inventory.store');
     Route::put('/parts/{sparePart}', [InventoryController::class, 'update'])->name('inventory.update');
     Route::delete('/parts/{sparePart}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
+    Route::get('/parts/catalog/search', [InventoryController::class, 'searchCatalog'])->name('inventory.parts.search');
+    Route::get('/parts/{sparePart}/units', [InventoryController::class, 'partUnits'])->name('inventory.parts.units');
     Route::post('/parts/{sparePart}/units', [InventoryController::class, 'storeUnit'])->name('inventory.units.store');
     Route::delete('/parts/{sparePart}/units/{unit}', [InventoryController::class, 'destroyUnit'])->name('inventory.units.destroy');
     Route::post('/parts/{sparePart}/movements', [InventoryController::class, 'storeMovement'])->name('inventory.movements.store');
     Route::post('/inventory/opening-balances/{sparePart}', [InventoryController::class, 'storeOpeningBalance'])->name('inventory.opening-balances.store');
     Route::get('/stock-opname', [InventoryController::class, 'opname'])->name('inventory.opname');
+    Route::get('/stock-opname/catalog/search', [InventoryController::class, 'searchOpnameCatalog'])->name('inventory.opname.catalog.search');
     Route::post('/stock-opname', [InventoryController::class, 'storeOpname'])->name('inventory.opname.store');
     Route::post('/stock-opname-drafts/{draft}/process', [InventoryController::class, 'processOpnameDraft'])->name('inventory.opname-drafts.process');
     Route::delete('/stock-opname-drafts/{draft}', [InventoryController::class, 'destroyOpnameDraft'])->name('inventory.opname-drafts.destroy');

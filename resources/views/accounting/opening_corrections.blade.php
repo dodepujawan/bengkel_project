@@ -58,12 +58,12 @@
                 </div>
                 <div class="field">
                     <label for="koreksi-quantity">Jumlah unit (untuk koreksi qty)</label>
-                    <input id="koreksi-quantity" name="quantity" type="number" min="1" step="1" value="{{ old('quantity') }}">
+                    <input id="koreksi-quantity" name="quantity" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" value="{{ old('quantity') }}">
                     @error('quantity')<small class="validation-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="koreksi-unit-cost">Harga pokok per unit baru (untuk koreksi harga pokok)</label>
-                    <input id="koreksi-unit-cost" name="unit_cost" type="number" min="0.01" step="0.01" value="{{ old('unit_cost') }}">
+                    <input id="koreksi-unit-cost" name="unit_cost" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxlength="15" autocomplete="off" value="{{ old('unit_cost') }}">
                     @error('unit_cost')<small class="validation-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
@@ -159,6 +159,32 @@
         const remainingByPart = @json($remainingByPart->map(fn ($row) => ['remaining' => (int) $row->remaining, 'value_remaining' => (string) $row->value_remaining]));
         const currentInfo = document.getElementById('koreksi-current-info');
         const money = (value) => 'Rp ' + Number(value || 0).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        const quantityInput = document.getElementById('koreksi-quantity');
+        const unitCostInput = document.getElementById('koreksi-unit-cost');
+
+        function bindNumericInput(input, normalize) {
+            if (!input) return;
+            input.addEventListener('input', () => {
+                const cursor = input.selectionStart ?? input.value.length;
+                const value = normalize(input.value);
+                const nextCursor = normalize(input.value.slice(0, cursor)).length;
+                input.value = value;
+                input.setSelectionRange(nextCursor, nextCursor);
+            });
+        }
+
+        bindNumericInput(quantityInput, (value) => value.replace(/\D/g, ''));
+        bindNumericInput(unitCostInput, (value) => {
+            const filtered = value.replace(/[^\d.,]/g, '');
+            const separator = filtered.search(/[.,]/);
+            if (separator < 0) return filtered;
+            const integer = filtered.slice(0, separator).replace(/\D/g, '') || '0';
+            const fraction = filtered.slice(separator + 1).replace(/\D/g, '').slice(0, 2);
+            return `${integer}.${fraction}`;
+        });
+        unitCostInput?.addEventListener('blur', () => {
+            if (unitCostInput.value.endsWith('.')) unitCostInput.value = unitCostInput.value.slice(0, -1);
+        });
 
         function renderCurrentInfo() {
             const batchId = batchInput.value;

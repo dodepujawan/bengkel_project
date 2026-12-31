@@ -73,9 +73,6 @@
         .part-summary .sku{font-size:13px;color:#176d52;font-weight:700}
         .part-summary .nm{font-size:17px;font-weight:700}
         .part-summary .sub{font-size:13px;color:#75817c;margin-top:3px}
-        .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700}
-        .badge.done{background:#e4f2e9;color:#205d43}
-        .badge.todo{background:#fff0d6;color:#8f4e29}
         .draft-empty{padding:22px 10px;text-align:center;color:#8a9790;font-size:14px}
         .draft-item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #eef1ee}
         .draft-item:last-child{border-bottom:0}
@@ -111,14 +108,15 @@
     @if (session('error'))<div class="banner error" role="alert">{{ session('error') }}</div>@endif
     @if ($errors->any())<div class="banner error" role="alert">{{ $errors->first() }}</div>@endif
     @unless ($accountingEnabled)
-        <div class="banner warn" role="status"><strong>Akuntansi belum dimulai.</strong> <a href="{{ route('accounting.setup') }}">Atur tanggal mulai pembukuan</a> terlebih dahulu agar stok opname dicatat sebagai saldo awal (FIFO + jurnal).</div>
+        <div class="banner warn" role="status"><strong>Akuntansi belum dimulai.</strong> <a href="{{ route('accounting.setup') }}">Atur tanggal mulai pembukuan</a> sebelum memproses penyesuaian stok.</div>
     @else
-        <div class="banner ok" role="status">Setiap entri dicatat sebagai <strong>saldo awal</strong>: membentuk layer biaya FIFO dan jurnal persediaan.</div>
+        <div class="banner ok" role="status">Opname hanya merekonsiliasi jumlah stok. Selisih kurang memakai FIFO dari layer tertua; surplus membuat layer baru memakai biaya pembelian posted terakhir. Harga jual barang tidak diubah.</div>
     @endunless
+    <div class="banner warn" id="legacyDraftWarning" role="alert" hidden>Draft lama tidak memiliki snapshot stok yang aman untuk direkonsiliasi. Hapus entri lama, hitung ulang barang dari katalog, lalu simpan ulang draft.</div>
     @if ($drafts->isNotEmpty())
     <section class="card">
         <h2>Draft tersimpan</h2>
-        <p class="muted">Lanjutkan hitung fisik yang belum selesai, atau proses langsung sebagai penyesuaian stok.</p>
+        <p class="muted">Lanjutkan hasil hitung yang stok sistemnya belum berubah, atau hitung ulang bila ada transaksi setelah draft dibuat.</p>
         @foreach ($drafts as $savedDraft)
         <div class="draft-item">
             <div class="meta">
@@ -127,7 +125,7 @@
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex:none">
                 <a class="btn" style="min-height:0;padding:8px 12px;font-size:12px" href="{{ route('inventory.opname', ['draft' => $savedDraft->id]) }}">Lanjutkan</a>
-                <form method="POST" action="{{ route('inventory.opname-drafts.process', $savedDraft) }}" onsubmit="return confirm('Proses draft ini sebagai penyesuaian stok?')" style="margin:0">@csrf<button class="btn btn-primary" style="min-height:0;padding:8px 12px;font-size:12px" type="submit">Proses</button></form>
+                <form method="POST" action="{{ route('inventory.opname-drafts.process', $savedDraft) }}" onsubmit="return confirm('Proses draft rekonsiliasi stok ini?')" style="margin:0">@csrf<button class="btn btn-primary" style="min-height:0;padding:8px 12px;font-size:12px" type="submit">Proses</button></form>
                 <form method="POST" action="{{ route('inventory.opname-drafts.destroy', $savedDraft) }}" onsubmit="return confirm('Hapus draft ini?')" style="margin:0">@csrf @method('DELETE')<button class="btn" style="min-height:0;padding:8px 12px;font-size:12px" type="submit">Hapus</button></form>
             </div>
         </div>
@@ -136,7 +134,7 @@
     @endif
     <section class="card">
         <h2>Cari barang</h2>
-        <p class="muted">Scan barcode atau ketik SKU / nama barang, lalu masukkan jumlah stok fisik. Sistem akan menghitung selisih terhadap stok komputer.</p>
+        <p class="muted">Ketik minimal 2 karakter SKU atau nama barang. Barang harus sudah ada di master; master barang baru dibuat dari menu Persediaan.</p>
         <div class="search-box">
             <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
             <input type="search" id="searchInput" placeholder="Ketik SKU atau nama barang…" autocomplete="off" autofocus>
@@ -148,36 +146,15 @@
         <h2>Masukkan jumlah fisik</h2>
         <div class="part-summary" id="existingSummary"></div>
         <div class="grid">
-            <div class="field"><label for="existingQty">Jumlah fisik (hasil hitung) *</label><input type="number" id="existingQty" min="0" step="1" inputmode="numeric" placeholder="0"></div>
-            <div class="field"><label for="existingCost">Harga pokok / unit (Rp) *</label><input type="number" id="existingCost" min="0" step="0.01" inputmode="decimal" placeholder="0"></div>
+            <div class="field"><label for="existingQty">Jumlah fisik (hasil hitung) *</label><input type="text" id="existingQty" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" placeholder="Contoh: 12"></div>
+            <div class="field" id="fallbackCostField" hidden><label for="fallbackCost">Biaya fallback per unit (Rp) *</label><input type="text" id="fallbackCost" inputmode="decimal" autocomplete="off" placeholder="Hanya untuk surplus tanpa riwayat pembelian"><span class="form-help">Barang ini belum memiliki pembelian posted. Biaya ini hanya dipakai untuk layer surplus yang baru.</span></div>
         </div>
         <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn btn-quiet" type="button" id="existingCancel">Batal</button><button class="btn btn-primary" type="button" id="existingAdd">Tambah ke daftar</button></div>
     </section>
 
-    <section class="card" id="newPanel" hidden>
-        <h2>Master barang baru</h2>
-        <p class="muted">Barang belum ada di master. Lengkapi komponennya, lalu jumlah fisik hasil hitung.</p>
-        <div class="grid">
-            <div class="field"><label for="newSku">SKU / Kode barang *</label><div style="display:flex;gap:8px"><input id="newSku" maxlength="80" placeholder="Contoh: FILTER-002" style="flex:1;min-width:0"><button class="btn" type="button" id="newSkuSearch" style="flex:none">Cari master</button></div></div>
-            <div class="field"><label for="newName">Nama barang *</label><input id="newName" maxlength="160" placeholder="Contoh: Filter udara"></div>
-            <div class="field"><label for="newUnit">Satuan *</label><input id="newUnit" maxlength="24" value="pcs"></div>
-            <div class="field"><label for="newExtraUnitName">Satuan tambahan (opsional)</label><input id="newExtraUnitName" maxlength="24" placeholder="Contoh: box"></div>
-            <div class="field"><label for="newExtraUnitConversion">Isi per satuan tambahan</label><input id="newExtraUnitConversion" type="number" min="1" step="1" inputmode="numeric" placeholder="Contoh: 12"></div>
-            <div class="field"><label for="newCategorySelect">Kategori</label><select id="newCategorySelect"><option value="">Tanpa kategori</option>@foreach ($categories as $category)<option value="{{ $category->id }}">{{ $category->name }}</option>@endforeach<option value="__new__">＋ Kategori baru…</option></select><input id="newCategoryText" maxlength="100" placeholder="Nama kategori baru" style="margin-top:8px" hidden></div>
-            <div class="field"><label for="newBrandSelect">Merek</label><select id="newBrandSelect"><option value="">Tanpa merek</option>@foreach ($brands as $brand)<option value="{{ $brand->id }}">{{ $brand->name }}</option>@endforeach<option value="__new__">＋ Merek baru…</option></select><input id="newBrandText" maxlength="100" placeholder="Nama merek baru" style="margin-top:8px" hidden></div>
-            <div class="field"><label for="newSupplier">Pemasok</label><select id="newSupplier"><option value="">Tanpa pemasok</option>@foreach ($suppliers as $supplier)<option value="{{ $supplier->id }}">{{ $supplier->name }}</option>@endforeach</select></div>
-            <div class="field"><label for="newPurchase">Harga pokok / unit (Rp) *</label><input id="newPurchase" type="number" min="0" step="100" inputmode="decimal" placeholder="0"></div>
-            <div class="field"><label for="newSelling">Harga jual (Rp)</label><input id="newSelling" type="number" min="0" step="100" inputmode="decimal" placeholder="0"></div>
-            <div class="field"><label for="newMinimum">Stok minimum</label><input id="newMinimum" type="number" min="0" step="1" value="0" inputmode="numeric"></div>
-            <div class="field"><label for="newLocation">Lokasi penyimpanan</label><input id="newLocation" maxlength="120" placeholder="Contoh: Rak B-03"></div>
-            <div class="field"><label for="newQty">Jumlah fisik (hasil hitung) *</label><input id="newQty" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
-        </div>
-        <div style="display:flex;gap:10px;justify-content:flex-end"><button class="btn btn-quiet" type="button" id="newCancel">Batal</button><button class="btn btn-primary" type="button" id="newAdd">Tambah master + ke daftar</button></div>
-    </section>
-
     <section class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h2 style="margin:0">Daftar hitung sesi ini</h2><span style="display:flex;align-items:center;gap:12px"><span class="counter" id="draftCount">0 barang</span><button id="clearDraft" type="button" class="btn btn-quiet" style="min-height:0;padding:4px 8px;font-size:12px" hidden>Hapus semua</button></span></div>
-        <p class="muted">Barang yang sudah dihitung. Simpan untuk menyesuaikan stok sistem dengan jumlah fisik.</p>
+        <p class="muted">Selisih nol tidak membuat mutasi atau jurnal. Selisih stok diposting bersama perubahan layer FIFO dan jurnal penyesuaian.</p>
         <div id="draftList"><div class="draft-empty">Belum ada barang dihitung.</div></div>
     </section>
 
@@ -189,195 +166,183 @@
     </div>
 </div>
 </main>
-<dialog class="modal" id="masterSearchDialog">
-    <div class="modal-head"><div><h2>Cari master barang</h2><p>Periksa apakah barang sudah terdaftar di master beserta stoknya.</p></div><button class="icon-btn" type="button" data-close aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
-    <div class="modal-body">
-        <div class="search-box"><svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="masterSearchInput" placeholder="Ketik SKU atau nama barang…" autocomplete="off"></div>
-        <ul class="results" id="masterResults" hidden></ul>
-    </div>
-</dialog>
 <script>
-    const parts = @json($parts);
     const state = { lines: [] };
-    let selectedPartId = null;
-
     const $ = (id) => document.getElementById(id);
-    const fmt = (n) => new Intl.NumberFormat('id-ID').format(n || 0);
+    const fmt = (n) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format(n || 0);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-
     const searchInput = $('searchInput');
     const results = $('results');
-    searchInput.addEventListener('input', () => renderResults(searchInput.value.trim()));
-    searchInput.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const q = searchInput.value.trim().toLowerCase();
-        if (!q) return;
-        const exact = parts.find(p => (p.sku || '').toLowerCase() === q) || parts.find(p => (p.name || '').toLowerCase() === q);
-        if (exact) { selectPart(exact.id); return; }
-        const visible = parts.filter(p => (p.sku || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q));
-        if (visible.length === 1) selectPart(visible[0].id);
-    });
+    const searchUrl = @json(route('inventory.opname.catalog.search'));
+    let selectedPart = null;
+    let searchSequence = 0;
+    let searchTimer;
 
-    function renderResults(query) {
-        results.innerHTML = '';
-        if (!query) { results.hidden = true; return; }
-        const q = query.toLowerCase();
-        const matches = parts.filter(p => (p.sku || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q)).slice(0, 8);
-        matches.forEach(p => {
-            const li = document.createElement('li');
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.innerHTML = '<span class="sku">' + esc(p.sku) + (p.fifo_opening_confirmed ? ' · ✓ sudah dikonfirmasi' : '') + '</span><span class="nm">' + esc(p.name) + '</span><span class="sub">Stok tercatat: ' + p.stock + ' ' + esc(p.unit) + '</span>';
-            btn.addEventListener('click', () => selectPart(p.id));
-            li.appendChild(btn);
-            results.appendChild(li);
-        });
-        const li = document.createElement('li');
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.innerHTML = '<span class="nm">＋ Buat master baru: "' + esc(query) + '"</span>';
-        btn.addEventListener('click', () => openNewMaster(query));
-        li.appendChild(btn);
-        results.appendChild(li);
-        results.hidden = false;
+    function normalizeDecimal(value) {
+        const filtered = String(value).replace(/[^\d.,]/g, '');
+        const separator = filtered.search(/[.,]/);
+        if (separator < 0) return filtered;
+        const integer = filtered.slice(0, separator).replace(/\D/g, '');
+        const fraction = filtered.slice(separator + 1).replace(/\D/g, '').slice(0, 2);
+        return (integer || '0') + (fraction ? '.' + fraction : '.');
     }
 
-    const masterSearchDialog = $('masterSearchDialog');
-    const masterSearchInput = $('masterSearchInput');
-    const masterResults = $('masterResults');
-    $('newSkuSearch').addEventListener('click', () => {
-        masterSearchInput.value = $('newSku').value.trim();
-        masterSearchDialog.showModal();
-        renderMasterResults(masterSearchInput.value.trim());
-        masterSearchInput.focus();
-    });
-    masterSearchDialog.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', () => masterSearchDialog.close()));
-    masterSearchInput.addEventListener('input', () => renderMasterResults(masterSearchInput.value.trim()));
-    masterSearchInput.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        const q = masterSearchInput.value.trim().toLowerCase();
-        if (!q) return;
-        const exact = parts.find(p => (p.sku || '').toLowerCase() === q) || parts.find(p => (p.name || '').toLowerCase() === q);
-        if (exact) { masterSearchDialog.close(); selectPart(exact.id); return; }
-        const visible = parts.filter(p => (p.sku || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q));
-        if (visible.length === 1) { masterSearchDialog.close(); selectPart(visible[0].id); }
-    });
+    function bindDigitInput(input) {
+        input.addEventListener('input', () => {
+            const caret = input.selectionStart ?? input.value.length;
+            const value = input.value.replace(/\D/g, '');
+            const nextCaret = input.value.slice(0, caret).replace(/\D/g, '').length;
+            input.value = value;
+            input.setSelectionRange(nextCaret, nextCaret);
+        });
+    }
 
-    function renderMasterResults(query) {
-        masterResults.innerHTML = '';
-        if (!query) { masterResults.hidden = true; return; }
-        const q = query.toLowerCase();
-        const matches = parts.filter(p => (p.sku || '').toLowerCase().includes(q) || (p.name || '').toLowerCase().includes(q)).slice(0, 25);
-        if (!matches.length) {
-            masterResults.hidden = false;
-            masterResults.innerHTML = '<li><div class="draft-empty">Tidak ada master barang yang cocok.</div></li>';
+    function bindDecimalInput(input) {
+        input.addEventListener('input', () => {
+            const caret = input.selectionStart ?? input.value.length;
+            const value = normalizeDecimal(input.value);
+            const nextCaret = normalizeDecimal(input.value.slice(0, caret)).length;
+            input.value = value;
+            input.setSelectionRange(nextCaret, nextCaret);
+        });
+        input.addEventListener('blur', () => {
+            if (input.value.endsWith('.')) input.value = input.value.slice(0, -1);
+        });
+    }
+
+    bindDigitInput($('existingQty'));
+    bindDecimalInput($('fallbackCost'));
+
+    async function searchParts(query) {
+        const sequence = ++searchSequence;
+        results.replaceChildren();
+        if (query.length < 2) {
+            results.hidden = false;
+            const item = document.createElement('li');
+            item.innerHTML = '<div class="draft-empty">Ketik minimal 2 karakter SKU atau nama barang.</div>';
+            results.appendChild(item);
             return;
         }
-        matches.forEach(p => {
-            const li = document.createElement('li');
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.innerHTML = '<span class="sku">' + esc(p.sku) + '</span><span class="nm">' + esc(p.name) + '</span><span class="sub">Stok: ' + p.stock + ' ' + esc(p.unit) + '</span>';
-            btn.addEventListener('click', () => { masterSearchDialog.close(); selectPart(p.id); });
-            li.appendChild(btn);
-            masterResults.appendChild(li);
-        });
-        masterResults.hidden = false;
+
+        const item = document.createElement('li');
+        item.innerHTML = '<div class="draft-empty">Mencari barang…</div>';
+        results.appendChild(item);
+        results.hidden = false;
+        try {
+            const response = await fetch(`${searchUrl}?search=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' } });
+            if (!response.ok || sequence !== searchSequence) return;
+            const { parts } = await response.json();
+            results.replaceChildren();
+            if (!parts.length) {
+                const empty = document.createElement('li');
+                empty.innerHTML = '<div class="draft-empty">Barang tidak ditemukan. Buat master barang dari menu Persediaan terlebih dahulu.</div>';
+                results.appendChild(empty);
+                return;
+            }
+            parts.forEach((part) => {
+                const li = document.createElement('li');
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.innerHTML = '<span class="sku">' + esc(part.sku) + '</span><span class="nm">' + esc(part.name) + '</span><span class="sub">Stok sistem: ' + fmt(part.stock) + ' ' + esc(part.unit) + (part.latest_purchase_unit_cost ? ' · Biaya pembelian terakhir tersedia' : ' · Belum ada pembelian posted') + '</span>';
+                button.addEventListener('click', () => selectPart(part));
+                li.appendChild(button);
+                results.appendChild(li);
+            });
+        } catch {
+            if (sequence !== searchSequence) return;
+            results.innerHTML = '<li><div class="draft-empty">Katalog gagal dimuat. Coba cari kembali.</div></li>';
+        }
     }
 
-    function selectPart(id) {
-        selectedPartId = String(id);
-        const p = parts.find(x => String(x.id) === String(id));
-        if (!p) return;
-        $('existingSummary').innerHTML = '<span class="sku">' + esc(p.sku) + '</span> <span class="badge ' + (p.fifo_opening_confirmed ? 'done' : 'todo') + '">' + (p.fifo_opening_confirmed ? 'sudah dikonfirmasi' : 'belum dikonfirmasi') + '</span><div class="nm">' + esc(p.name) + '</div><div class="sub">Stok tercatat: ' + p.stock + ' ' + esc(p.unit) + ' · Harga pokok master: Rp ' + fmt(parseFloat(p.purchase_price) || 0) + '</div>';
+    searchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        const query = searchInput.value.trim();
+        if (!query) {
+            searchSequence++;
+            results.hidden = true;
+            return;
+        }
+        searchTimer = setTimeout(() => searchParts(query), 250);
+    });
+    searchInput.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        const firstResult = results.querySelector('button');
+        if (firstResult && !results.hidden) firstResult.click();
+    });
+
+    function selectPart(part) {
+        selectedPart = part;
+        $('existingSummary').innerHTML = '<span class="sku">' + esc(part.sku) + '</span><div class="nm">' + esc(part.name) + '</div><div class="sub">Stok sistem: ' + fmt(part.stock) + ' ' + esc(part.unit) + (part.latest_purchase_unit_cost ? ' · Surplus memakai biaya pembelian posted terakhir.' : ' · Jika ada surplus, biaya fallback diperlukan karena belum ada riwayat pembelian posted.') + '</div>';
         $('existingQty').value = '';
-        $('existingCost').value = parseFloat(p.purchase_price) || 0;
-        $('newPanel').hidden = true;
+        $('fallbackCost').value = '';
+        $('fallbackCostField').hidden = true;
         $('existingPanel').hidden = false;
+        results.hidden = true;
+        searchInput.value = '';
         $('existingQty').focus();
     }
 
-    $('existingAdd').addEventListener('click', () => {
-        const qty = parseInt($('existingQty').value, 10);
-        const cost = parseFloat($('existingCost').value);
-        if (isNaN(qty) || qty < 0) { alert('Masukkan jumlah fisik yang benar.'); return; }
-        if (isNaN(cost) || cost <= 0) { alert('Harga pokok harus lebih dari nol untuk saldo awal.'); return; }
-        const p = parts.find(x => String(x.id) === String(selectedPartId));
-        addLine({ part_id: String(p.id), quantity: qty, unit_cost: cost, sku: p.sku, name: p.name, unit: p.unit });
-    });
-    $('existingCancel').addEventListener('click', () => { $('existingPanel').hidden = true; });
-    ['existingQty', 'existingCost'].forEach(id => $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('existingAdd').click(); } }));
-
-    function openNewMaster(sku) {
-        $('existingPanel').hidden = true;
-        $('newPanel').hidden = false;
-        $('newSku').value = sku || '';
-        $('newName').value = '';
-        $('newUnit').value = 'pcs';
-        $('newExtraUnitName').value = '';
-        $('newExtraUnitConversion').value = '';
-        $('newCategorySelect').value = '';
-        $('newCategoryText').hidden = true;
-        $('newBrandSelect').value = '';
-        $('newBrandText').hidden = true;
-        $('newSupplier').value = '';
-        $('newPurchase').value = '';
-        $('newSelling').value = '';
-        $('newMinimum').value = 0;
-        $('newLocation').value = '';
-        $('newQty').value = '';
-        (sku ? $('newName') : $('newSku')).focus();
+    function updateFallbackVisibility() {
+        if (!selectedPart) return;
+        const physical = Number($('existingQty').value);
+        const requiresFallback = Number.isInteger(physical)
+            && physical > Number(selectedPart.stock)
+            && !selectedPart.latest_purchase_unit_cost;
+        $('fallbackCostField').hidden = !requiresFallback;
     }
 
-    $('newCategorySelect').addEventListener('change', (e) => { $('newCategoryText').hidden = e.target.value !== '__new__'; });
-    $('newBrandSelect').addEventListener('change', (e) => { $('newBrandText').hidden = e.target.value !== '__new__'; });
+    $('existingQty').addEventListener('input', updateFallbackVisibility);
+    $('existingAdd').addEventListener('click', () => {
+        if (!selectedPart) return;
+        const rawQuantity = $('existingQty').value;
+        const quantity = Number(rawQuantity);
+        if (!/^[0-9]+$/.test(rawQuantity) || !Number.isSafeInteger(quantity) || quantity > 4294967295) {
+            alert('Jumlah fisik harus berupa angka bulat yang valid.');
+            $('existingQty').focus();
+            return;
+        }
 
-    $('newAdd').addEventListener('click', () => {
-        const sku = $('newSku').value.trim();
-        const name = $('newName').value.trim();
-        const qty = parseInt($('newQty').value, 10);
-        const cost = parseFloat($('newPurchase').value);
-        if (!sku || !name) { alert('SKU dan nama barang wajib diisi.'); return; }
-        if (isNaN(qty) || qty < 0) { alert('Masukkan jumlah fisik yang benar.'); return; }
-        if (isNaN(cost) || cost <= 0) { alert('Harga pokok harus lebih dari nol untuk saldo awal.'); return; }
-        const cat = $('newCategorySelect').value;
-        const brd = $('newBrandSelect').value;
-        addLine({
-            part_id: null, quantity: qty, unit_cost: cost, sku, name,
-            unit: $('newUnit').value.trim() || 'pcs',
-            extra_unit_name: $('newExtraUnitName').value.trim(),
-            extra_unit_conversion: parseInt($('newExtraUnitConversion').value, 10) || null,
-            category_id: (cat && cat !== '__new__') ? cat : null,
-            new_category: cat === '__new__' ? $('newCategoryText').value.trim() : null,
-            brand_id: (brd && brd !== '__new__') ? brd : null,
-            new_brand: brd === '__new__' ? $('newBrandText').value.trim() : null,
-            supplier_id: $('newSupplier').value || null,
-            purchase_price: cost,
-            selling_price: parseFloat($('newSelling').value) || 0,
-            minimum_stock: parseInt($('newMinimum').value, 10) || 0,
-            location: $('newLocation').value.trim(),
-        });
+        const line = {
+            part_id: String(selectedPart.id),
+            system_stock: Number(selectedPart.stock),
+            quantity,
+            sku: selectedPart.sku,
+            name: selectedPart.name,
+            unit: selectedPart.unit,
+            latest_purchase_unit_cost: selectedPart.latest_purchase_unit_cost,
+        };
+        if (quantity > Number(selectedPart.stock) && !selectedPart.latest_purchase_unit_cost) {
+            const fallback = normalizeDecimal($('fallbackCost').value);
+            if (!/^\d+(\.\d{1,2})?$/.test(fallback) || Number(fallback) <= 0) {
+                alert('Isi biaya fallback yang valid untuk surplus barang tanpa riwayat pembelian.');
+                $('fallbackCostField').hidden = false;
+                $('fallbackCost').focus();
+                return;
+            }
+            line.fallback_unit_cost = fallback;
+        }
+        addLine(line);
     });
-    $('newCancel').addEventListener('click', () => { $('newPanel').hidden = true; });
-
-    function lineKey(line) { return line.part_id ? ('p' + line.part_id) : ('n' + line.sku.toUpperCase()); }
-
-    function addLine(line) {
-        const key = lineKey(line);
-        state.lines = state.lines.filter(l => lineKey(l) !== key);
-        state.lines.push(line);
-        renderDraft();
+    $('existingCancel').addEventListener('click', () => {
+        selectedPart = null;
         $('existingPanel').hidden = true;
-        $('newPanel').hidden = true;
-        searchInput.value = '';
-        results.hidden = true;
+    });
+    ['existingQty', 'fallbackCost'].forEach((id) => $(id).addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') { event.preventDefault(); $('existingAdd').click(); }
+    }));
+
+    function lineKey(line) { return 'p' + line.part_id; }
+    function addLine(line) {
+        state.lines = state.lines.filter((existing) => lineKey(existing) !== lineKey(line));
+        state.lines.push(line);
+        selectedPart = null;
+        $('existingPanel').hidden = true;
+        renderDraft();
         searchInput.focus();
     }
-
     function removeLine(key) {
-        state.lines = state.lines.filter(l => lineKey(l) !== key);
+        state.lines = state.lines.filter((line) => lineKey(line) !== key);
         renderDraft();
     }
 
@@ -386,13 +351,16 @@
         if (!state.lines.length) {
             list.innerHTML = '<div class="draft-empty">Belum ada barang dihitung.</div>';
         } else {
-            list.innerHTML = state.lines.map(line => {
+            list.innerHTML = state.lines.map((line) => {
                 const key = lineKey(line);
-                const qtyLabel = line.quantity + ' ' + esc(line.unit);
-                const badge = line.part_id ? '' : '<span class="badge todo">baru</span>';
-                return '<div class="draft-item"><div class="meta"><div class="nm">' + esc(line.sku) + ' · ' + esc(line.name) + ' ' + badge + '</div><div class="sub">Jumlah fisik ' + qtyLabel + ' · Harga pokok Rp ' + fmt(parseFloat(line.unit_cost)) + '</div></div><div class="qty">' + qtyLabel + '</div><button class="icon-del" type="button" data-remove="' + key + '" aria-label="Hapus ' + esc(line.name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>';
+                const difference = Number(line.quantity) - Number(line.system_stock);
+                const delta = difference > 0 ? `+${fmt(difference)}` : fmt(difference);
+                const valuation = difference > 0
+                    ? (line.latest_purchase_unit_cost ? 'biaya pembelian terakhir' : `biaya fallback Rp ${fmt(Number(line.fallback_unit_cost))}`)
+                    : (difference < 0 ? 'biaya FIFO layer tertua' : 'tanpa penyesuaian nilai');
+                return '<div class="draft-item"><div class="meta"><div class="nm">' + esc(line.sku) + ' · ' + esc(line.name) + '</div><div class="sub">Sistem ' + fmt(line.system_stock) + ' → fisik ' + fmt(line.quantity) + ' ' + esc(line.unit) + ' · Selisih ' + delta + ' · ' + valuation + '</div></div><div class="qty">' + fmt(line.quantity) + ' ' + esc(line.unit) + '</div><button class="icon-del" type="button" data-remove="' + key + '" aria-label="Hapus ' + esc(line.name) + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16m-10 4v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg></button></div>';
             }).join('');
-            list.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => removeLine(b.dataset.remove)));
+            list.querySelectorAll('[data-remove]').forEach((button) => button.addEventListener('click', () => removeLine(button.dataset.remove)));
         }
         const label = state.lines.length + ' barang';
         $('draftCount').textContent = label;
@@ -404,30 +372,26 @@
 
     function renderHidden() {
         const container = $('linesContainer');
-        container.innerHTML = '';
-        const keys = ['part_id','quantity','unit_cost','sku','name','unit','extra_unit_name','extra_unit_conversion','category_id','new_category','brand_id','new_brand','supplier_id','purchase_price','selling_price','minimum_stock','location'];
-        state.lines.forEach((line, i) => {
-            keys.forEach(k => {
-                const v = line[k];
-                if (v === undefined || v === null || v === '') return;
-                const inp = document.createElement('input');
-                inp.type = 'hidden';
-                inp.name = 'lines[' + i + '][' + k + ']';
-                inp.value = v;
-                container.appendChild(inp);
-            });
-        });
+        container.replaceChildren();
+        const keys = ['part_id', 'system_stock', 'quantity', 'fallback_unit_cost'];
+        state.lines.forEach((line, index) => keys.forEach((key) => {
+            if (line[key] === undefined || line[key] === null || line[key] === '') return;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = `lines[${index}][${key}]`;
+            input.value = line[key];
+            container.appendChild(input);
+        }));
         $('saveBtn').disabled = state.lines.length === 0;
         $('draftBtn').disabled = state.lines.length === 0;
     }
 
     function persistDraft() {
-        try { localStorage.setItem('opname.draft', JSON.stringify(state.lines)); } catch (e) {}
+        try { localStorage.setItem('opname.draft', JSON.stringify(state.lines)); } catch {}
     }
     function clearDraftStorage() {
-        try { localStorage.removeItem('opname.draft'); } catch (e) {}
+        try { localStorage.removeItem('opname.draft'); } catch {}
     }
-
     $('clearDraft').addEventListener('click', () => {
         if (state.lines.length && confirm('Hapus semua entri pada daftar hitung?')) {
             state.lines = [];
@@ -435,26 +399,23 @@
         }
     });
 
-    const serverDraftLines = @json($draft ? $draft->lines : null);
+    const serverDraftLines = @json($draftLines);
+    const validLine = (line) => line && line.part_id && line.system_stock !== undefined && Number.isInteger(Number(line.system_stock)) && Number.isInteger(Number(line.quantity)) && Number(line.quantity) >= 0;
+    let legacyLinesFound = false;
     if (!document.getElementById('opnameSuccess')) {
+        let savedLines = [];
         if (Array.isArray(serverDraftLines)) {
-            state.lines = serverDraftLines;
+            savedLines = serverDraftLines;
             clearDraftStorage();
         } else {
-            try {
-                const saved = JSON.parse(localStorage.getItem('opname.draft') || '[]');
-                if (Array.isArray(saved)) {
-                    const validIds = new Set(parts.map(p => String(p.id)));
-                    state.lines = saved.filter(l => l && (l.part_id ? validIds.has(String(l.part_id)) : (l.sku && l.name)) && Number(l.quantity) >= 0);
-                }
-            } catch (e) {
-                state.lines = [];
-            }
+            try { savedLines = JSON.parse(localStorage.getItem('opname.draft') || '[]'); } catch {}
         }
+        state.lines = savedLines.filter(validLine);
+        legacyLinesFound = savedLines.length !== state.lines.length;
     } else {
         clearDraftStorage();
     }
-
+    $('legacyDraftWarning').hidden = !legacyLinesFound;
     renderDraft();
 </script>
 <script>

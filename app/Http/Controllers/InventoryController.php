@@ -2,18 +2,20 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AccountingSetting;
 use App\Models\Brand;
 use App\Models\Category;
-use App\Models\AccountingSetting;
 use App\Models\MasterUnit;
+use App\Models\Setting;
 use App\Models\SparePart;
 use App\Models\SparePartUnit;
-use App\Models\StockOpnameDraft;
 use App\Models\StockMovement;
-use App\Models\Setting;
+use App\Models\StockOpnameDraft;
 use App\Models\Supplier;
 use App\Services\OpeningBalanceService;
+use App\Services\StockOpnameService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,7 +32,7 @@ class InventoryController extends Controller
         $categoryId = $request->query('category');
 
         $parts = SparePart::query()
-            ->with(['category', 'supplier'])
+            ->with(['brandRelation', 'category', 'supplier'])
             ->when($search !== '', function (Builder $query) use ($search) {
                 $query->where(function (Builder $query) use ($search) {
                     $query->where('name', 'like', "%{$search}%")
@@ -47,15 +49,14 @@ class InventoryController extends Controller
 
         return view('inventory.index', [
             'parts' => $parts,
-            'allParts' => SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'stock']),
             'categories' => Category::query()->withCount('spareParts')->orderBy('name')->get(),
             'brands' => Brand::query()->withCount('spareParts')->orderBy('name')->get(),
             'masterUnits' => MasterUnit::query()->orderBy('name')->get(['id', 'name']),
             'suppliers' => Supplier::query()->orderBy('name')->get(),
             'recentMovements' => StockMovement::query()->with('sparePart')->latest()->limit(8)->get(),
             'lowStockParts' => SparePart::query()->with('category')->whereColumn('stock', '<=', 'minimum_stock')->orderBy('stock')->limit(6)->get(),
-            'accountingEnabled' => \App\Models\AccountingSetting::query()->exists(),
-            'hjNames' => \App\Models\Setting::hjPriceNames(),
+            'accountingEnabled' => AccountingSetting::query()->exists(),
+            'hjNames' => Setting::hjPriceNames(),
             'stats' => [
                 'part_count' => SparePart::count(),
                 'unit_count' => SparePart::sum('stock'),
@@ -65,6 +66,34 @@ class InventoryController extends Controller
         ]);
     }
 
+    public function searchCatalog(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search'));
+
+        $parts = SparePart::query()
+            ->select(['id', 'sku', 'name', 'stock'])
+            ->when($search !== '', function (Builder $query) use ($search) {
+                $query->where(function (Builder $query) use ($search) {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->limit(50)
+            ->get();
+
+        return response()->json(['parts' => $parts]);
+    }
+
+    public function partUnits(SparePart $sparePart): JsonResponse
+    {
+        $units = $sparePart->units()
+            ->orderBy('name')
+            ->get(['id', 'spare_part_id', 'name', 'conversion_quantity', 'hj1', 'hj2', 'hj3', 'hj4', 'hj5']);
+
+        return response()->json(['units' => $units]);
+    }
+
     public function units(): View
     {
         return view('inventory.units', [
@@ -72,7 +101,7 @@ class InventoryController extends Controller
         ]);
     }
 
-    public function storeMasterUnit(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
+    public function storeMasterUnit(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:24', 'unique:master_units,name'],
@@ -282,7 +311,7 @@ class InventoryController extends Controller
         return redirect()->route('inventory.index')->with('success', 'Spare part berhasil ditambahkan.');
     }
 
-    public function update(Request $request, SparePart $sparePart): RedirectResponse|\Illuminate\Http\JsonResponse
+    public function update(Request $request, SparePart $sparePart): RedirectResponse|JsonResponse
     {
         $this->normalizePartPriceInputs($request);
         $data = $request->validate([
@@ -350,42 +379,24 @@ class InventoryController extends Controller
     public function storeMovement(Request $request, SparePart $sparePart): RedirectResponse
     {
         $data = $request->validate([
-            'type' => ['required', Rule::in(['masuk', 'keluar', 'opname'])],
-            'quantity' => ['required', 'integer', 'min:0'],
+            'type' => ['required', Rule::in(['opname'])],
+            'quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
+            'unit_cost' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999999.99'],
             'reference' => ['nullable', 'string', 'max:120'],
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if ($data['type'] !== 'opname' && $data['quantity'] < 1) {
-            throw ValidationException::withMessages(['quantity' => 'Jumlah mutasi harus lebih dari nol.']);
-        }
+        app(StockOpnameService::class)->reconcile(
+            $sparePart->id,
+            (int) $data['quantity'],
+            (int) $sparePart->stock,
+            isset($data['unit_cost']) ? (string) $data['unit_cost'] : null,
+            $data['reference'] ?? null,
+            $data['notes'] ?? null,
+            (int) $request->user()->id,
+        );
 
-        DB::transaction(function () use ($data, $sparePart) {
-            $part = SparePart::query()->lockForUpdate()->findOrFail($sparePart->id);
-            $before = $part->stock;
-
-            $after = match ($data['type']) {
-                'masuk' => $before + $data['quantity'],
-                'keluar' => $before - $data['quantity'],
-                'opname' => $data['quantity'],
-            };
-
-            if ($after < 0) {
-                throw ValidationException::withMessages(['quantity' => 'Stok tidak mencukupi untuk barang keluar.']);
-            }
-
-            $part->update(['stock' => $after]);
-            $part->movements()->create([
-                'type' => $data['type'],
-                'quantity' => abs($after - $before),
-                'stock_before' => $before,
-                'stock_after' => $after,
-                'reference' => $data['reference'] ?? null,
-                'notes' => $data['notes'] ?? null,
-            ]);
-        });
-
-        return redirect()->route('inventory.index')->with('success', 'Mutasi stok berhasil dicatat.');
+        return redirect()->route('inventory.index')->with('success', 'Opname stok berhasil direkonsiliasi bersama FIFO dan jurnal.');
     }
 
     public function storeOpeningBalance(Request $request, SparePart $sparePart): RedirectResponse
@@ -401,27 +412,12 @@ class InventoryController extends Controller
             $data['unit_cost'],
             (int) $request->user()->id,
         );
+
         return redirect()->route('inventory.index')->with('success', 'Saldo awal persediaan berhasil dicatat.');
     }
 
     public function opname(Request $request): View
     {
-        $parts = SparePart::query()
-            ->with(['category', 'brandRelation', 'supplier', 'units'])
-            ->orderBy('name')
-            ->get()
-            ->map(fn (SparePart $part) => [
-                'id' => $part->id,
-                'sku' => $part->sku,
-                'name' => $part->name,
-                'unit' => $part->unit,
-                'stock' => $part->stock,
-                'minimum_stock' => $part->minimum_stock,
-                'purchase_price' => $part->purchase_price,
-                'selling_price' => $part->selling_price,
-                'fifo_opening_confirmed' => $part->fifo_opening_confirmed,
-            ])
-            ->values();
         $drafts = StockOpnameDraft::query()
             ->where('user_id', $request->user()->id)
             ->where('status', 'draft')
@@ -432,15 +428,81 @@ class InventoryController extends Controller
             $draft = $drafts->firstWhere('id', (int) $request->query('draft'));
             abort_unless($draft, 404);
         }
+        $draftLines = $draft?->lines;
+        if (is_array($draftLines)) {
+            $partsById = SparePart::query()
+                ->whereIn('id', collect($draftLines)->pluck('part_id')->filter()->unique())
+                ->get(['id', 'sku', 'name', 'unit'])
+                ->keyBy('id');
+            $draftLines = array_map(function (array $line) use ($partsById) {
+                $part = $partsById->get($line['part_id'] ?? null);
+                if (! $part) {
+                    return $line;
+                }
+
+                return [
+                    ...$line,
+                    'sku' => $part->sku,
+                    'name' => $part->name,
+                    'unit' => $part->unit,
+                ];
+            }, $draftLines);
+        }
 
         return view('inventory.opname', [
-            'parts' => $parts,
             'drafts' => $drafts,
             'draft' => $draft,
-            'categories' => Category::query()->orderBy('name')->get(['id', 'name']),
-            'brands' => Brand::query()->orderBy('name')->get(['id', 'name']),
-            'suppliers' => Supplier::query()->orderBy('name')->get(['id', 'name']),
+            'draftLines' => $draftLines,
             'accountingEnabled' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function searchOpnameCatalog(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search'));
+        if ($search !== '' && mb_strlen($search) < 2) {
+            return response()->json(['parts' => []]);
+        }
+
+        $parts = SparePart::query()
+            ->select(['id', 'sku', 'name', 'unit', 'stock'])
+            ->when($search !== '', function (Builder $query) use ($search) {
+                $query->where(function (Builder $query) use ($search) {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('sku', 'like', "%{$search}%");
+                });
+            })
+            ->orderBy('name')
+            ->limit(30)
+            ->get();
+
+        $latestCosts = DB::table('purchase_items')
+            ->join('purchases', 'purchases.id', '=', 'purchase_items.purchase_id')
+            ->whereIn('purchase_items.spare_part_id', $parts->pluck('id'))
+            ->where('purchases.status', 'posted')
+            ->where('purchase_items.quantity', '>', 0)
+            ->where('purchase_items.subtotal', '>', 0)
+            ->orderByDesc('purchases.posted_at')
+            ->orderByDesc('purchase_items.id')
+            ->get(['purchase_items.spare_part_id', 'purchase_items.quantity', 'purchase_items.subtotal'])
+            ->unique('spare_part_id')
+            ->keyBy('spare_part_id');
+
+        return response()->json([
+            'parts' => $parts->map(function (SparePart $part) use ($latestCosts) {
+                $purchase = $latestCosts->get($part->id);
+
+                return [
+                    'id' => $part->id,
+                    'sku' => $part->sku,
+                    'name' => $part->name,
+                    'unit' => $part->unit,
+                    'stock' => $part->stock,
+                    'latest_purchase_unit_cost' => $purchase
+                        ? number_format(round(((float) $purchase->subtotal * 100) / (int) $purchase->quantity) / 100, 2, '.', '')
+                        : null,
+                ];
+            })->values(),
         ]);
     }
 
@@ -450,41 +512,16 @@ class InventoryController extends Controller
             'intent' => ['nullable', Rule::in(['draft', 'post'])],
             'draft_id' => ['nullable', 'integer', 'exists:stock_opname_drafts,id'],
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
-            'lines.*.sku' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:80'],
-            'lines.*.name' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:160'],
-            'lines.*.unit' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:24'],
+            'lines.*.part_id' => ['required', 'integer', 'exists:spare_parts,id'],
+            'lines.*.system_stock' => ['required', 'integer', 'min:0', 'max:4294967295'],
             'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
-            'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
-            'lines.*.purchase_price' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.selling_price' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.minimum_stock' => ['nullable', 'integer', 'min:0'],
-            'lines.*.category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'lines.*.new_category' => ['nullable', 'string', 'max:100'],
-            'lines.*.brand_id' => ['nullable', 'integer', 'exists:brands,id'],
-            'lines.*.new_brand' => ['nullable', 'string', 'max:100'],
-            'lines.*.supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
-            'lines.*.extra_unit_name' => ['nullable', 'string', 'max:24'],
-            'lines.*.extra_unit_conversion' => ['nullable', 'integer', 'min:1', 'max:4294967295'],
-            'lines.*.location' => ['nullable', 'string', 'max:120'],
+            'lines.*.fallback_unit_cost' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999999.99'],
+            'lines.*.reference' => ['nullable', 'string', 'max:120'],
+            'lines.*.notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $lines = array_values($data['lines']);
-        $newSkus = [];
-        foreach ($lines as $line) {
-            if (! empty($line['part_id'])) {
-                continue;
-            }
-            $sku = trim((string) ($line['sku'] ?? ''));
-            $key = mb_strtolower($sku);
-            if (isset($newSkus[$key]) || SparePart::query()->where('sku', $sku)->exists()) {
-                throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah terdaftar atau muncul lebih dari sekali."]);
-            }
-            $newSkus[$key] = true;
-            if (! empty($line['extra_unit_name']) && empty($line['extra_unit_conversion'])) {
-                throw ValidationException::withMessages(['lines' => 'Isi per satuan tambahan wajib diisi jika satuan tambahan digunakan.']);
-            }
-        }
+        $this->assertUniqueOpnameParts($lines);
 
         if (($data['intent'] ?? 'post') === 'draft') {
             DB::transaction(function () use ($request, $data, $lines) {
@@ -515,6 +552,7 @@ class InventoryController extends Controller
         }
 
         DB::transaction(function () use ($request, $lines, $data) {
+            $this->applyOpnameLines($lines, (int) $request->user()->id);
             if (! empty($data['draft_id'])) {
                 StockOpnameDraft::query()
                     ->where('user_id', $request->user()->id)
@@ -523,10 +561,9 @@ class InventoryController extends Controller
                     ->findOrFail($data['draft_id'])
                     ->delete();
             }
-            $this->applyOpnameLines($lines, (int) $request->user()->id);
         });
 
-        return redirect()->route('inventory.opname')->with('success', 'Stok opname berhasil diproses sebagai saldo awal.');
+        return redirect()->route('inventory.opname')->with('success', 'Stok opname berhasil direkonsiliasi dengan layer FIFO dan jurnal.');
     }
 
     public function processOpnameDraft(Request $request, StockOpnameDraft $draft): RedirectResponse
@@ -541,11 +578,17 @@ class InventoryController extends Controller
                 ->where('status', 'draft')
                 ->lockForUpdate()
                 ->findOrFail($draft->id);
-            $this->applyOpnameLines($lockedDraft->lines ?? [], (int) $request->user()->id);
+            $lines = $lockedDraft->lines ?? [];
+            if (collect($lines)->contains(fn ($line) => ! is_array($line) || ! array_key_exists('system_stock', $line))) {
+                throw ValidationException::withMessages([
+                    'lines' => 'Draft ini dibuat sebelum snapshot stok tersedia. Buka draft, hitung ulang barang, lalu simpan kembali sebelum diproses.',
+                ]);
+            }
+            $this->applyOpnameLines($lines, (int) $request->user()->id);
             $lockedDraft->delete();
         });
 
-        return redirect()->route('inventory.opname')->with('success', 'Draft stok opname berhasil diproses.');
+        return redirect()->route('inventory.opname')->with('success', 'Draft opname berhasil direkonsiliasi dengan layer FIFO dan jurnal.');
     }
 
     public function destroyOpnameDraft(Request $request, StockOpnameDraft $draft): RedirectResponse
@@ -566,99 +609,34 @@ class InventoryController extends Controller
     {
         Validator::make(['lines' => $lines], [
             'lines' => ['required', 'array', 'min:1'],
-            'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
-            'lines.*.sku' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:80'],
-            'lines.*.name' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:160'],
-            'lines.*.unit' => ['required_without:lines.*.part_id', 'nullable', 'string', 'max:24'],
+            'lines.*.part_id' => ['required', 'integer', 'exists:spare_parts,id'],
+            'lines.*.system_stock' => ['required', 'integer', 'min:0', 'max:4294967295'],
             'lines.*.quantity' => ['required', 'integer', 'min:0', 'max:4294967295'],
-            'lines.*.unit_cost' => ['required', 'numeric', 'min:0'],
+            'lines.*.fallback_unit_cost' => ['nullable', 'numeric', 'decimal:0,2', 'gt:0', 'max:999999999999.99'],
+            'lines.*.reference' => ['nullable', 'string', 'max:120'],
+            'lines.*.notes' => ['nullable', 'string', 'max:1000'],
         ])->validate();
 
-        $newSkus = [];
-        $partIds = [];
+        $this->assertUniqueOpnameParts($lines);
+        usort($lines, fn (array $a, array $b) => (int) $a['part_id'] <=> (int) $b['part_id']);
         foreach ($lines as $line) {
-            if (! empty($line['part_id'])) {
-                if (isset($partIds[$line['part_id']])) {
-                    throw ValidationException::withMessages(['lines' => 'Barang yang sama hanya boleh dimasukkan satu kali dalam satu sesi opname.']);
-                }
-                $partIds[$line['part_id']] = true;
-            } else {
-                $sku = trim((string) $line['sku']);
-                $key = mb_strtolower($sku);
-                if (isset($newSkus[$key]) || SparePart::query()->where('sku', $sku)->exists()) {
-                    throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah terdaftar atau muncul lebih dari sekali."]);
-                }
-                $newSkus[$key] = true;
-            }
+            app(StockOpnameService::class)->reconcile(
+                (int) $line['part_id'],
+                (int) $line['quantity'],
+                (int) $line['system_stock'],
+                isset($line['fallback_unit_cost']) ? (string) $line['fallback_unit_cost'] : null,
+                $line['reference'] ?? null,
+                $line['notes'] ?? null,
+                $userId,
+            );
         }
+    }
 
-        foreach ($lines as $line) {
-            $part = null;
-            if (! empty($line['part_id'])) {
-                $part = SparePart::query()->lockForUpdate()->findOrFail($line['part_id']);
-            } else {
-                $categoryId = $line['category_id'] ?? null;
-                if (! empty($line['new_category'])) {
-                    $categoryId = Category::query()->firstOrCreate(['name' => trim($line['new_category'])])->id;
-                }
-                $brandId = $line['brand_id'] ?? null;
-                $brandName = null;
-                if (! empty($line['new_brand'])) {
-                    $brandName = trim($line['new_brand']);
-                    $brandId = Brand::query()->firstOrCreate(['name' => $brandName])->id;
-                } elseif ($brandId) {
-                    $brandName = Brand::query()->whereKey($brandId)->value('name');
-                }
-                $sellingPrice = (float) ($line['selling_price'] ?? 0);
-                $part = SparePart::query()->create([
-                    'sku' => trim($line['sku']),
-                    'name' => trim($line['name']),
-                    'unit' => trim($line['unit']),
-                    'stock' => 0,
-                    'minimum_stock' => (int) ($line['minimum_stock'] ?? 0),
-                    'purchase_price' => $line['purchase_price'] ?? $line['unit_cost'],
-                    'selling_price' => $sellingPrice,
-                    'hj1' => $sellingPrice,
-                    'hj2' => $sellingPrice,
-                    'hj3' => $sellingPrice,
-                    'hj4' => $sellingPrice,
-                    'hj5' => $sellingPrice,
-                    'brand' => $brandName,
-                    'brand_id' => $brandId,
-                    'category_id' => $categoryId,
-                    'supplier_id' => $line['supplier_id'] ?? null,
-                    'location' => $line['location'] ?? null,
-                ]);
-
-                if (! empty($line['extra_unit_name'])) {
-                    $part->units()->create([
-                        'name' => trim($line['extra_unit_name']),
-                        'conversion_quantity' => (int) $line['extra_unit_conversion'],
-                    ]);
-                }
-            }
-
-            $physicalQuantity = (int) $line['quantity'];
-            if ($physicalQuantity < $part->stock) {
-                throw ValidationException::withMessages([
-                    'lines' => "Jumlah fisik {$part->name} lebih kecil dari stok sistem ({$part->stock}). Koreksi stok berkurang belum didukung; jangan proses opname ini.",
-                ]);
-            }
-
-            $additionalQuantity = $physicalQuantity - $part->stock;
-            if ($part->fifo_opening_confirmed && $additionalQuantity > 0) {
-                throw ValidationException::withMessages([
-                    'lines' => "Saldo FIFO {$part->name} sudah dikonfirmasi. Tambahan stok harus dicatat melalui pembelian.",
-                ]);
-            }
-            if (! $part->fifo_opening_confirmed || $additionalQuantity > 0) {
-                app(OpeningBalanceService::class)->record(
-                    $part,
-                    $additionalQuantity,
-                    $line['unit_cost'],
-                    $userId,
-                );
-            }
+    private function assertUniqueOpnameParts(array $lines): void
+    {
+        $partIds = array_column($lines, 'part_id');
+        if (count($partIds) !== count(array_unique($partIds))) {
+            throw ValidationException::withMessages(['lines' => 'Barang yang sama hanya boleh dimasukkan satu kali dalam satu sesi opname.']);
         }
     }
 

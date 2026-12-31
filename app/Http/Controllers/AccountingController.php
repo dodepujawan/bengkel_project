@@ -875,6 +875,9 @@ class AccountingController extends Controller
                 if ($sku === '' || $name === '' || $unit === '') {
                     throw ValidationException::withMessages(['lines' => 'SKU, nama, dan satuan wajib diisi untuk barang baru.']);
                 }
+                if ($quantity < 1) {
+                    throw ValidationException::withMessages(['lines' => "Stok awal SKU baru {$sku} harus lebih dari nol."]);
+                }
 
                 $skuKey = mb_strtolower($sku);
                 if (isset($seenSkus[$skuKey])) {
@@ -1211,6 +1214,9 @@ class AccountingController extends Controller
                     if ($sku === '' || $name === '' || $unit === '') {
                         throw ValidationException::withMessages(['lines' => 'SKU, nama, dan satuan wajib ada untuk barang baru pada batch.']);
                     }
+                    if ($quantity < 1) {
+                        throw ValidationException::withMessages(['lines' => "Stok awal SKU baru {$sku} harus lebih dari nol."]);
+                    }
                     if (SparePart::query()->whereRaw('LOWER(sku) = ?', [mb_strtolower($sku)])->exists()) {
                         throw ValidationException::withMessages(['lines' => "SKU {$sku} sudah menjadi barang master. Muat ulang batch dan pilih barang master."]);
                     }
@@ -1378,7 +1384,7 @@ class AccountingController extends Controller
             'part_id' => ['required', 'integer', 'exists:spare_parts,id'],
             'type' => ['required', Rule::in(OpeningStockCorrectionService::TYPES)],
             'quantity' => ['required_if:type,qty_naik,qty_turun', 'nullable', 'integer', 'min:1', 'max:4294967295'],
-            'unit_cost' => ['required_if:type,harga_pokok', 'nullable', 'numeric', 'min:0.01', 'max:999999999999.99'],
+            'unit_cost' => ['required_if:type,harga_pokok', 'nullable', 'numeric', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
             'reason' => ['required', 'string', 'max:500'],
             'correction_date' => ['required', 'date', 'after_or_equal:'.$startDate, 'before_or_equal:today'],
         ]);

@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
-use App\Models\Category;
+use App\Models\AccountingSetting;
 use App\Models\Brand;
+use App\Models\Category;
+use App\Models\InventoryCostLayer;
+use App\Models\JournalEntry;
+use App\Models\MasterUnit;
 use App\Models\SparePart;
 use App\Models\SparePartUnit;
 use App\Models\StockMovement;
-use App\Models\MasterUnit;
 use App\Models\User;
+use App\Services\FifoInventoryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -80,6 +84,51 @@ class InventoryTest extends TestCase
             ->assertSee('const parseMoneyInput', false);
     }
 
+    public function test_inventory_catalog_search_returns_at_most_fifty_matching_parts(): void
+    {
+        for ($i = 1; $i <= 55; $i++) {
+            SparePart::create([
+                'sku' => sprintf('CATALOG-%02d', $i),
+                'name' => sprintf('Catalog part %02d', $i),
+                'unit' => 'pcs',
+                'stock' => $i,
+            ]);
+        }
+        SparePart::create([
+            'sku' => 'OTHER-001',
+            'name' => 'Tidak cocok',
+            'unit' => 'pcs',
+        ]);
+
+        $this->getJson(route('inventory.parts.search', ['search' => 'Catalog']))
+            ->assertOk()
+            ->assertJsonCount(50, 'parts')
+            ->assertJsonPath('parts.0.sku', 'CATALOG-01');
+    }
+
+    public function test_inventory_page_loads_part_units_only_when_requested(): void
+    {
+        $part = SparePart::create([
+            'sku' => 'UNIT-001',
+            'name' => 'Barang satuan',
+            'unit' => 'pcs',
+        ]);
+        $unit = $part->units()->create([
+            'name' => 'dus',
+            'conversion_quantity' => 12,
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('id="unitPartSelect"><option value="">Pilih spare part</option></select>', false)
+            ->assertDontSee('partsUnitsMap', false);
+
+        $this->getJson(route('inventory.parts.units', $part))
+            ->assertOk()
+            ->assertJsonPath('units.0.id', $unit->id)
+            ->assertJsonPath('units.0.conversion_quantity', 12);
+    }
+
     public function test_new_part_records_initial_stock_as_a_movement(): void
     {
         $category = Category::create(['name' => 'Filter']);
@@ -112,7 +161,7 @@ class InventoryTest extends TestCase
         ]);
     }
 
-    public function test_stock_out_cannot_reduce_stock_below_zero(): void
+    public function test_manual_stock_out_mutation_is_rejected(): void
     {
         $part = SparePart::create([
             'sku' => 'PAD-001',
@@ -129,14 +178,20 @@ class InventoryTest extends TestCase
             'quantity' => 3,
             'reference' => 'WO-001',
         ])->assertRedirect('/')
-            ->assertSessionHasErrors('quantity');
+            ->assertSessionHasErrors('type');
 
         $this->assertSame(2, $part->fresh()->stock);
         $this->assertSame(0, StockMovement::count());
     }
 
-    public function test_stock_in_and_stock_take_update_the_ledger(): void
+    public function test_stock_opname_movement_reconciles_fifo_layers_and_journals(): void
     {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->subDay()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => auth()->id(),
+        ]);
         $part = SparePart::create([
             'sku' => 'OIL-001',
             'name' => 'Oli mesin',
@@ -146,19 +201,26 @@ class InventoryTest extends TestCase
             'purchase_price' => 50000,
             'selling_price' => 65000,
         ]);
+        $initialLayer = app(FifoInventoryService::class)->receive($part->id, 'test', $part->id, 4, 20000000, now()->subDay());
 
-        $this->post("/parts/{$part->id}/movements", ['type' => 'masuk', 'quantity' => 6]);
-        $this->assertSame(10, $part->fresh()->stock);
-
-        $this->post("/parts/{$part->id}/movements", ['type' => 'opname', 'quantity' => 8]);
+        $this->post("/parts/{$part->id}/movements", ['type' => 'opname', 'quantity' => 8, 'unit_cost' => 60000])
+            ->assertRedirect('/');
         $this->assertSame(8, $part->fresh()->stock);
+        $this->assertSame(4, (int) $initialLayer->fresh()->quantity_remaining);
         $this->assertDatabaseHas('stock_movements', [
             'spare_part_id' => $part->id,
             'type' => 'opname',
-            'quantity' => 2,
-            'stock_before' => 10,
+            'quantity' => 4,
+            'stock_before' => 4,
             'stock_after' => 8,
         ]);
+
+        $this->post("/parts/{$part->id}/movements", ['type' => 'opname', 'quantity' => 5])
+            ->assertRedirect('/');
+        $this->assertSame(5, $part->fresh()->stock);
+        $this->assertSame(1, (int) $initialLayer->fresh()->quantity_remaining);
+        $this->assertSame(2, JournalEntry::where('source_type', 'stock_opname')->count());
+        $this->assertSame(5, (int) InventoryCostLayer::where('spare_part_id', $part->id)->sum('quantity_remaining'));
     }
 
     public function test_category_can_be_created_edited_and_deleted(): void

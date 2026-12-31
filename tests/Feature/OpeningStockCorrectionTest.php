@@ -313,6 +313,36 @@ class OpeningStockCorrectionTest extends TestCase
         $this->assertSame('3000.00', $entry->lines->firstWhere('account.code', '12000000')->credit);
     }
 
+    public function test_correction_form_uses_text_numeric_inputs_without_number_spinners(): void
+    {
+        $this->enableAccounting();
+
+        $this->get(route('accounting.opening-corrections.index'))
+            ->assertOk()
+            ->assertSee('id="koreksi-quantity" name="quantity" type="text" inputmode="numeric" pattern="[0-9]*"', false)
+            ->assertSee('id="koreksi-unit-cost" name="unit_cost" type="text" inputmode="decimal"', false)
+            ->assertSee("bindNumericInput(quantityInput, (value) => value.replace(/\\D/g, '')", false)
+            ->assertSee("value.replace(/[^\\d.,]/g, '')", false);
+    }
+
+    public function test_unit_cost_correction_rejects_more_than_two_decimal_places(): void
+    {
+        $this->enableAccounting();
+        $part = $this->part('COST-DECIMALS');
+        $batch = $this->postBatch($part, 5, 5000);
+
+        $this->post(route('accounting.opening-corrections.store'), [
+            'batch_id' => $batch->id,
+            'part_id' => $part->id,
+            'type' => 'harga_pokok',
+            'unit_cost' => '4000.001',
+            'reason' => 'Koreksi harga pokok',
+            'correction_date' => now()->toDateString(),
+        ])->assertSessionHasErrors('unit_cost');
+
+        $this->assertSame(0, OpeningStockCorrection::count());
+    }
+
     public function test_correction_rejects_part_not_in_selected_batch(): void
     {
         $this->enableAccounting();
