@@ -84,9 +84,9 @@ class FifoNoPendingRegressionTest extends TestCase
 
         $this->post(route('accounting.opening-stock-batches.store'), [
             'lines' => [['part_id' => $part->id, 'quantity' => 3, 'unit_cost' => 15000]],
-        ])->assertRedirect(route('accounting.setup'));
+        ])->assertRedirect(route('accounting.opening-stock'));
         $this->post(route('accounting.opening-stock-batches.process', OpeningStockBatch::firstOrFail()))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame('10000.00', $first->fresh()->items()->firstOrFail()->cost_total);

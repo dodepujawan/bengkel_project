@@ -45,7 +45,7 @@ class OpeningBalanceDraftTest extends TestCase
 
         $this->get(route('accounting.setup'))
             ->assertOk()
-            ->assertSee('>Saldo awal</a>', false)
+            ->assertSee('>Saldo awal kas</a>', false)
             ->assertSee('id="opening-balances-form"', false)
             ->assertSee('id="opening-save-draft"', false)
             ->assertSee('id="opening-start-accounting"', false)
@@ -82,6 +82,41 @@ class OpeningBalanceDraftTest extends TestCase
         $this->assertFalse(AccountingSetting::query()->exists());
         $this->assertFalse(JournalEntry::query()->exists());
         $this->assertFalse(JournalLine::query()->exists());
+    }
+
+    public function test_legacy_opening_journal_is_used_for_read_only_balance_summary(): void
+    {
+        $this->post(route('accounting.opening.store'), [
+            'start_date' => now()->toDateString(),
+            'cash' => 100000,
+            'bank' => 200000,
+            'receivables' => 300000,
+            'payables' => 400000,
+            'stock_costs' => [],
+        ])->assertRedirect(route('accounting.index'));
+
+        $this->get(route('accounting.setup'))
+            ->assertOk()
+            ->assertSee('Saldo awal yang sudah diproses')
+            ->assertSee('Rp 100.000,00')
+            ->assertSee('Rp 200.000,00')
+            ->assertSee('Rp 300.000,00')
+            ->assertSee('Rp 400.000,00');
+    }
+
+    public function test_missing_historical_opening_details_are_not_shown_as_zero(): void
+    {
+        AccountingSetting::query()->create([
+            'id' => 1,
+            'start_date' => now()->toDateString(),
+            'initialized_at' => now(),
+            'user_id' => $this->user->id,
+        ]);
+
+        $this->get(route('accounting.setup'))
+            ->assertOk()
+            ->assertSee('rincian saldo awal lama tidak tersedia')
+            ->assertDontSee('Rp 0,00');
     }
 
     public function test_invalid_draft_does_not_replace_existing_draft(): void
@@ -128,7 +163,12 @@ class OpeningBalanceDraftTest extends TestCase
 
         $this->get(route('accounting.setup'))
             ->assertOk()
-            ->assertDontSee('id="opening-balances-form"', false)
+            ->assertSee('id="opening-summary-title"', false)
+            ->assertSee('rincian saldo awal lama tidak tersedia')
+            ->assertSee('Buat jurnal penyesuaian')
+            ->assertDontSee('id="opening-balances-form"', false);
+        $this->get(route('accounting.opening-stock'))
+            ->assertOk()
             ->assertSee('id="opening-stock-batch-form"', false)
             ->assertSee('Pembukuan sudah aktif.')
             ->assertSee('id="stock-batch-process-'.$batch->id.'"', false);
@@ -160,14 +200,22 @@ class OpeningBalanceDraftTest extends TestCase
         ]);
 
         $this->post(route('accounting.opening.start'))
-            ->assertRedirect(route('accounting.setup'))
-            ->assertSessionHasNoErrors();
+            ->assertRedirect(route('accounting.opening-stock'))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Pembukuan berhasil dimulai. Draft batch stok siap diproses.');
 
         $this->get(route('accounting.setup'))
             ->assertOk()
+            ->assertSee('Saldo awal yang sudah diproses')
+            ->assertSee('Rp 100.000,00')
+            ->assertSee('Rp 200.000,00')
+            ->assertSee('Rp 300.000,00')
+            ->assertSee('Rp 400.000,00');
+
+        $this->get(route('accounting.opening-stock'))
+            ->assertOk()
             ->assertSee('Pembukuan sudah aktif.')
-            ->assertSee('id="stock-batch-process-'.$batch->id.'"', false)
-            ->assertSee('Pembukuan berhasil dimulai. Draft batch stok siap diproses.');
+            ->assertSee('id="stock-batch-process-'.$batch->id.'"', false);
 
         $this->assertTrue(AccountingSetting::query()->exists());
         $draft = OpeningBalanceDraft::firstOrFail();
@@ -200,7 +248,7 @@ class OpeningBalanceDraftTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->post(route('accounting.opening.start'))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->assertTrue(AccountingSetting::query()->exists());

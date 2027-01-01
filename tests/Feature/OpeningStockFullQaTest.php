@@ -103,14 +103,14 @@ class OpeningStockFullQaTest extends TestCase
         $batchOne = OpeningStockBatch::query()->orderBy('id')->firstOrFail();
         $batchTwo = OpeningStockBatch::query()->orderBy('id')->skip(1)->firstOrFail();
 
-        $this->get(route('accounting.setup', ['batch' => $batchOne->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $batchOne->id]))
             ->assertOk()
             ->assertSee('QA-PART-A')
             ->assertSee('value="4"', false);
 
         // 3. Mulai pembukuan: setting dan jurnal saldo umum sekali saja.
         $this->post(route('accounting.opening.start'))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->post(route('accounting.opening.start'))->assertSessionHasErrors('accounting');
@@ -142,10 +142,10 @@ class OpeningStockFullQaTest extends TestCase
 
         // 5. Proses kedua batch: nomor berbeda, satu jurnal per batch, layer per barang.
         $this->post(route('accounting.opening-stock-batches.process', $batchOne))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
         $this->post(route('accounting.opening-stock-batches.process', $batchTwo))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $batchOne->refresh();
@@ -191,7 +191,7 @@ class OpeningStockFullQaTest extends TestCase
         $this->assertSame($startDate, $startSetting->start_date->toDateString());
 
         // 6. Arsip posted hanya-baca dan tidak dapat diproses ulang.
-        $this->get(route('accounting.setup', ['batch' => $batchOne->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $batchOne->id]))
             ->assertOk()
             ->assertSee('Sudah diproses')
             ->assertSee($batchOne->transaction_number)

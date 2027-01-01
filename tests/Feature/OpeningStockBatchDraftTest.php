@@ -46,7 +46,7 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->post(route('accounting.opening-stock-batches.store'), [
             'notes' => 'Draft awal',
             'lines' => $lines,
-        ])->assertRedirect(route('accounting.setup'));
+        ])->assertRedirect(route('accounting.opening-stock'));
 
         $this->assertSame(1, OpeningStockBatch::count());
         $draft = OpeningStockBatch::firstOrFail();
@@ -54,9 +54,11 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertNull($draft->transaction_number);
         $this->assertCount(20, $draft->lines);
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('id="opening-stock-batch-form"', false)
+            ->assertSee('id="stock-add-line"', false)
+            ->assertSee('id="stock-catalog-dialog"', false)
             ->assertSee('id="stock-batch-save-draft"', false);
 
         $lines[0]['quantity'] = 2;
@@ -65,7 +67,7 @@ class OpeningStockBatchDraftTest extends TestCase
             'batch_id' => $draft->id,
             'notes' => 'Draft diperbarui',
             'lines' => $lines,
-        ])->assertRedirect(route('accounting.setup'));
+        ])->assertRedirect(route('accounting.opening-stock'));
 
         $this->assertSame(1, OpeningStockBatch::count());
         $this->assertSame('Draft diperbarui', $draft->fresh()->notes);
@@ -95,7 +97,7 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertDatabaseCount('journal_entries', 0);
 
         $this->delete(route('accounting.opening-stock-batches.destroy', $draft))
-            ->assertRedirect(route('accounting.setup'));
+            ->assertRedirect(route('accounting.opening-stock'));
 
         $this->assertDatabaseMissing('opening_stock_batches', ['id' => $draft->id]);
         $this->assertSame(3, $part->fresh()->stock);
@@ -188,7 +190,7 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertSame(1, OpeningStockBatch::count());
 
         $draft = OpeningStockBatch::firstOrFail();
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('NEW-DRAFT-SKU')
             ->assertSee('Barang baru draft')
@@ -234,8 +236,8 @@ class OpeningStockBatchDraftTest extends TestCase
             ]],
         ]);
 
-        $this->from(route('accounting.setup'))->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertRedirect(route('accounting.setup'))
+        $this->from(route('accounting.opening-stock'))->post(route('accounting.opening-stock-batches.process', $draft))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasErrors('lines');
 
         $this->assertSame('draft', $draft->fresh()->status);
@@ -260,12 +262,13 @@ class OpeningStockBatchDraftTest extends TestCase
 
         $draft = OpeningStockBatch::firstOrFail();
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('value="5"', false)
             ->assertSee('value="5500"', false)
             ->assertSee('id="stock-quantity-'.$part->id.'"', false)
             ->assertSee('id="stock-cost-'.$part->id.'"', false)
+            ->assertSee('Harga beli master: Rp 5.000,00')
             ->assertSee('data-part-id="'.$part->id.'"', false);
 
         $this->post(route('accounting.opening-stock-batches.store'), [
@@ -307,7 +310,7 @@ class OpeningStockBatchDraftTest extends TestCase
             ]],
         ]);
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('Kandidat 01')
             ->assertDontSee('Kandidat 25')
@@ -315,16 +318,19 @@ class OpeningStockBatchDraftTest extends TestCase
             ->assertSee('name="lines_payload"', false)
             ->assertDontSee('name="lines[0][part_id]"', false);
 
-        $this->getJson(route('accounting.opening-stock-batches.catalog', ['q' => 'SEARCH-PART']))
+        $firstPage = $this->getJson(route('accounting.opening-stock-batches.catalog', ['q' => 'SEARCH-PART']))
             ->assertOk()
             ->assertJsonCount(20, 'data')
-            ->assertJsonPath('current_page', 1)
-            ->assertJsonPath('last_page', 2);
+            ->assertJsonPath('has_more', true)
+            ->assertJsonPath('data.0.purchase_price', '5000.00');
 
-        $this->getJson(route('accounting.opening-stock-batches.catalog', ['q' => 'SEARCH-PART', 'page' => 2]))
+        $this->getJson(route('accounting.opening-stock-batches.catalog', [
+            'q' => 'SEARCH-PART',
+            'cursor' => $firstPage->json('next_cursor'),
+        ]))
             ->assertOk()
             ->assertJsonCount(5, 'data')
-            ->assertJsonPath('current_page', 2);
+            ->assertJsonPath('has_more', false);
 
         $this->assertSame($parts[0]->sku, $draft->fresh()->lines[0]['sku']);
         $this->assertSame(3, $draft->fresh()->lines[0]['quantity']);
@@ -365,7 +371,7 @@ class OpeningStockBatchDraftTest extends TestCase
             'category_id' => null,
         ]);
 
-        $this->get(route('accounting.setup'))
+        $this->get(route('accounting.opening-stock'))
             ->assertOk()
             ->assertSee('value="uncategorized">Belum dikategorikan / non kategori', false)
             ->assertSee('value="'.$engine->id.'">Mesin', false)
@@ -415,7 +421,7 @@ class OpeningStockBatchDraftTest extends TestCase
             'selling_price' => 8000,
         ]);
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('RESUME-NEW-SKU')
             ->assertSee('value="4"', false)
@@ -453,12 +459,12 @@ class OpeningStockBatchDraftTest extends TestCase
             'lines' => [['part_id' => null, 'sku' => 'KEEP-ME', 'name' => 'Tetap ada', 'unit' => 'pcs', 'quantity' => 1, 'unit_cost' => 5000]],
         ]);
 
-        $this->from(route('accounting.setup', ['batch' => $draft->id]))
+        $this->from(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->post(route('accounting.opening-stock-batches.store'), [
                 'batch_id' => $draft->id,
                 'lines_payload' => '{malformed',
             ])
-            ->assertRedirect(route('accounting.setup', ['batch' => $draft->id]))
+            ->assertRedirect(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertSessionHasErrors('lines');
 
         $this->assertSame('KEEP-ME', $draft->fresh()->lines[0]['sku']);
@@ -499,7 +505,7 @@ class OpeningStockBatchDraftTest extends TestCase
         ]);
 
         $this->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $draft->refresh();
@@ -528,14 +534,14 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertSame('30000.00', $entry->lines->firstWhere('account.code', '39000000')->credit);
         $this->assertCount(2, $entry->lines);
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('Melihat arsip batch #'.$draft->id)
             ->assertSee('POST-BATCH-1')
             ->assertSee('Sudah diproses')
             ->assertSee('Rp 30.000,00')
             ->assertSee('id="stock-batch-back"', false)
-            ->assertSee('Kembali ke Saldo Awal')
+            ->assertSee('Kembali ke daftar batch')
             ->assertDontSee('id="stock-batch-save-draft"', false)
             ->assertDontSee('data-remove-line', false)
             ->assertSee('>Lihat</a>', false);
@@ -572,7 +578,7 @@ class OpeningStockBatchDraftTest extends TestCase
 
         $this->assertDatabaseMissing('spare_parts', ['sku' => 'NEW-POST-BATCH']);
         $this->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $part = SparePart::where('sku', 'NEW-POST-BATCH')->firstOrFail();
@@ -589,7 +595,7 @@ class OpeningStockBatchDraftTest extends TestCase
             'status' => 'posted',
         ]);
 
-        $this->get(route('accounting.setup', ['batch' => $draft->id]))
+        $this->get(route('accounting.opening-stock', ['batch' => $draft->id]))
             ->assertOk()
             ->assertSee('NEW-POST-BATCH')
             ->assertSee('Barang baru diproses')
@@ -638,7 +644,7 @@ class OpeningStockBatchDraftTest extends TestCase
 
         foreach ($parts as $batch) {
             $this->post(route('accounting.opening-stock-batches.process', $batch))
-                ->assertRedirect(route('accounting.setup'))
+                ->assertRedirect(route('accounting.opening-stock'))
                 ->assertSessionHasNoErrors();
         }
 
@@ -675,7 +681,7 @@ class OpeningStockBatchDraftTest extends TestCase
 
         $part->update(['stock' => 4]);
         $this->post(route('accounting.opening-stock-batches.process', $draft))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
         $this->assertSame(7, $part->fresh()->stock);
         $this->assertTrue($part->fresh()->fifo_opening_confirmed);
@@ -686,5 +692,58 @@ class OpeningStockBatchDraftTest extends TestCase
             'value_remaining' => '15000.00',
         ]);
         $this->assertDatabaseCount('journal_entries', 1);
+    }
+
+    public function test_batch_history_is_paginated_separately_from_the_item_catalog(): void
+    {
+        foreach (range(1, 21) as $number) {
+            OpeningStockBatch::create([
+                'user_id' => $this->user->id,
+                'status' => 'draft',
+                'transaction_number' => 'BATCH-HISTORY-'.$number,
+                'lines' => [],
+            ]);
+        }
+
+        $this->get(route('accounting.opening-stock'))
+            ->assertOk()
+            ->assertSee('BATCH-HISTORY-21')
+            ->assertDontSee('BATCH-HISTORY-1</td>')
+            ->assertSee('page=2', false);
+
+        $this->get(route('accounting.opening-stock', ['page' => 2]))
+            ->assertOk()
+            ->assertSee('BATCH-HISTORY-1');
+    }
+
+    public function test_purchase_price_hint_is_hidden_when_master_price_is_zero(): void
+    {
+        $part = SparePart::create([
+            'sku' => 'NO-MASTER-PRICE',
+            'name' => 'Barang tanpa harga beli master',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 0,
+            'selling_price' => 0,
+        ]);
+        $batch = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'lines' => [[
+                'part_id' => $part->id,
+                'sku' => $part->sku,
+                'name' => $part->name,
+                'unit' => $part->unit,
+                'quantity' => 1,
+                'unit_cost' => null,
+                'system_stock_snapshot' => 0,
+                'fifo_opening_confirmed' => false,
+            ]],
+        ]);
+
+        $this->get(route('accounting.opening-stock', ['batch' => $batch->id]))
+            ->assertOk()
+            ->assertDontSee('Harga beli master: Rp 0,00');
     }
 }

@@ -43,7 +43,7 @@
         <section class="accounting-menu-group">
             <button class="accounting-menu-toggle" type="button" aria-expanded="{{ request()->routeIs('accounting.*') ? 'true' : 'false' }}" aria-controls="accounting-menu-akuntansi"><span>Akuntansi</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
             <div class="accounting-menu-submenu" id="accounting-menu-akuntansi" @unless (request()->routeIs('accounting.*')) hidden @endunless>
-                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.index', 'accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.index') }}">Master COA</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.index') ? 'active' : '' }}" href="{{ route('accounting.index') }}">Master COA</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.expenses') ? 'active' : '' }}" href="{{ route('accounting.expenses') }}">Biaya operasional</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.adjustments') ? 'active' : '' }}" href="{{ route('accounting.adjustments') }}">Jurnal penyesuaian</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.reports', 'accounting.profit-loss', 'accounting.balance-sheet', 'accounting.ledger', 'accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.reports') }}">Laporan keuangan</a>
@@ -51,8 +51,9 @@
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.balance-sheet') ? 'active' : '' }}" href="{{ route('accounting.balance-sheet') }}">Neraca</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.ledger') ? 'active' : '' }}" href="{{ route('accounting.ledger') }}">Buku besar</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.trial-balance') }}">Neraca saldo</a>
-                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal</a>
-                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal kas</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-stock') ? 'active' : '' }}" href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal barang</a>
             </div>
         </section>
         <section class="accounting-menu-group">

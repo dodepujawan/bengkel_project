@@ -67,7 +67,7 @@ class AccountingAndReturnsTest extends TestCase
     public function test_opening_balances_fifo_costing_and_financial_reports_balance(): void
     {
         $part = $this->makePart(stock: 2, price: 30000);
-        $this->get(route('accounting.setup'))->assertOk()->assertSee('Saldo awal pembukuan');
+        $this->get(route('accounting.setup'))->assertOk()->assertSee('Saldo awal kas dan saldo umum');
         $this->initializeAccounting([$part->id => 10000], cash: 100000);
 
         $supplier = Supplier::create(['name' => 'Supplier FIFO']);

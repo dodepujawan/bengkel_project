@@ -202,12 +202,75 @@ class AccountingController extends Controller
 
     public function setup(Request $request): View|RedirectResponse
     {
-        $stockBatches = OpeningStockBatch::query()
-            ->with('poster')
-            ->where('user_id', $request->user()->id)
-            ->latest()
-            ->get();
-        $stockBatches->each(function (OpeningStockBatch $batch): void {
+        if ($request->filled('batch')) {
+            return $this->openingSetupPage($request, true);
+        }
+
+        return $this->openingSetupPage($request, false);
+    }
+
+    public function openingStock(Request $request): View
+    {
+        return $this->openingSetupPage($request, true);
+    }
+
+    private function openingSetupPage(Request $request, bool $showStockPage): View
+    {
+        $openingDraft = OpeningBalanceDraft::query()->find(1);
+        $accountingSetting = AccountingSetting::query()->first();
+        $openingEntry = null;
+        $openingSummary = null;
+
+        if ($accountingSetting) {
+            if ($openingDraft?->status === 'posted') {
+                $openingSummary = [
+                    'cash' => (float) $openingDraft->cash,
+                    'bank' => (float) $openingDraft->bank,
+                    'receivables' => (float) $openingDraft->receivables,
+                    'payables' => (float) $openingDraft->payables,
+                ];
+            } else {
+                $openingEntry = JournalEntry::query()
+                    ->where('source_type', 'opening')
+                    ->where('source_id', 1)
+                    ->with('lines.account')
+                    ->first();
+
+                if ($openingEntry) {
+                    $openingSummary = ['cash' => 0.0, 'bank' => 0.0, 'receivables' => 0.0, 'payables' => 0.0];
+                    $accountFields = [
+                        '11000000' => ['cash', 'debit'],
+                        '11100000' => ['bank', 'debit'],
+                        '11200000' => ['receivables', 'debit'],
+                        '21000000' => ['payables', 'credit'],
+                    ];
+
+                    foreach ($openingEntry->lines as $line) {
+                        $account = $accountFields[$line->account?->code ?? ''] ?? null;
+                        if (! $account) {
+                            continue;
+                        }
+
+                        [$field, $normalSide] = $account;
+                        $openingSummary[$field] += $normalSide === 'debit'
+                            ? (float) $line->debit - (float) $line->credit
+                            : (float) $line->credit - (float) $line->debit;
+                    }
+                }
+            }
+        }
+
+        $stockBatches = collect();
+        if ($showStockPage) {
+            $stockBatches = OpeningStockBatch::query()
+                ->with('poster')
+                ->where('user_id', $request->user()->id)
+                ->latest('id')
+                ->simplePaginate(20)
+                ->withQueryString();
+        }
+        $batchRows = $showStockPage ? $stockBatches->getCollection() : collect();
+        $batchRows->each(function (OpeningStockBatch $batch): void {
             $totalCents = 0;
             $hasValue = false;
             foreach ((array) $batch->lines as $line) {
@@ -265,8 +328,9 @@ class AccountingController extends Controller
         });
         $selectedStockBatch = null;
         if ($request->filled('batch')) {
-            $selectedStockBatch = $stockBatches->firstWhere('id', (int) $request->query('batch'));
-            abort_unless($selectedStockBatch, 404);
+            $selectedStockBatch = OpeningStockBatch::query()
+                ->where('user_id', $request->user()->id)
+                ->findOrFail((int) $request->query('batch'));
             abort_unless(in_array($selectedStockBatch->status, ['draft', 'posted'], true), 404);
         }
 
@@ -283,21 +347,28 @@ class AccountingController extends Controller
             ? collect()
             : SparePart::query()
                 ->whereIn('id', $draftPartIds)
-                ->get(['id', 'sku', 'name', 'unit', 'stock', 'fifo_opening_confirmed'])
+                ->get(['id', 'sku', 'name', 'unit', 'stock', 'purchase_price', 'fifo_opening_confirmed'])
                 ->keyBy('id');
 
-        $accountingEnabled = AccountingSetting::query()->exists();
+        $accountingEnabled = (bool) $accountingSetting;
+        $startDate = $openingDraft?->start_date ?? $accountingSetting?->start_date;
+        if (is_string($startDate)) {
+            $startDate = \Illuminate\Support\Carbon::parse($startDate);
+        }
 
         return view('accounting.setup', [
-            'openingDraft' => OpeningBalanceDraft::query()->find(1),
+            'openingDraft' => $openingDraft,
+            'openingSummary' => $openingSummary,
+            'openingSummaryAvailable' => $openingSummary !== null,
             'stockBatches' => $stockBatches,
             'selectedStockBatch' => $selectedStockBatch,
             'readOnlyStockBatch' => $readOnlyStockBatch,
             'draftLines' => $draftLines,
             'draftParts' => $draftParts,
-            'stockCategories' => Category::query()->orderBy('name')->get(['id', 'name']),
+            'stockCategories' => $showStockPage ? Category::query()->orderBy('name')->get(['id', 'name']) : collect(),
             'accountingEnabled' => $accountingEnabled,
-            'startDate' => $openingDraft?->start_date ?? AccountingSetting::query()->value('start_date'),
+            'startDate' => $startDate,
+            'showStockPage' => $showStockPage,
         ]);
     }
 
@@ -324,7 +395,7 @@ class AccountingController extends Controller
                 ->orWhere('name', 'like', "%{$term}%")))
             ->orderBy('name')
             ->orderBy('id')
-            ->paginate(20);
+            ->cursorPaginate(20);
 
         return response()->json([
             'data' => $parts->getCollection()->map(fn (SparePart $part) => [
@@ -333,11 +404,12 @@ class AccountingController extends Controller
                 'name' => $part->name,
                 'unit' => $part->unit,
                 'stock' => $part->stock,
+                'purchase_price' => $part->purchase_price,
                 'fifo_opening_confirmed' => (bool) $part->fifo_opening_confirmed,
                 'category' => $part->category?->name,
             ])->values(),
-            'current_page' => $parts->currentPage(),
-            'last_page' => $parts->lastPage(),
+            'has_more' => $parts->hasMorePages(),
+            'next_cursor' => $parts->nextCursor()?->encode(),
         ]);
     }
 
@@ -957,7 +1029,7 @@ class AccountingController extends Controller
             }
         });
 
-        return redirect()->route('accounting.setup')->with('success', 'Draft batch stok berhasil disimpan.');
+        return redirect()->route('accounting.opening-stock')->with('success', 'Draft batch stok berhasil disimpan.');
     }
 
     public function destroyOpeningStockBatch(Request $request, OpeningStockBatch $batch): RedirectResponse
@@ -971,7 +1043,7 @@ class AccountingController extends Controller
                 ->delete();
         });
 
-        return redirect()->route('accounting.setup')->with('success', 'Draft batch stok berhasil dihapus.');
+        return redirect()->route('accounting.opening-stock')->with('success', 'Draft batch stok berhasil dihapus.');
     }
 
     public function startOpeningAccounting(Request $request): RedirectResponse
@@ -1071,7 +1143,7 @@ class AccountingController extends Controller
             ]);
         });
 
-        return redirect()->route('accounting.setup')->with('success', 'Pembukuan berhasil dimulai. Draft batch stok siap diproses.');
+        return redirect()->route('accounting.opening-stock')->with('success', 'Pembukuan berhasil dimulai. Draft batch stok siap diproses.');
     }
 
     public function processOpeningStockBatch(Request $request, OpeningStockBatch $batch): RedirectResponse
@@ -1295,14 +1367,14 @@ class AccountingController extends Controller
             ]);
         });
 
-        return redirect()->route('accounting.setup')->with('success', 'Batch stok berhasil diproses dan menjadi arsip.');
+        return redirect()->route('accounting.opening-stock')->with('success', 'Batch stok berhasil diproses dan menjadi arsip.');
     }
 
     public function unpostOpeningStockBatch(Request $request, OpeningStockBatch $batch): RedirectResponse
     {
         app(OpeningStockCorrectionService::class)->unpostBatch($batch, (int) $request->user()->id);
 
-        return redirect()->route('accounting.setup')->with('success', 'Posting batch dibatalkan. Batch kembali menjadi draft dan dapat diperbaiki atau dihapus.');
+        return redirect()->route('accounting.opening-stock')->with('success', 'Posting batch dibatalkan. Batch kembali menjadi draft dan dapat diperbaiki atau dihapus.');
     }
 
     public function openingCorrections(Request $request): View

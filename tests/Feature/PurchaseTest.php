@@ -492,4 +492,78 @@ class PurchaseTest extends TestCase
             Carbon::setTestNow();
         }
     }
+
+    public function test_purchase_page_does_not_embed_all_parts_and_edit_draft_keeps_selected_parts(): void
+    {
+        $supplier = Supplier::create(['name' => 'Supplier Katalog']);
+        $selectedPart = SparePart::create([
+            'sku' => 'PURCHASE-SELECTED',
+            'name' => 'Barang pilihan draft',
+            'unit' => 'pcs',
+            'stock' => 2,
+            'purchase_price' => 12000,
+            'selling_price' => 18000,
+        ]);
+        SparePart::create([
+            'sku' => 'PURCHASE-NOT-LOADED',
+            'name' => 'Barang lain tidak dimuat',
+            'unit' => 'pcs',
+            'stock' => 1,
+            'purchase_price' => 15000,
+            'selling_price' => 20000,
+        ]);
+
+        $this->get(route('purchases.create'))
+            ->assertOk()
+            ->assertSee('partSearchMore')
+            ->assertDontSee('PURCHASE-SELECTED')
+            ->assertDontSee('PURCHASE-NOT-LOADED');
+
+        $this->postJson(route('purchases.drafts.store'), [
+            'supplier_id' => $supplier->id,
+            'items' => [['spare_part_id' => $selectedPart->id, 'quantity' => 1, 'unit_cost' => 12000, 'discount_percent' => 0]],
+        ])->assertOk();
+
+        $purchase = Purchase::query()->firstOrFail();
+        $this->get(route('purchases.edit', $purchase))
+            ->assertOk()
+            ->assertSee('PURCHASE-SELECTED')
+            ->assertDontSee('PURCHASE-NOT-LOADED');
+    }
+
+    public function test_purchase_catalog_returns_twenty_items_per_cursor_page_and_supports_exact_sku(): void
+    {
+        foreach (range(1, 25) as $number) {
+            SparePart::create([
+                'sku' => 'PURCHASE-CATALOG-'.str_pad((string) $number, 2, '0', STR_PAD_LEFT),
+                'name' => 'Barang katalog pembelian '.$number,
+                'unit' => 'pcs',
+                'stock' => $number,
+                'purchase_price' => 1000 + $number,
+                'selling_price' => 2000 + $number,
+            ]);
+        }
+
+        $this->getJson(route('purchases.catalog.search', ['q' => 'x']))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $firstPage = $this->getJson(route('purchases.catalog.search', ['q' => 'PURCHASE-CATALOG']))
+            ->assertOk()
+            ->assertJsonCount(20, 'data')
+            ->assertJsonPath('has_more', true);
+
+        $this->getJson(route('purchases.catalog.search', [
+            'q' => 'PURCHASE-CATALOG',
+            'cursor' => $firstPage->json('next_cursor'),
+        ]))
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('has_more', false);
+
+        $this->getJson(route('purchases.catalog.search', ['q' => 'PURCHASE-CATALOG-25']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.sku', 'PURCHASE-CATALOG-25');
+    }
 }

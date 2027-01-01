@@ -22,6 +22,7 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::get('/accounting', [AccountingController::class, 'index'])->name('accounting.index');
     Route::get('/accounting/setup', [AccountingController::class, 'setup'])->name('accounting.setup');
+    Route::get('/accounting/opening-stock', [AccountingController::class, 'openingStock'])->name('accounting.opening-stock');
     Route::post('/accounting/opening', [AccountingController::class, 'storeOpeningBalances'])->name('accounting.opening.store');
     Route::post('/accounting/opening/draft', [AccountingController::class, 'storeOpeningBalanceDraft'])->name('accounting.opening-draft.store');
     Route::get('/accounting/opening-stock-batches/catalog', [AccountingController::class, 'searchOpeningStockParts'])->name('accounting.opening-stock-batches.catalog');
@@ -92,6 +93,7 @@ Route::middleware('auth')->group(function () {
     Route::put('/debts/{receipt}', [PayableController::class, 'update'])->name('debts.receipts.update');
     Route::delete('/debts/{receipt}', [PayableController::class, 'destroy'])->name('debts.receipts.destroy');
     Route::post('/debts/{purchase}/payments', [PurchaseController::class, 'storePayment'])->name('debts.payments.store');
+    Route::get('/purchases/catalog/search', [PurchaseController::class, 'searchCatalog'])->name('purchases.catalog.search');
     Route::get('/purchases/create', [PurchaseController::class, 'create'])->name('purchases.create');
     Route::post('/purchases/drafts', [PurchaseController::class, 'storeDraft'])->name('purchases.drafts.store');
     Route::put('/purchases/drafts/{purchase}', [PurchaseController::class, 'updateDraft'])->name('purchases.drafts.update');

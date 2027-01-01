@@ -67,7 +67,7 @@ class OpeningStockCorrectionTest extends TestCase
             ]],
         ]);
         $this->post(route('accounting.opening-stock-batches.process', $batch))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         return $batch->fresh();
@@ -114,12 +114,12 @@ class OpeningStockCorrectionTest extends TestCase
         $part = $this->part('UNPOST-1');
         $batch = $this->postBatch($part, 6, 5000);
 
-        $this->get(route('accounting.setup'))->assertSee('Batalkan posting');
+        $this->get(route('accounting.opening-stock'))->assertSee('Batalkan posting');
         $this->assertSame(6, $part->fresh()->stock);
         $this->assertTrue($part->fresh()->fifo_opening_confirmed);
 
         $this->post(route('accounting.opening-stock-batches.unpost', $batch))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame('draft', $batch->fresh()->status);
@@ -148,11 +148,11 @@ class OpeningStockCorrectionTest extends TestCase
                 'fifo_opening_confirmed' => false,
             ]],
         ]);
-        $this->post(route('accounting.opening-stock-batches.process', $batch))->assertRedirect(route('accounting.setup'));
+        $this->post(route('accounting.opening-stock-batches.process', $batch))->assertRedirect(route('accounting.opening-stock'));
         $part = SparePart::where('sku', 'UNPOST-NEW')->firstOrFail();
         $this->assertSame(3, $part->stock);
 
-        $this->post(route('accounting.opening-stock-batches.unpost', $batch))->assertRedirect(route('accounting.setup'));
+        $this->post(route('accounting.opening-stock-batches.unpost', $batch))->assertRedirect(route('accounting.opening-stock'));
 
         $this->assertDatabaseMissing('spare_parts', ['sku' => 'UNPOST-NEW']);
         $this->assertSame('draft', $batch->fresh()->status);

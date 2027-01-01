@@ -62,10 +62,10 @@ class OpeningAfterPurchaseTest extends TestCase
 
         $this->post(route('accounting.opening-stock-batches.store'), [
             'lines' => [['part_id' => $part->id, 'quantity' => 5, 'unit_cost' => 20000]],
-        ])->assertRedirect(route('accounting.setup'));
+        ])->assertRedirect(route('accounting.opening-stock'));
         $batch = OpeningStockBatch::firstOrFail();
         $this->post(route('accounting.opening-stock-batches.process', $batch))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(15, $part->fresh()->stock);
@@ -99,11 +99,11 @@ class OpeningAfterPurchaseTest extends TestCase
         ]);
         $this->post(route('accounting.opening-stock-batches.store'), [
             'lines' => [['part_id' => $part->id, 'quantity' => 0, 'unit_cost' => 0]],
-        ])->assertRedirect(route('accounting.setup'));
+        ])->assertRedirect(route('accounting.opening-stock'));
         $batch = OpeningStockBatch::firstOrFail();
 
         $this->post(route('accounting.opening-stock-batches.process', $batch))
-            ->assertRedirect(route('accounting.setup'))
+            ->assertRedirect(route('accounting.opening-stock'))
             ->assertSessionHasNoErrors();
 
         $this->assertTrue($part->fresh()->fifo_opening_confirmed);
@@ -130,9 +130,9 @@ class OpeningAfterPurchaseTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.fifo_opening_confirmed', true);
 
-        $this->get(route('accounting.setup'))
+        $this->get(route('accounting.opening-stock'))
             ->assertOk()
-            ->assertSee('Isi hanya stok lama yang belum tercatat. Barang yang datang lewat Pembelian JANGAN diisi di sini.')
+            ->assertSee('Isi stok lama yang belum tercatat. Barang yang datang lewat Pembelian jangan dimasukkan di sini.')
             ->assertSee('STOK LAMA (SEBELUM '.now()->format('d/m/Y').')');
     }
 }

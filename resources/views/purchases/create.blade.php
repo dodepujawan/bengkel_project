@@ -29,7 +29,7 @@
     @unless ($accountingEnabled)<div class="notice error" role="status">Atur saldo awal dan biaya FIFO persediaan sebelum posting transaksi. <a href="{{ route('accounting.setup') }}">Siapkan sekarang</a>.</div>@endunless
     <div class="draft-banner">Nomor pembelian: <strong id="purchaseNumber">{{ $purchase?->number ?? 'Dibuat saat Draft disimpan' }}</strong> · <span>{{ $purchase ? 'Draft' : 'Belum disimpan' }}</span></div>
     <div class="notice error" id="draftError" role="alert" hidden></div>
-    <form id="purchaseForm" method="POST" action="{{ $purchase ? route('purchases.drafts.update', $purchase) : route('purchases.drafts.store') }}" data-store-url="{{ route('purchases.drafts.store') }}" data-draft-base="{{ url('/purchases/drafts') }}" data-draft-id="{{ $purchase?->id ?? '' }}">
+    <form id="purchaseForm" method="POST" action="{{ $purchase ? route('purchases.drafts.update', $purchase) : route('purchases.drafts.store') }}" data-store-url="{{ route('purchases.drafts.store') }}" data-catalog-url="{{ route('purchases.catalog.search') }}" data-draft-base="{{ url('/purchases/drafts') }}" data-draft-id="{{ $purchase?->id ?? '' }}">
         @csrf @if ($purchase) @method('PUT') @endif
         <div class="layout">
             <div>
@@ -57,7 +57,7 @@
 </main>
 <dialog class="search-dialog" id="partSearchDialog">
     <div class="panel-head"><div class="panel-title">Cari barang</div><button class="icon-btn" id="closePartSearch" type="button" aria-label="Tutup">×</button></div>
-    <div class="panel-body"><div class="form-field"><label for="partSearchInput">Kode barang / nama</label><input id="partSearchInput" type="search" autocomplete="off" placeholder="Ketik SKU atau nama barang"></div><div class="search-results" id="partSearchResults" role="listbox"></div></div>
+    <div class="panel-body"><div class="form-field"><label for="partSearchInput">Kode barang / nama</label><input id="partSearchInput" type="search" autocomplete="off" placeholder="Ketik minimal 2 karakter SKU atau nama"></div><div id="partSearchStatus" class="search-empty" role="status">Ketik minimal 2 karakter untuk mencari barang.</div><div class="search-results" id="partSearchResults" role="listbox"></div><button class="btn" id="partSearchMore" type="button" hidden>Muat 20 hasil lagi</button></div>
 </dialog>
 <dialog class="payment-dialog" id="paymentDialog"><form id="paymentForm">
     <div class="panel-head"><div class="panel-title">Posting pembelian</div><button class="icon-btn" id="closePayment" type="button" aria-label="Tutup">×</button></div>
@@ -82,6 +82,7 @@
 
     const form = document.getElementById('purchaseForm');
     const linesBody = document.getElementById('purchaseLines');
+    // This contains only items already selected in an edited draft, not the full catalog.
     const parts = @json($parts);
     const lines = @json($initialItems);
     const money = (value) => new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(value);
@@ -109,22 +110,23 @@
     const partSearchDialog = document.getElementById('partSearchDialog');
     const partSearchInput = document.getElementById('partSearchInput');
     const partSearchResults = document.getElementById('partSearchResults');
+    const partSearchStatus = document.getElementById('partSearchStatus');
+    const partSearchMore = document.getElementById('partSearchMore');
+    const catalogUrl = form.dataset.catalogUrl;
     const paymentMethod = document.getElementById('paymentMethod');
     const amountPaid = document.getElementById('amountPaid');
     const paymentError = document.getElementById('paymentError');
     let draftId = form.dataset.draftId || '';
     let saving = false;
     let activeLineIndex = null;
+    let requestController;
+    let nextCatalogCursor = null;
+    let catalogSearchTimer;
 
-    function renderPartSearchResults() {
-        const query = partSearchInput.value.trim().toLocaleLowerCase();
-        const matches = parts.filter((part) => `${part.sku} ${part.name}`.toLocaleLowerCase().includes(query));
-        partSearchResults.replaceChildren();
+    function renderPartSearchResults(matches, append = false) {
+        if (!append) partSearchResults.replaceChildren();
         if (matches.length === 0) {
-            const empty = document.createElement('div');
-            empty.className = 'search-empty';
-            empty.textContent = 'Barang tidak ditemukan.';
-            partSearchResults.append(empty);
+            if (!append) partSearchStatus.textContent = 'Barang tidak ditemukan.';
             return;
         }
         matches.forEach((part) => {
@@ -145,17 +147,59 @@
         });
     }
 
+    async function searchPartCatalog(cursor = null, append = false) {
+        requestController?.abort();
+        const controller = new AbortController();
+        requestController = controller;
+        const query = partSearchInput.value.trim();
+        if (query.length < 2) {
+            if (!append) partSearchResults.replaceChildren();
+            nextCatalogCursor = null;
+            partSearchMore.hidden = true;
+            partSearchStatus.textContent = 'Ketik minimal 2 karakter untuk mencari barang.';
+            return;
+        }
+
+        const params = new URLSearchParams({ q: query });
+        if (cursor) params.set('cursor', cursor);
+        partSearchStatus.textContent = 'Mencari barang...';
+        partSearchMore.hidden = true;
+        try {
+            const response = await fetch(`${catalogUrl}?${params}`, {
+                headers: { Accept: 'application/json' },
+                signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Pencarian barang gagal. Coba ulangi.');
+            const data = await response.json();
+            if (controller.signal.aborted || partSearchInput.value.trim() !== query) return;
+            renderPartSearchResults(data.data, append);
+            nextCatalogCursor = data.next_cursor;
+            partSearchMore.hidden = !data.has_more;
+            partSearchStatus.textContent = data.data.length
+                ? `${data.data.length} barang ditampilkan${data.has_more ? '. Muat lagi untuk hasil berikutnya.' : '.'}`
+                : (append ? 'Tidak ada hasil tambahan.' : 'Barang tidak ditemukan.');
+        } catch (error) {
+            if (error.name === 'AbortError') return;
+            if (!append) partSearchResults.replaceChildren();
+            partSearchMore.hidden = true;
+            partSearchStatus.textContent = 'Katalog gagal dimuat. Coba cari kembali.';
+        }
+    }
+
     function openPartSearch(index) {
         activeLineIndex = index;
         partSearchInput.value = '';
-        renderPartSearchResults();
         partSearchDialog.showModal();
+        searchPartCatalog();
         partSearchInput.focus();
     }
 
     function selectPart(part) {
         const line = lines[activeLineIndex];
         if (!line) return;
+        const cachedIndex = parts.findIndex((item) => Number(item.id) === Number(part.id));
+        if (cachedIndex < 0) parts.push(part);
+        else parts[cachedIndex] = part;
         line.spare_part_id = Number(part.id);
         line.unit_cost = Number(part.purchase_price) || 0;
         const selectedIndex = activeLineIndex;
@@ -287,12 +331,22 @@
         renderLines();
     });
 
-    document.getElementById('partSearchInput').addEventListener('input', renderPartSearchResults);
+    partSearchInput.addEventListener('input', () => {
+        clearTimeout(catalogSearchTimer);
+        catalogSearchTimer = setTimeout(() => searchPartCatalog(), 250);
+    });
+    partSearchMore.addEventListener('click', () => {
+        if (nextCatalogCursor) searchPartCatalog(nextCatalogCursor, true);
+    });
     document.getElementById('closePartSearch').addEventListener('click', () => partSearchDialog.close());
     partSearchInput.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter') return;
         event.preventDefault();
         partSearchResults.querySelector('.search-result')?.click();
+    });
+    partSearchDialog.addEventListener('close', () => {
+        clearTimeout(catalogSearchTimer);
+        requestController?.abort();
     });
 
     linesBody.addEventListener('keydown', async (event) => {

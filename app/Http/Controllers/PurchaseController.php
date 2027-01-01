@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Services\AccountingService;
 use App\Services\FifoInventoryService;
 use App\Services\PurchaseCorrectionService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ class PurchaseController extends Controller
         return view('purchases.create', [
             'purchase' => null,
             'suppliers' => Supplier::query()->orderBy('name')->get(),
-            'parts' => SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'stock', 'purchase_price']),
+            'parts' => collect(),
             'initialItems' => [['spare_part_id' => '', 'quantity' => 1, 'unit_cost' => 0]],
             'accountingEnabled' => AccountingSetting::query()->exists(),
         ]);
@@ -47,10 +48,18 @@ class PurchaseController extends Controller
             return redirect()->route('purchases.show', $purchase);
         }
 
+        $purchase->load('items');
+        $partIds = $purchase->items->pluck('spare_part_id')->filter()->unique()->values();
+        $parts = $partIds->isEmpty()
+            ? collect()
+            : SparePart::query()
+                ->whereIn('id', $partIds)
+                ->get(['id', 'sku', 'name', 'unit', 'stock', 'purchase_price']);
+
         return view('purchases.create', [
-            'purchase' => $purchase->load('items'),
+            'purchase' => $purchase,
             'suppliers' => Supplier::query()->orderBy('name')->get(),
-            'parts' => SparePart::query()->orderBy('name')->get(['id', 'sku', 'name', 'unit', 'stock', 'purchase_price']),
+            'parts' => $parts,
             'initialItems' => $purchase->items->map(fn ($item) => [
                 'spare_part_id' => $item->spare_part_id,
                 'quantity' => $item->quantity,
@@ -58,6 +67,37 @@ class PurchaseController extends Controller
                 'discount_percent' => (float) $item->discount_percent,
             ])->all(),
             'accountingEnabled' => AccountingSetting::query()->exists(),
+        ]);
+    }
+
+    public function searchCatalog(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q'));
+        $columns = ['id', 'sku', 'name', 'unit', 'stock', 'purchase_price'];
+
+        if (mb_strlen($term) < 2) {
+            return response()->json(['data' => [], 'has_more' => false, 'next_cursor' => null]);
+        }
+
+        $exactPart = SparePart::query()->where('sku', $term)->first($columns);
+        if ($exactPart) {
+            return response()->json(['data' => [$exactPart], 'has_more' => false, 'next_cursor' => null]);
+        }
+
+        $parts = SparePart::query()
+            ->select($columns)
+            ->where(function (Builder $query) use ($term): void {
+                $query->where('sku', 'like', "%{$term}%")
+                    ->orWhere('name', 'like', "%{$term}%");
+            })
+            ->orderBy('name')
+            ->orderBy('id')
+            ->cursorPaginate(20);
+
+        return response()->json([
+            'data' => $parts->items(),
+            'has_more' => $parts->hasMorePages(),
+            'next_cursor' => $parts->nextCursor()?->encode(),
         ]);
     }
 
