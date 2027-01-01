@@ -28,12 +28,18 @@ class AccountingAndReturnsTest extends TestCase
         $this->get(route('inventory.index'))
             ->assertOk()
             ->assertSee('Master COA')
+            ->assertSee('Saldo awal kas')
+            ->assertSee('Saldo awal barang')
+            ->assertSee('Koreksi saldo awal barang')
             ->assertSee('Laporan keuangan')
             ->assertSee(route('accounting.reports'));
 
         $this->get(route('accounting.index'))
             ->assertOk()
             ->assertSee('Master COA')
+            ->assertSee('Saldo awal kas')
+            ->assertSee('Saldo awal barang')
+            ->assertSee('Koreksi saldo awal barang')
             ->assertSee('Laporan keuangan')
             ->assertSee(route('accounting.reports'));
     }

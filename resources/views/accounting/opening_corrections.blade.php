@@ -15,12 +15,12 @@
     @include('partials.accounting-sidebar')
     <main class="wrap accounting-content">
     <h1>Koreksi Saldo Awal</h1>
-    <p class="help">Halaman ini untuk memperbaiki batch stok awal yang <strong>sudah diproses dan sudah dipakai transaksi</strong>. Sesuai standar akuntansi, koreksi <strong>tidak pernah mengubah atau menghapus</strong> batch, jurnal, alokasi, maupun layer FIFO lama — selalu membuat <strong>baris baru</strong> (mutasi stok, layer FIFO baru, dan jurnal penyesuaian baru). Untuk batch yang belum dipakai transaksi, gunakan tombol <strong>Batalkan posting</strong> di <a href="{{ route('accounting.setup') }}">Saldo Awal</a>.</p>
+    <p class="help">Halaman ini untuk memperbaiki batch stok awal yang <strong>sudah diproses dan sudah dipakai transaksi</strong>. Sesuai standar akuntansi, koreksi <strong>tidak pernah mengubah atau menghapus</strong> batch, jurnal, alokasi, maupun layer FIFO lama — selalu membuat <strong>baris baru</strong> (mutasi stok, layer FIFO baru, dan jurnal penyesuaian baru). Untuk batch yang belum dipakai transaksi, gunakan tombol <strong>Batalkan posting</strong> di <a href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>.</p>
     @if (session('success'))<div class="error" style="background:#edf8f1;color:#176d52">{{ session('success') }}</div>@endif
     @if ($errors->any())<div class="error" role="alert">{{ $errors->first() }}</div>@endif
 
     @if (! $startDate)
-        <div class="error">Pembukuan belum aktif. Atur saldo awal terlebih dahulu di <a href="{{ route('accounting.setup') }}">Saldo Awal</a>.</div>
+        <div class="error">Pembukuan belum aktif. Atur saldo awal terlebih dahulu di <a href="{{ route('accounting.setup') }}">Saldo awal kas</a>.</div>
     @else
     <section class="panel">
         <h2>Buat koreksi baru</h2>

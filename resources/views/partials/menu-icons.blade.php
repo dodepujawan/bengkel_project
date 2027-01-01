@@ -25,6 +25,8 @@
     .sidebar-menus .nav-icon-ledger{background:#334155;color:#e2e8f0}
     .sidebar-menus .nav-icon-trial{background:#0369a1;color:#e0f2fe}
     .sidebar-menus .nav-icon-opening{background:#854d0e;color:#fef3c7}
+    .sidebar-menus .nav-icon-opening-cash{background:#0e7490;color:#cffafe}
+    .sidebar-menus .nav-icon-opening-stock{background:#854d0e;color:#fef3c7}
     .sidebar-menus .nav-icon-correction{background:#c2410c;color:#ffedd5}
     .sidebar-mobile-trigger{display:none}
     .sidebar-mobile-close{display:none}
@@ -125,6 +127,8 @@
             ledger: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4Z"/><path d="M7 4v16m4-12h5m-5 4h5"/></g>',
             trial: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v17H5zM9 8h6m-6 4h6m-6 4h6"/><path d="m7 8 1 1 2-2m-3 6 1 1 2-2"/></g>',
             opening: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4zM3 8l2-4h14l2 4"/><path d="M12 15V9m-3 3 3-3 3 3"/></g>',
+            'opening-cash': '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18M5 10v9m4-9v9m6-9v9m4-9v9M3 20h18M12 3 3 8h18l-9-5Z"/><path d="M12 12v4m-2-2h4"/></g>',
+            'opening-stock': '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5M12 13v8"/></g>',
             correction: '<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2"/></g>',
             history: '<path d="M12 3a9 9 0 1 1-8.5 12h3A6 6 0 1 0 7 9L10 12H2V4l2.8 2.8A8.9 8.9 0 0 1 12 3Zm-1 4h2v5l3 2-1 1.7-4-2.7V7Z"/>',
             opname: '<path d="M9 3h6a1 1 0 0 1 1 1v1h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2V4a1 1 0 0 1 1-1Zm-1 8 2.2 2.2L14 9.5l1.2 1.2-4.2 4.3L6.8 12 8 11Z"/>',
@@ -139,6 +143,8 @@
             if (label.includes('biaya operasional')) return 'expense';
             if (label.includes('jurnal penyesuaian')) return 'journal';
             if (label.includes('koreksi saldo awal')) return 'correction';
+            if (label.includes('saldo awal kas')) return 'opening-cash';
+            if (label.includes('saldo awal barang')) return 'opening-stock';
             if (label.includes('saldo awal')) return 'opening';
             if (label.includes('neraca saldo')) return 'trial';
             if (label.includes('neraca')) return 'balance';
