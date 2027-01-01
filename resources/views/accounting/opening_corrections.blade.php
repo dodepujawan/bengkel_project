@@ -59,11 +59,13 @@
                 <div class="field">
                     <label for="koreksi-quantity">Jumlah unit (untuk koreksi qty)</label>
                     <input id="koreksi-quantity" name="quantity" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10" autocomplete="off" value="{{ old('quantity') }}">
+                    <small id="koreksi-quantity-context" class="small-help">Jumlah yang dikoreksi, bukan jumlah stok akhir.</small>
                     @error('quantity')<small class="validation-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
                     <label for="koreksi-unit-cost">Harga pokok per unit baru (untuk koreksi harga pokok)</label>
                     <input id="koreksi-unit-cost" name="unit_cost" type="text" inputmode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" maxlength="15" autocomplete="off" value="{{ old('unit_cost') }}">
+                    <small id="koreksi-unit-cost-context" class="small-help">Masukkan harga pengganti per unit.</small>
                     @error('unit_cost')<small class="validation-error">{{ $message }}</small>@enderror
                 </div>
                 <div class="field">
@@ -161,6 +163,8 @@
         const money = (value) => 'Rp ' + Number(value || 0).toLocaleString('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2});
         const quantityInput = document.getElementById('koreksi-quantity');
         const unitCostInput = document.getElementById('koreksi-unit-cost');
+        const quantityContext = document.getElementById('koreksi-quantity-context');
+        const unitCostContext = document.getElementById('koreksi-unit-cost-context');
 
         function bindNumericInput(input, normalize) {
             if (!input) return;
@@ -193,18 +197,23 @@
             if (!line) {
                 currentInfo.hidden = true;
                 currentInfo.innerHTML = '';
+                quantityInput.placeholder = '';
+                unitCostInput.placeholder = '';
+                quantityContext.textContent = 'Jumlah yang dikoreksi, bukan jumlah stok akhir.';
+                unitCostContext.textContent = 'Masukkan harga pengganti per unit.';
                 return;
             }
             const remaining = remainingByPart[partId];
-            const rows = [
-                'Stok awal tercatat di batch: <strong>' + line.quantity + ' unit</strong>',
-                'Harga pokok awal di batch: <strong>' + money(line.unit_cost) + ' / unit</strong>',
-            ];
+            quantityInput.placeholder = `Stok awal ${line.quantity} unit`;
+            unitCostInput.placeholder = money(line.unit_cost);
+            quantityContext.innerHTML = 'Stok awal tercatat di batch: <strong>' + line.quantity + ' unit</strong>. Isi jumlah yang ditambah atau dikurangi, bukan stok akhir.';
+            unitCostContext.innerHTML = 'Harga pokok awal di batch: <strong>' + money(line.unit_cost) + ' / unit</strong>. Isi harga pengganti per unit.';
+            const rows = [];
             if (remaining) {
                 rows.push('Sisa layer batch belum terpakai: <strong>' + remaining.remaining + ' unit</strong> (' + money(remaining.value_remaining) + ')');
             }
             currentInfo.innerHTML = rows.join('<br>');
-            currentInfo.hidden = false;
+            currentInfo.hidden = rows.length === 0;
         }
 
         function applyBatchSelection(id, label) {

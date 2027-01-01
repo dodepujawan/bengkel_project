@@ -5,6 +5,11 @@
 </style>
 <aside class="sidebar" id="appSidebar">
     <a class="brand" style="padding-left:3.5px;padding-right:3.5px" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '100%'])</a>
+    @php
+        $openingStockNavigation = request()->routeIs('accounting.opening-stock', 'accounting.opening-corrections.*');
+        $transactionNavigation = request()->routeIs('purchases.*', 'debts.*', 'receivables.*', 'sales.*', 'returns.sales.*', 'returns.purchases.*', 'inventory.opname') || $openingStockNavigation;
+        $accountingNavigation = request()->routeIs('accounting.*') && ! $openingStockNavigation;
+    @endphp
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section>
             <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'pricing.*', 'services.*') ? 'true' : 'false' }}" aria-controls="menu-master"><span>Master</span><span>⌄</span></button>
@@ -19,8 +24,8 @@
             </div>
         </section>
         <section>
-            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('purchases.*', 'debts.*', 'receivables.*', 'sales.*', 'returns.sales.*', 'returns.purchases.*', 'inventory.opname') ? 'true' : 'false' }}" aria-controls="menu-transaksi"><span>Transaksi</span><span>⌄</span></button>
-            <div class="nav-submenu" id="menu-transaksi" @unless (request()->routeIs('purchases.*', 'debts.*', 'receivables.*', 'sales.*', 'returns.sales.*', 'returns.purchases.*', 'inventory.opname')) hidden @endunless>
+            <button class="nav-group-toggle" type="button" aria-expanded="{{ $transactionNavigation ? 'true' : 'false' }}" aria-controls="menu-transaksi"><span>Transaksi</span><span>⌄</span></button>
+            <div class="nav-submenu" id="menu-transaksi" @unless ($transactionNavigation) hidden @endunless>
                 <button class="nav-group-toggle nav-sub-toggle" type="button" aria-expanded="{{ request()->routeIs('purchases.*', 'returns.purchases.*') ? 'true' : 'false' }}" aria-controls="menu-pembelian-sub"><span>Pembelian</span><span>⌄</span></button>
                 <div class="nav-submenu nav-subsubmenu" id="menu-pembelian-sub" @unless (request()->routeIs('purchases.*', 'returns.purchases.*')) hidden @endunless>
                     <a class="nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}">Data Pembelian</a>
@@ -42,11 +47,13 @@
                     <a class="nav-link {{ request()->routeIs('returns.sales.*') ? 'active' : '' }}" href="{{ route('returns.sales.index') }}">Retur jual</a>
                 </div>
                 <a class="nav-link {{ request()->routeIs('inventory.opname') ? 'active' : '' }}" href="{{ route('inventory.opname') }}">Stok opname</a>
+                <a class="nav-link {{ request()->routeIs('accounting.opening-stock') ? 'active' : '' }}" href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>
+                <a class="nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal barang</a>
             </div>
         </section>
         <section>
-            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('accounting.*') ? 'true' : 'false' }}" aria-controls="menu-akuntansi"><span>Akuntansi</span><span>⌄</span></button>
-            <div class="nav-submenu" id="menu-akuntansi" @unless (request()->routeIs('accounting.*')) hidden @endunless>
+            <button class="nav-group-toggle" type="button" aria-expanded="{{ $accountingNavigation ? 'true' : 'false' }}" aria-controls="menu-akuntansi"><span>Akuntansi</span><span>⌄</span></button>
+            <div class="nav-submenu" id="menu-akuntansi" @unless ($accountingNavigation) hidden @endunless>
                 <a class="nav-link {{ request()->routeIs('accounting.index') ? 'active' : '' }}" href="{{ route('accounting.index') }}">Master COA</a>
                 <a class="nav-link {{ request()->routeIs('accounting.adjustments') ? 'active' : '' }}" href="{{ route('accounting.adjustments') }}">Jurnal penyesuaian</a>
                 <a class="nav-link {{ request()->routeIs('accounting.reports', 'accounting.profit-loss', 'accounting.balance-sheet', 'accounting.ledger', 'accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.reports') }}">Laporan keuangan</a>
@@ -55,8 +62,6 @@
                 <a class="nav-link {{ request()->routeIs('accounting.ledger') ? 'active' : '' }}" href="{{ route('accounting.ledger') }}">Buku besar</a>
                 <a class="nav-link {{ request()->routeIs('accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.trial-balance') }}">Neraca saldo</a>
                 <a class="nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal kas</a>
-                <a class="nav-link {{ request()->routeIs('accounting.opening-stock') ? 'active' : '' }}" href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>
-                <a class="nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal barang</a>
             </div>
         </section>
         <section>

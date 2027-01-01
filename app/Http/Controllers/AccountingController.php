@@ -261,10 +261,51 @@ class AccountingController extends Controller
         }
 
         $stockBatches = collect();
+        $batchStatusFilter = in_array($request->query('batch_status'), ['draft', 'posted'], true)
+            ? $request->query('batch_status')
+            : '';
+        $batchDateFrom = null;
+        $batchDateTo = null;
         if ($showStockPage) {
-            $stockBatches = OpeningStockBatch::query()
+            $dateRules = [
+                'batch_date_from' => ['nullable', 'date_format:Y-m-d'],
+                'batch_date_to' => ['nullable', 'date_format:Y-m-d'],
+            ];
+            if ($request->filled('batch_date_from')) {
+                $dateRules['batch_date_to'][] = 'after_or_equal:batch_date_from';
+            }
+            $dateFilters = $request->validate($dateRules);
+            $batchDateFrom = $dateFilters['batch_date_from'] ?? null;
+            $batchDateTo = $dateFilters['batch_date_to'] ?? null;
+
+            $batchQuery = OpeningStockBatch::query()
                 ->with('poster')
-                ->where('user_id', $request->user()->id)
+                ->where('user_id', $request->user()->id);
+
+            if ($batchStatusFilter !== '') {
+                $batchQuery->where('status', $batchStatusFilter);
+            }
+            if ($batchDateFrom !== null || $batchDateTo !== null) {
+                $dateStart = $batchDateFrom === null
+                    ? null
+                    : \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $batchDateFrom)->startOfDay();
+                $dateEnd = $batchDateTo === null
+                    ? null
+                    : \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $batchDateTo)->addDay()->startOfDay();
+                $batchQuery->where(function ($query) use ($dateStart, $dateEnd): void {
+                    $query->where(function ($query) use ($dateStart, $dateEnd): void {
+                        $query->where('status', 'draft');
+                        if ($dateStart) $query->where('created_at', '>=', $dateStart);
+                        if ($dateEnd) $query->where('created_at', '<', $dateEnd);
+                    })->orWhere(function ($query) use ($dateStart, $dateEnd): void {
+                        $query->where('status', 'posted');
+                        if ($dateStart) $query->where('posted_at', '>=', $dateStart);
+                        if ($dateEnd) $query->where('posted_at', '<', $dateEnd);
+                    });
+                });
+            }
+
+            $stockBatches = $batchQuery
                 ->latest('id')
                 ->simplePaginate(20)
                 ->withQueryString();
@@ -361,6 +402,9 @@ class AccountingController extends Controller
             'openingSummary' => $openingSummary,
             'openingSummaryAvailable' => $openingSummary !== null,
             'stockBatches' => $stockBatches,
+            'batchStatusFilter' => $batchStatusFilter,
+            'batchDateFrom' => $batchDateFrom,
+            'batchDateTo' => $batchDateTo,
             'selectedStockBatch' => $selectedStockBatch,
             'readOnlyStockBatch' => $readOnlyStockBatch,
             'draftLines' => $draftLines,
@@ -878,7 +922,7 @@ class AccountingController extends Controller
         ]);
     }
 
-    public function storeOpeningStockBatch(Request $request): RedirectResponse
+    public function storeOpeningStockBatch(Request $request): JsonResponse|RedirectResponse
     {
         if ($request->exists('lines_payload')) {
             $lines = json_decode((string) $request->input('lines_payload'), true);
@@ -891,7 +935,7 @@ class AccountingController extends Controller
         $data = $request->validate([
             'batch_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:255'],
-            'lines' => ['required', 'array', 'min:1'],
+            'lines' => ['present', 'array'],
             'lines.*.part_id' => ['nullable', 'integer', 'exists:spare_parts,id'],
             'lines.*.sku' => ['nullable', 'string', 'max:80'],
             'lines.*.name' => ['nullable', 'string', 'max:160'],
@@ -977,7 +1021,7 @@ class AccountingController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $data, $normalized): void {
+        $batchId = DB::transaction(function () use ($request, $data, $normalized): int {
             $batch = null;
             if (! empty($data['batch_id'])) {
                 $batch = OpeningStockBatch::query()
@@ -1022,12 +1066,21 @@ class AccountingController extends Controller
             if ($batch) {
                 $batch->update($payload);
             } else {
-                OpeningStockBatch::query()->create([
+                $batch = OpeningStockBatch::query()->create([
                     ...$payload,
                     'user_id' => $request->user()->id,
                 ]);
             }
+
+            return (int) $batch->id;
         });
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'batch_id' => $batchId,
+                'saved_lines' => count($normalized),
+            ]);
+        }
 
         return redirect()->route('accounting.opening-stock')->with('success', 'Draft batch stok berhasil disimpan.');
     }

@@ -225,6 +225,10 @@ class OpeningStockCorrectionTest extends TestCase
             ->assertSee('batch-picker-dialog')
             ->assertSee('batch-filter-from')
             ->assertSee('koreksi-current-info')
+            ->assertSee('id="koreksi-quantity-context"', false)
+            ->assertSee('id="koreksi-unit-cost-context"', false)
+            ->assertSee('quantityInput.placeholder = `Stok awal ${line.quantity} unit`;', false)
+            ->assertSee('unitCostInput.placeholder = money(line.unit_cost);', false)
             ->assertSee('Stok awal tercatat di batch')
             ->assertSee('data-pick-batch="'.$batch->id.'"', false)
             ->assertSee($correction->number);

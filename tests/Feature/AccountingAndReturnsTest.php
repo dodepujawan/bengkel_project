@@ -44,6 +44,23 @@ class AccountingAndReturnsTest extends TestCase
             ->assertSee(route('accounting.reports'));
     }
 
+    public function test_opening_stock_and_correction_navigation_is_grouped_under_transactions(): void
+    {
+        $mainSidebar = $this->get(route('inventory.index'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression(
+            '/id="menu-transaksi"[^>]*>.*Saldo awal barang.*Koreksi saldo awal barang.*id="menu-akuntansi"/s',
+            $mainSidebar,
+        );
+
+        $accountingSidebar = $this->get(route('accounting.opening-stock'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression(
+            '/id="accounting-menu-transaksi"[^>]*>.*Saldo awal barang.*Koreksi saldo awal barang.*id="accounting-menu-akuntansi"/s',
+            $accountingSidebar,
+        );
+        $this->assertStringContainsString('aria-expanded="true" aria-controls="accounting-menu-transaksi"', $accountingSidebar);
+        $this->assertStringContainsString('aria-expanded="false" aria-controls="accounting-menu-akuntansi"', $accountingSidebar);
+    }
+
     public function test_system_detail_account_can_change_parent_when_it_has_no_journal_lines(): void
     {
         $account = ChartOfAccount::query()

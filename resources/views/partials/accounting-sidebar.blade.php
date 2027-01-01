@@ -18,6 +18,10 @@
 </style>
 <aside class="accounting-sidebar" id="appSidebar">
     <a class="accounting-brand" href="{{ route('inventory.index') }}" aria-label="FinLedger Workshop - halaman utama">@include('partials.workshop-logo', ['width' => '100%'])</a>
+    @php
+        $openingStockNavigation = request()->routeIs('accounting.opening-stock', 'accounting.opening-corrections.*');
+        $accountingNavigation = request()->routeIs('accounting.*') && ! $openingStockNavigation;
+    @endphp
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section class="accounting-menu-group">
             <button class="accounting-menu-toggle" type="button" aria-expanded="false" aria-controls="accounting-menu-master"><span>Master</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
@@ -29,8 +33,8 @@
             </div>
         </section>
         <section class="accounting-menu-group">
-            <button class="accounting-menu-toggle" type="button" aria-expanded="false" aria-controls="accounting-menu-transaksi"><span>Transaksi</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
-            <div class="accounting-menu-submenu" id="accounting-menu-transaksi" hidden>
+            <button class="accounting-menu-toggle" type="button" aria-expanded="{{ $openingStockNavigation ? 'true' : 'false' }}" aria-controls="accounting-menu-transaksi"><span>Transaksi</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
+            <div class="accounting-menu-submenu" id="accounting-menu-transaksi" @unless ($openingStockNavigation) hidden @endunless>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('purchases.*') ? 'active' : '' }}" href="{{ route('purchases.index') }}">Pembelian</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('returns.purchases.*') ? 'active' : '' }}" href="{{ route('returns.purchases.index') }}">Retur beli</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('debts.*') ? 'active' : '' }}" href="{{ route('debts.index') }}">Hutang</a>
@@ -38,11 +42,13 @@
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">Penjualan</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('returns.sales.*') ? 'active' : '' }}" href="{{ route('returns.sales.index') }}">Retur jual</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('inventory.opname') ? 'active' : '' }}" href="{{ route('inventory.opname') }}">Stok opname</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-stock') ? 'active' : '' }}" href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>
+                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal barang</a>
             </div>
         </section>
         <section class="accounting-menu-group">
-            <button class="accounting-menu-toggle" type="button" aria-expanded="{{ request()->routeIs('accounting.*') ? 'true' : 'false' }}" aria-controls="accounting-menu-akuntansi"><span>Akuntansi</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
-            <div class="accounting-menu-submenu" id="accounting-menu-akuntansi" @unless (request()->routeIs('accounting.*')) hidden @endunless>
+            <button class="accounting-menu-toggle" type="button" aria-expanded="{{ $accountingNavigation ? 'true' : 'false' }}" aria-controls="accounting-menu-akuntansi"><span>Akuntansi</span><span class="accounting-menu-chevron" aria-hidden="true">⌄</span></button>
+            <div class="accounting-menu-submenu" id="accounting-menu-akuntansi" @unless ($accountingNavigation) hidden @endunless>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.index') ? 'active' : '' }}" href="{{ route('accounting.index') }}">Master COA</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.expenses') ? 'active' : '' }}" href="{{ route('accounting.expenses') }}">Biaya operasional</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.adjustments') ? 'active' : '' }}" href="{{ route('accounting.adjustments') }}">Jurnal penyesuaian</a>
@@ -52,8 +58,6 @@
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.ledger') ? 'active' : '' }}" href="{{ route('accounting.ledger') }}">Buku besar</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.trial-balance') ? 'active' : '' }}" href="{{ route('accounting.trial-balance') }}">Neraca saldo</a>
                 <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.setup') ? 'active' : '' }}" href="{{ route('accounting.setup') }}">Saldo awal kas</a>
-                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-stock') ? 'active' : '' }}" href="{{ route('accounting.opening-stock') }}">Saldo awal barang</a>
-                <a class="nav-link accounting-nav-link {{ request()->routeIs('accounting.opening-corrections.*') ? 'active' : '' }}" href="{{ route('accounting.opening-corrections.index') }}">Koreksi saldo awal barang</a>
             </div>
         </section>
         <section class="accounting-menu-group">

@@ -73,6 +73,56 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->assertSame('Draft diperbarui', $draft->fresh()->notes);
     }
 
+    public function test_ajax_autosaves_keep_added_lines_in_the_same_draft_batch(): void
+    {
+        $firstPart = SparePart::create([
+            'sku' => 'AUTOSAVE-1',
+            'name' => 'Barang autosave satu',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 5000,
+            'selling_price' => 8000,
+        ]);
+        $secondPart = SparePart::create([
+            'sku' => 'AUTOSAVE-2',
+            'name' => 'Barang autosave dua',
+            'unit' => 'pcs',
+            'stock' => 0,
+            'minimum_stock' => 0,
+            'purchase_price' => 7000,
+            'selling_price' => 10000,
+        ]);
+
+        $firstSave = $this->postJson(route('accounting.opening-stock-batches.store'), [
+            'notes' => 'Autosave',
+            'lines_payload' => json_encode([
+                ['part_id' => $firstPart->id, 'quantity' => 2, 'unit_cost' => 5000],
+            ]),
+        ])->assertOk()->assertJsonPath('saved_lines', 1);
+        $batchId = $firstSave->json('batch_id');
+
+        $this->postJson(route('accounting.opening-stock-batches.store'), [
+            'batch_id' => $batchId,
+            'notes' => 'Autosave',
+            'lines_payload' => json_encode([
+                ['part_id' => $firstPart->id, 'quantity' => 2, 'unit_cost' => 5000],
+                ['part_id' => $secondPart->id, 'quantity' => 3, 'unit_cost' => 7000],
+            ]),
+        ])->assertOk()->assertJsonPath('batch_id', $batchId)->assertJsonPath('saved_lines', 2);
+
+        $this->assertSame(1, OpeningStockBatch::count());
+        $this->assertCount(2, OpeningStockBatch::findOrFail($batchId)->lines);
+
+        $this->postJson(route('accounting.opening-stock-batches.store'), [
+            'batch_id' => $batchId,
+            'lines_payload' => '[]',
+        ])->assertOk()->assertJsonPath('saved_lines', 0);
+
+        $this->assertSame(1, OpeningStockBatch::count());
+        $this->assertCount(0, OpeningStockBatch::findOrFail($batchId)->lines);
+    }
+
     public function test_saving_or_deleting_draft_does_not_change_stock_fifo_or_journals(): void
     {
         $part = SparePart::create([
@@ -714,6 +764,47 @@ class OpeningStockBatchDraftTest extends TestCase
         $this->get(route('accounting.opening-stock', ['page' => 2]))
             ->assertOk()
             ->assertSee('BATCH-HISTORY-1');
+    }
+
+    public function test_batch_history_can_be_filtered_by_status_and_relevant_date(): void
+    {
+        $draft = OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'draft',
+            'transaction_number' => 'FILTER-DRAFT',
+            'lines' => [],
+        ]);
+        $draft->forceFill(['created_at' => '2027-01-01 09:00:00'])->save();
+
+        OpeningStockBatch::create([
+            'user_id' => $this->user->id,
+            'status' => 'posted',
+            'transaction_number' => 'FILTER-POSTED',
+            'posted_at' => '2026-12-31 18:00:00',
+            'posted_by' => $this->user->id,
+            'lines' => [],
+        ]);
+
+        $this->get(route('accounting.opening-stock', [
+            'batch_status' => 'draft',
+            'batch_date_from' => '2026-12-31',
+            'batch_date_to' => '2027-01-01',
+        ]))
+            ->assertOk()
+            ->assertSee('FILTER-DRAFT')
+            ->assertDontSee('FILTER-POSTED</td>')
+            ->assertSee('value="draft" selected', false);
+
+        $this->get(route('accounting.opening-stock', [
+            'batch_status' => 'posted',
+            'batch_date_from' => '2026-12-31',
+            'batch_date_to' => '2027-01-01',
+        ]))
+            ->assertOk()
+            ->assertSee('FILTER-POSTED')
+            ->assertDontSee('FILTER-DRAFT</td>')
+            ->assertSee('name="batch_date_from" type="date" value="2026-12-31"', false)
+            ->assertSee('name="batch_date_to" type="date" value="2027-01-01"', false);
     }
 
     public function test_purchase_price_hint_is_hidden_when_master_price_is_zero(): void
