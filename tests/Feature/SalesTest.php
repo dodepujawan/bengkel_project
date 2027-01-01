@@ -132,7 +132,14 @@ class SalesTest extends TestCase
             ->assertOk()
             ->assertSee('Cari nama jasa, sparepart, atau scan barcode...')
             ->assertSee('Cari master')
-            ->assertSee('Cari master jasa atau barang')
+            ->assertSee('Cari / pilih barang atau jasa')
+            ->assertSee('customer-lookup-field', false)
+            ->assertSee('customer-price-source-field', false)
+            ->assertSee('customer-notes-field', false)
+            ->assertSee('rows="2"', false)
+            ->assertSee('id="catalogNext"', false)
+            ->assertSee('id="catalogPrevious"', false)
+            ->assertSee('id="catalogPageStatus"', false)
             ->assertSee("icon.className = 'nav-icon'", false)
             ->assertSee('Pilih dari master customer')
             ->assertSee('DISKON')
@@ -142,6 +149,44 @@ class SalesTest extends TestCase
             ->assertSee('Transaksi')
             ->assertSee('Laporan')
             ->assertSee('Utility');
+    }
+
+    public function test_sales_catalog_modal_can_page_back_and_forth_through_more_than_twenty_parts(): void
+    {
+        for ($index = 1; $index <= 45; $index++) {
+            SparePart::create([
+                'sku' => sprintf('PAGE-%02d', $index),
+                'name' => sprintf('Pagination Part %02d', $index),
+                'unit' => 'pcs',
+                'stock' => 10,
+                'minimum_stock' => 0,
+                'purchase_price' => 1000,
+                'selling_price' => 2000,
+            ]);
+        }
+
+        $firstPage = $this->getJson(route('sales.catalog.search', ['type' => 'part', 'q' => 'Pagination Part']))
+            ->assertOk()
+            ->assertJsonCount(20)
+            ->assertJsonPath('0.name', 'Pagination Part 01');
+        $this->assertSame('1', $firstPage->headers->get('X-Has-More'));
+        $this->assertSame('1', $firstPage->headers->get('X-Page'));
+
+        $secondPage = $this->getJson(route('sales.catalog.search', ['type' => 'part', 'q' => 'Pagination Part', 'page' => 2]))
+            ->assertOk()
+            ->assertJsonCount(20)
+            ->assertJsonPath('0.name', 'Pagination Part 21');
+        $this->assertSame('1', $secondPage->headers->get('X-Has-More'));
+
+        $this->getJson(route('sales.catalog.search', ['type' => 'part', 'q' => 'Pagination Part', 'page' => 1]))
+            ->assertOk()
+            ->assertJsonPath('0.name', 'Pagination Part 01');
+
+        $lastPage = $this->getJson(route('sales.catalog.search', ['type' => 'part', 'q' => 'Pagination Part', 'page' => 3]))
+            ->assertOk()
+            ->assertJsonCount(5)
+            ->assertJsonPath('0.name', 'Pagination Part 41');
+        $this->assertSame('0', $lastPage->headers->get('X-Has-More'));
     }
 
     public function test_sale_can_combine_service_and_part_and_updates_stock(): void
@@ -752,7 +797,10 @@ class SalesTest extends TestCase
             ->assertSee('Tambah customer')
             ->assertSee('id="customerDialog"', false)
             ->assertSee('name="vehicle_plate"', false)
-            ->assertSee('Plat motor (opsional)');
+            ->assertSee('Plat motor (opsional)')
+            ->assertSee('name="default_price_source"', false)
+            ->assertDontSee('Daftar harga')
+            ->assertDontSee('Multi harga');
 
         $this->post(route('customers.store'), [
             'name' => 'Siti',
@@ -762,6 +810,7 @@ class SalesTest extends TestCase
             'vehicle_plate' => 'B 1234 XYZ',
             'vehicle_color' => 'Hitam',
             'vehicle_year' => 2022,
+            'default_price_source' => 'hj3',
         ])
             ->assertRedirect(route('customers.index'));
         $customer = Customer::where('name', 'Siti')->firstOrFail();
@@ -775,6 +824,7 @@ class SalesTest extends TestCase
             'vehicle_plate' => 'B 5678 XYZ',
             'vehicle_color' => 'Merah',
             'vehicle_year' => 2023,
+            'default_price_source' => 'hj5',
         ])
             ->assertRedirect(route('customers.index'));
         $this->assertDatabaseHas('customers', [
@@ -785,6 +835,7 @@ class SalesTest extends TestCase
             'vehicle_plate' => 'B 5678 XYZ',
             'vehicle_color' => 'Merah',
             'vehicle_year' => 2023,
+            'default_price_source' => 'hj5',
         ]);
         $this->post(route('customers.store'), ['name' => 'Pelanggan spare part'])
             ->assertRedirect(route('customers.index'));

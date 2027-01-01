@@ -725,11 +725,10 @@ class SalesController extends Controller
         return view('sales.create', [
             'draft' => null,
             'initialItems' => [],
-            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
+            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate', 'default_price_source']),
             'accountingEnabled' => AccountingSetting::query()->exists(),
             'priceSourceOptions' => $context['options'],
             'priceSource' => $context['source'],
-            'customerPriceLists' => $this->customerPriceLists(),
             'hjNames' => Setting::hjPriceNames(),
         ]);
     }
@@ -743,17 +742,15 @@ class SalesController extends Controller
         $sale->load('items.sparePart', 'items.service');
         $context = $this->priceSourceContext($sale->customer_id, $sale->price_source);
         $resolver = app(SalesPriceResolver::class);
-        $priceList = $resolver->priceListFor($sale->customer_id);
         $priceSource = $sale->price_source ?: $resolver->defaultSource($sale->customer_id);
 
         return view('sales.create', [
             'draft' => $sale,
-            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate']),
+            'customers' => Customer::query()->orderBy('name')->get(['id', 'code', 'name', 'phone', 'vehicle_plate', 'default_price_source']),
             'initialItems' => $this->cartItemsFor($sale),
             'accountingEnabled' => AccountingSetting::query()->exists(),
             'priceSourceOptions' => $context['options'],
             'priceSource' => $context['source'],
-            'customerPriceLists' => $this->customerPriceLists(),
             'hjNames' => Setting::hjPriceNames(),
         ]);
     }
@@ -824,6 +821,10 @@ class SalesController extends Controller
                 ? $components['goods_unit_price']
                 : round($resolver->resolve('part', $part, $priceList, $source), 2);
         }
+        $configuredPrices = [];
+        foreach (['hj1', 'hj2', 'hj3', 'hj4', 'hj5'] as $source) {
+            $configuredPrices[$source] = (float) $part->{$source} > 0;
+        }
 
         return [
             'hj1' => $components['hj1'],
@@ -833,42 +834,22 @@ class SalesController extends Controller
             'installation_unit_price' => $components['installation_unit_price'],
             'indicator_mismatch' => $components['indicator_mismatch'],
             'prices' => $prices,
+            'configured_prices' => $configuredPrices,
         ];
-    }
-
-    private function customerPriceLists(): array
-    {
-        $priceLists = PriceList::query()
-            ->where('is_active', true)
-            ->where('is_default', false)
-            ->whereHas('items')
-            ->pluck('name', 'id');
-        $map = [];
-        foreach (Customer::query()->whereNotNull('price_list_id')->get(['id', 'price_list_id']) as $customer) {
-            if ($priceLists->has($customer->price_list_id)) {
-                $map[(string) $customer->id] = $priceLists->get($customer->price_list_id);
-            }
-        }
-
-        return $map;
     }
 
     private function priceSourceContext(?int $customerId, ?string $selected): array
     {
         $resolver = app(SalesPriceResolver::class);
-        $priceList = $resolver->priceListFor($customerId);
         $hjNames = Setting::hjPriceNames();
         $options = [];
-        if ($priceList) {
-            $options[] = ['value' => 'customer', 'label' => 'Harga Khusus - '.$priceList->name];
-        }
-        foreach (['hj1', 'hj2', 'hj3', 'hj4'] as $key) {
+        foreach (['hj1', 'hj2', 'hj3', 'hj4', 'hj5'] as $key) {
             $options[] = ['value' => $key, 'label' => $hjNames[$key] ?? strtoupper($key)];
         }
         $values = array_column($options, 'value');
         $source = $selected && in_array($selected, $values, true) ? $selected : $resolver->defaultSource($customerId);
 
-        return ['options' => $options, 'source' => $source, 'priceList' => $priceList];
+        return ['options' => $options, 'source' => $source];
     }
 
     public function searchCatalog(Request $request): JsonResponse
@@ -876,6 +857,9 @@ class SalesController extends Controller
         $term = trim((string) $request->query('q'));
         $type = $request->query('type');
         $exact = $request->boolean('exact');
+        $pageSize = 20;
+        $page = $exact ? 1 : min(100000, max(1, $request->integer('page', 1)));
+        $offset = ($page - 1) * $pageSize;
         $customerId = $request->integer('customer_id') ?: null;
         $priceSource = (string) $request->query('price_source', 'hj1');
         if (! in_array($priceSource, SalesPriceResolver::SOURCES, true)) {
@@ -885,18 +869,23 @@ class SalesController extends Controller
         $priceList = $resolver->priceListFor($customerId);
 
         if ($exact && $term === '') {
-            return response()->json([]);
+            return response()->json([])
+                ->header('X-Has-More', '0')
+                ->header('X-Page', (string) $page);
         }
 
-        $services = $type === 'part' ? collect() : Service::query()
+        $serviceRows = $type === 'part' ? collect() : Service::query()
             ->where('is_active', true)
             ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $exact
                 ? $query->whereRaw('LOWER(code) = ?', [mb_strtolower($term)])
                 : $query->where('code', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%")))
             ->orderBy('name')
-            ->limit(8)
-            ->get()
-            ->map(fn (Service $service) => [
+            ->orderBy('id')
+            ->offset($offset)
+            ->limit($pageSize + 1)
+            ->get();
+        $servicesHaveMore = $serviceRows->count() > $pageSize;
+        $services = $serviceRows->take($pageSize)->map(fn (Service $service) => [
                 'type' => 'service',
                 'id' => $service->id,
                 'code' => $service->code,
@@ -906,14 +895,17 @@ class SalesController extends Controller
                 'unit' => 'jasa',
             ]);
 
-        $parts = $type === 'service' ? collect() : SparePart::query()
+        $partRows = $type === 'service' ? collect() : SparePart::query()
             ->when($term !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $exact
                 ? $query->whereRaw('LOWER(sku) = ?', [mb_strtolower($term)])
                 : $query->where('sku', 'like', "%{$term}%")->orWhere('name', 'like', "%{$term}%")))
             ->orderBy('name')
-            ->limit(8)
-            ->get()
-            ->map(function (SparePart $part) use ($resolver, $priceList, $priceSource) {
+            ->orderBy('id')
+            ->offset($offset)
+            ->limit($pageSize + 1)
+            ->get();
+        $partsHaveMore = $partRows->count() > $pageSize;
+        $parts = $partRows->take($pageSize)->map(function (SparePart $part) use ($resolver, $priceList, $priceSource) {
                 $components = $resolver->hj4Components($part);
 
                 return [
@@ -930,7 +922,9 @@ class SalesController extends Controller
                 ] + $this->partCatalogFields($part, $priceList, $resolver);
             });
 
-        return response()->json($services->concat($parts)->values());
+        return response()->json($services->concat($parts)->values())
+            ->header('X-Has-More', $servicesHaveMore || $partsHaveMore ? '1' : '0')
+            ->header('X-Page', (string) $page);
     }
 
     public function storeDraft(Request $request): JsonResponse
@@ -1233,7 +1227,7 @@ class SalesController extends Controller
             $resolver = app(SalesPriceResolver::class);
             $priceList = $resolver->priceListFor($customer?->id);
             $priceSource = $data['price_source'] ?? null;
-            if (! $priceSource && isset($data['price_level']) && (int) $data['price_level'] >= 1 && (int) $data['price_level'] <= 4) {
+            if (! $priceSource && isset($data['price_level']) && (int) $data['price_level'] >= 1 && (int) $data['price_level'] <= 5) {
                 $priceSource = 'hj'.(int) $data['price_level'];
             }
             if (! $priceSource || ! in_array($priceSource, SalesPriceResolver::SOURCES, true)) {

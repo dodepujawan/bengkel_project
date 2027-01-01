@@ -63,23 +63,28 @@ class SalesPriceSourceTest extends TestCase
         return Sale::query()->latest('id')->firstOrFail();
     }
 
-    public function test_customer_with_special_list_defaults_to_customer_source(): void
+    public function test_customer_default_hj_source_wins_over_legacy_special_list(): void
     {
         $part = $this->part();
         $list = $this->specialList(['part'.$part->id => 42000]);
-        $customer = Customer::create(['name' => 'Bengkel A', 'price_list_id' => $list->id]);
+        $customer = Customer::create([
+            'name' => 'Bengkel A',
+            'price_list_id' => $list->id,
+            'default_price_source' => 'hj3',
+        ]);
 
         $this->get('/sales/create')
             ->assertOk()
-            ->assertSee('"'.$customer->id.'":"Harga Bengkel A"', false);
+            ->assertSee('data-default-price-source="hj3"', false)
+            ->assertDontSee('Harga Khusus - Harga Bengkel A');
 
         $sale = $this->draft([
             'customer_id' => $customer->id,
             'items' => [['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0]],
         ]);
 
-        $this->assertSame('customer', $sale->price_source);
-        $this->assertSame('42000.00', $sale->items()->firstOrFail()->unit_price);
+        $this->assertSame('hj3', $sale->price_source);
+        $this->assertSame('40000.00', $sale->items()->firstOrFail()->unit_price);
     }
 
     public function test_customer_without_special_list_defaults_to_hj1(): void
@@ -89,7 +94,7 @@ class SalesPriceSourceTest extends TestCase
         $this->get('/sales/create')
             ->assertOk()
             ->assertDontSee('<option value="customer"', false)
-            ->assertDontSee('value="5"', false);
+            ->assertSee('<option value="hj5"', false);
 
         $sale = $this->draft([
             'items' => [['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0]],

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class SalesPriceResolver
 {
-    public const SOURCES = ['customer', 'hj1', 'hj2', 'hj3', 'hj4'];
+    public const SOURCES = ['customer', 'hj1', 'hj2', 'hj3', 'hj4', 'hj5'];
 
     public function priceListFor(?int $customerId): ?PriceList
     {
@@ -34,7 +34,13 @@ class SalesPriceResolver
 
     public function defaultSource(?int $customerId): string
     {
-        return $this->priceListFor($customerId) ? 'customer' : 'hj1';
+        if (! $customerId) {
+            return 'hj1';
+        }
+
+        $source = Customer::query()->whereKey($customerId)->value('default_price_source');
+
+        return in_array($source, ['hj1', 'hj2', 'hj3', 'hj4', 'hj5'], true) ? $source : 'hj1';
     }
 
     public function resolve(string $type, Model $item, ?PriceList $priceList, string $priceSource): float

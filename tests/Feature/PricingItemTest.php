@@ -43,9 +43,7 @@ class PricingItemTest extends TestCase
         $this->assertSame(1, $list->items()->count());
         $this->assertSame(17000.0, (float) $list->items()->firstOrFail()->price);
         $this->get(route('pricing.index'))
-            ->assertOk()
-            ->assertSee('17000', false)
-            ->assertSee('data-edit-price', false);
+            ->assertRedirect(route('customers.index'));
     }
 
     public function test_saved_price_can_be_deleted(): void

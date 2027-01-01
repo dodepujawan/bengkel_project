@@ -12,14 +12,13 @@
     @endphp
     <nav class="sidebar-menus" aria-label="Navigasi utama">
         <section>
-            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'pricing.*', 'services.*') ? 'true' : 'false' }}" aria-controls="menu-master"><span>Master</span><span>⌄</span></button>
-            <div class="nav-submenu" id="menu-master" @unless (request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'pricing.*', 'services.*')) hidden @endunless>
+            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'services.*') ? 'true' : 'false' }}" aria-controls="menu-master"><span>Master</span><span>⌄</span></button>
+            <div class="nav-submenu" id="menu-master" @unless (request()->routeIs('inventory.index', 'inventory.units', 'categories.*', 'suppliers.*', 'customers.*', 'services.*')) hidden @endunless>
                 <a class="nav-link {{ request()->routeIs('inventory.index') ? 'active' : '' }}" href="{{ route('inventory.index') }}">Persediaan</a>
                 <a class="nav-link {{ request()->routeIs('inventory.units') ? 'active' : '' }}" href="{{ route('inventory.units') }}">Satuan</a>
                 <a class="nav-link {{ request()->routeIs('categories.*') ? 'active' : '' }}" href="{{ route('categories.index') }}">Kategori</a>
                 <a class="nav-link {{ request()->routeIs('suppliers.*') ? 'active' : '' }}" href="{{ route('suppliers.index') }}">Pemasok</a>
                 <a class="nav-link {{ request()->routeIs('customers.*') ? 'active' : '' }}" href="{{ route('customers.index') }}">Customer</a>
-                <a class="nav-link {{ request()->routeIs('pricing.*') ? 'active' : '' }}" href="{{ route('pricing.index') }}">Multi harga</a>
                 <a class="nav-link {{ request()->routeIs('services.*') ? 'active' : '' }}" href="{{ route('services.index') }}">Jasa</a>
             </div>
         </section>

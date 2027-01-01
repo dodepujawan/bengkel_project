@@ -16,18 +16,20 @@
         .search-box input.form-field:focus{border-color:#5a9a7b;box-shadow:0 0 0 3px #176d5212}
         .draft-banner{display:flex;align-items:center;gap:11px;padding:11px 14px;margin:0 0 15px;border:1px solid var(--line);border-radius:6px;background:#fff}.draft-dot{width:9px;height:9px;border-radius:50%;background:#a7b3ac;flex:none}.draft-banner[data-state=saving] .draft-dot{background:#d39231}.draft-banner[data-state=saved] .draft-dot{background:var(--green)}.draft-banner[data-state=error] .draft-dot{background:var(--red)}.draft-banner>div{flex:1;min-width:0}.draft-banner strong{display:block;font-size:12px}.draft-banner span:not(.draft-dot):not(.draft-badge){display:block;color:var(--muted);font-size:11px;margin-top:3px;overflow-wrap:anywhere}.draft-badge{padding:4px 7px;border-radius:4px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700;letter-spacing:0}.draft-banner[data-state=saved] .draft-badge{background:var(--green-soft);color:#205d43}.discount-input{width:66px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:11px}.discount-cell{white-space:nowrap}.discount-cell small{color:var(--muted);font-size:9px}.draft-error{padding:10px 12px;border-radius:5px;background:#fff0e5;color:#8f4e29;font-size:12px;margin:0 0 12px}#finishSale:disabled{opacity:.5;cursor:not-allowed}
         .payment-dialog{width:min(440px,calc(100% - 28px));padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.payment-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.payment-dialog form{margin:0}.payment-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.payment-dialog .panel-body{padding:17px}.payment-summary{display:flex;justify-content:space-between;padding:11px 12px;margin-bottom:15px;background:#f5f7f3;border-radius:5px;font-size:13px}.payment-summary strong{font:600 17px 'Space Grotesk',sans-serif}.payment-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}.payment-dialog .error{color:var(--red);font-size:12px;margin-top:9px}
-        .catalog-dialog{width:min(620px,calc(100% - 28px));max-height:80vh;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog .panel-head{padding:17px;border-bottom:1px solid var(--line)}.catalog-dialog .panel-body{max-height:65vh;overflow:auto}.catalog-dialog .results{position:static;max-height:none;box-shadow:none;margin-top:12px}.catalog-dialog .modal-foot{display:flex;justify-content:flex-end;gap:8px;padding:13px 17px;border-top:1px solid var(--line)}        .catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
+        .catalog-dialog{width:min(700px,calc(100% - 28px));height:min(88vh,820px);max-height:88vh;overflow:hidden;padding:0;border:0;border-radius:9px;box-shadow:var(--shadow)}.catalog-dialog[open]{display:flex;flex-direction:column}.catalog-dialog::backdrop{background:#12221db8;backdrop-filter:blur(2px)}.catalog-dialog>.panel-head{position:sticky;top:0;z-index:2;flex:none;padding:17px;border-bottom:1px solid var(--line);background:var(--white)}.catalog-dialog>.panel-body{flex:1;min-height:0;max-height:none;overflow-y:auto}.catalog-dialog .results{position:static;max-height:none;overflow:visible;box-shadow:none;margin-top:12px}.catalog-dialog .catalog-filters{display:grid;grid-template-columns:150px 1fr;gap:10px}.catalog-dialog .modal-foot{position:sticky;bottom:0;z-index:2;display:flex;justify-content:center;gap:8px;flex:none;padding:13px 17px;border-top:1px solid var(--line);background:var(--white)}.catalog-dialog .catalog-page-controls{display:flex;align-items:center;justify-content:center;gap:10px}.catalog-dialog .catalog-page-status{min-width:72px;color:var(--muted);font-size:12px;text-align:center}.code-entry{display:flex;gap:8px}.code-entry input{flex:1;min-width:0}
         .price-input{width:110px;height:30px;border:1px solid var(--line);border-radius:4px;padding:4px 6px;font-size:12px;text-align:right}.price-input:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.line-manual-badge{display:inline-block;margin-top:3px;padding:2px 5px;border-radius:3px;background:#fff0d6;color:#966218;font-size:9px;font-weight:700}.price-reset{display:block;margin-top:3px;padding:0;border:0;background:none;color:var(--green);font-size:9px;text-decoration:underline}
         .install-row td{background:#f1f7f2}.install-row .line-name{padding-left:14px}.install-label{display:inline-block;padding:2px 5px;border-radius:3px;background:var(--green-soft);color:#205d43;font-size:9px;font-weight:700}.install-muted{opacity:.5}
-        .line-source-select{display:block;margin-top:5px;max-width:190px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0 6px;background:#fff;color:var(--green);font-size:11px;font-weight:600}.line-source-select:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.money-input-error{display:block;color:var(--red);font-size:10px;margin-top:3px}
+        .line-source-select{display:block;margin-top:5px;max-width:190px;height:26px;border:1px solid var(--line);border-radius:4px;padding:0 6px;background:#fff;color:var(--green);font-size:11px;font-weight:600}.line-source-select:focus{border-color:#5a9a7b;box-shadow:0 0 0 2px #176d5212}.price-source-note{display:block;max-width:230px;margin-top:4px;color:#966218;font-size:10px;font-weight:500;line-height:1.35}.catalog-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}.catalog-pagination[hidden]{display:none}.catalog-page-status{min-width:90px;color:var(--muted);font-size:12px;text-align:center}.money-input-error{display:block;color:var(--red);font-size:10px;margin-top:3px}
     </style>
     <style>
         .sidebar{overflow-y:auto}.sidebar-menus{display:grid;gap:8px}.nav-group-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;padding:10px 11px;border:0;border-radius:6px;background:transparent;color:#9eaca5;text-align:left;text-transform:uppercase;font-size:11px;font-weight:700;letter-spacing:.04em}.nav-group-toggle:hover,.nav-group-toggle[aria-expanded=true]{background:#22362e;color:#eef3ed}.nav-chevron{font-size:16px;transition:transform .15s}.nav-group-toggle[aria-expanded=true] .nav-chevron{transform:rotate(180deg)}.nav-submenu{padding-left:7px}.nav-submenu .nav-link{width:100%;height:38px;margin-bottom:2px}.nav-submenu .nav-link:hover{background:#22362e;color:#fff}.nav-submenu form{margin:0}.nav-submenu form .nav-link{border:0;background:transparent;text-align:left}
     </style>
     <style>
         .sidebar{display:none}.workspace{max-width:1600px;margin:0 auto;padding:0 24px 40px}.topbar{height:66px}.topbar-left,.topbar-right{display:flex;align-items:center;gap:14px}.topbar-right{font-size:14px}.pos-brand{font:700 19px 'Space Grotesk',sans-serif;white-space:nowrap}.header-invoice{font-weight:700;color:var(--ink)}.header-date{padding:7px 10px;border-radius:5px;background:#f4f6f8;white-space:nowrap}.header-user{display:flex;align-items:center;gap:8px;white-space:nowrap}.mobile-menu{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--line);background:white;border-radius:5px}.draft-banner{margin:8px 0 12px;padding:7px 10px}.draft-banner strong{font-size:13px}.draft-banner span:not(.draft-dot):not(.draft-badge){font-size:12px}.draft-badge{font-size:11px}.layout{grid-template-columns:minmax(0,1.7fr) minmax(340px,.8fr);gap:18px}.panel{margin-bottom:12px;box-shadow:0 4px 14px rgba(20,40,33,.06)}.panel-head{padding:13px 16px}.panel-title{font-size:17px}.panel-body{padding:16px}.sale-items-head{align-items:center}.code-entry{width:min(450px,58%)}.sale-lines-wrap{max-height:min(45vh,360px);overflow:auto;overscroll-behavior:contain}.sale-lines-wrap thead th{position:sticky;top:0;z-index:2}.sale-lines-wrap th{font-size:12px}.sale-lines-wrap td{font-size:14px}.form-field label{font-size:13px}.form-field input,.form-field select,.form-field textarea{font-size:15px;min-height:40px}.field-hint{font-size:12px}.search-hint{font-size:13px}.result-name{font-size:15px}.result-code,.result-meta{font-size:12px}.result-type{font-size:9px}.result-price{font-size:14px}.no-results,.empty-lines{font-size:13px}.line-code{font-size:12px}.line-name{font-size:14px}.line-kind{font-size:9px}.qty-input{font-size:13px}.discount-input{font-size:12px}.discount-cell small{font-size:11px}.summary-row{font-size:14px}.summary-row.total{font-size:15px}.btn{font-size:14px}
-        @media(max-width:900px){.layout{grid-template-columns:1fr}.code-entry{width:min(500px,60%)}.customer-grid{grid-template-columns:1fr 1fr}}
-        @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}.form-field.full{grid-column:auto}}
+        .customer-grid{align-items:start}.customer-lookup-field{grid-column:span 2;min-width:0}.customer-price-source-field{grid-column:span 2;display:grid;grid-template-columns:minmax(170px,.9fr) minmax(0,1.1fr);column-gap:12px;align-items:center;min-width:0}.customer-price-source-field label{grid-column:1;grid-row:1}.customer-price-source-field select{grid-column:1;grid-row:2;width:100%}.customer-price-source-field .field-hint{grid-column:2;grid-row:1 / span 2}.customer-notes-field{grid-column:span 2;min-width:0}.customer-notes-field textarea{height:64px;min-height:64px;resize:vertical}
+        @media(max-width:1100px){.customer-grid{grid-template-columns:1fr 1fr}.customer-lookup-field{grid-column:span 1}.customer-price-source-field,.customer-notes-field{grid-column:span 2}}
+        @media(max-width:900px){.layout{grid-template-columns:1fr}.code-entry{width:min(500px,60%)}}
+        @media(max-width:650px){.workspace{padding:0 14px 28px}.topbar{height:58px}.topbar-left,.topbar-right{gap:8px}.topbar-right{font-size:12px}.pos-brand{font-size:17px}.header-user>span:last-child,.header-date{display:none}.draft-banner{margin:7px 0 10px}.layout{grid-template-columns:1fr}.panel-head{padding:11px 12px}.panel-body{padding:12px}.sale-items-head{align-items:stretch;flex-direction:column}.code-entry{width:100%}.customer-grid{grid-template-columns:1fr}.customer-lookup-field,.customer-price-source-field,.customer-notes-field{grid-column:1/-1}.customer-price-source-field{display:block}.customer-price-source-field label,.customer-price-source-field select,.customer-price-source-field .field-hint{grid-column:auto;grid-row:auto}.form-grid{grid-template-columns:1fr}.form-field.full{grid-column:auto}.catalog-dialog .catalog-filters{grid-template-columns:1fr}}
         .pos-brand{display:flex;align-items:center;gap:9px}.pos-brand-mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--green);color:white;font-weight:700}.pos-badge{padding:5px 8px;border-radius:5px;background:var(--green-soft);color:#205d43;font-size:12px;font-weight:600}.layout aside{position:sticky;top:12px}.payment-field{margin-top:16px}.payment-field select,.payment-field input{min-height:42px}.payment-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:16px}.payment-actions .btn{width:100%;height:auto;min-height:42px;padding:8px;white-space:normal}.autosave-toast{position:fixed;right:22px;bottom:22px;z-index:20;background:var(--green);color:#fff;padding:10px 14px;border-radius:6px;font-size:12px;font-weight:600;box-shadow:0 10px 28px rgba(20,40,33,.2);opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}.autosave-toast.show{opacity:1;transform:translateY(0)}.payment-error{color:var(--red);font-size:12px;margin-top:9px}.qty-control{display:flex;align-items:center;justify-content:center;gap:7px}.qty-step{width:31px;height:31px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink);font-size:18px;line-height:1}.qty-step:hover:not(:disabled){border-color:var(--green);color:var(--green)}.qty-step:disabled{opacity:.45;cursor:not-allowed}.qty-value{min-width:16px;text-align:center;font-size:14px}.discount-input{width:58px}.change-box[data-kind=due]{background:#fff0d6;color:#8b5a15}.layout aside .panel{box-shadow:0 4px 14px rgba(20,40,33,.08)}
         @media(max-width:900px){.layout aside{position:static}}.sale-lines-wrap th:nth-child(3),.sale-lines-wrap td:nth-child(3){min-width:140px}.qty-control{min-width:120px;gap:8px}.qty-step{width:34px;height:34px;flex:0 0 34px}.qty-value{min-width:24px}
     </style>
@@ -48,10 +50,10 @@
                     <div class="form-field"><label for="customerName">Nama pelanggan</label><input id="customerName" name="customer_name" maxlength="160" value="{{ old('customer_name', $draft?->customer_name) }}" placeholder="Pelanggan umum"></div>
                     <div class="form-field"><label for="vehicleModel">Tipe kendaraan</label><input id="vehicleModel" name="vehicle_model" maxlength="120" value="{{ old('vehicle_model', $draft?->vehicle_model) }}" placeholder="Honda Vario 160"></div>
                     <div class="form-field"><label for="customerPhone">Nomor telepon</label><input id="customerPhone" name="customer_phone" maxlength="40" value="{{ old('customer_phone', $draft?->customer_phone) }}" placeholder="08xx-xxxx-xxxx"></div>
-                    <div class="form-field full"><label for="customerSearch">Cari customer (kode / nama / HP)</label><input id="customerSearch" type="search" placeholder="Ketik kode, nama, atau nomor HP customer..." autocomplete="off"></div>
-                    <div class="form-field full"><label for="sale-customer-select">Pilih dari master customer</label><select id="sale-customer-select" name="customer_id" data-testid="sale-customer-select"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-search="{{ strtolower(($customer->code ?? '').' '.($customer->name ?? '').' '.($customer->phone ?? '')) }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
-                    <div class="form-field"><label for="sale-price-source">Default sumber harga barang baru</label><select id="sale-price-source" name="price_source" data-testid="sale-price-source">@foreach ($priceSourceOptions as $option)<option value="{{ $option['value'] }}" @selected($option['value'] === $priceSource)>{{ $option['label'] }}</option>@endforeach</select><span class="field-hint" id="sale-price-source-hint">Berlaku untuk barang yang ditambahkan berikutnya. Tiap barang bisa diganti sendiri di tabel rincian.</span></div>
-                    <div class="form-field full"><label for="saleNotes">Catatan transaksi</label><textarea id="saleNotes" name="notes" maxlength="1000" placeholder="Keluhan, pekerjaan, atau catatan tambahan">{{ old('notes', $draft?->notes) }}</textarea></div>
+                    <div class="form-field customer-lookup-field"><label for="customerSearch">Cari customer (kode / nama / HP)</label><input id="customerSearch" type="search" placeholder="Ketik kode, nama, atau nomor HP customer..." autocomplete="off"></div>
+                    <div class="form-field customer-lookup-field"><label for="sale-customer-select">Pilih dari master customer</label><select id="sale-customer-select" name="customer_id" data-testid="sale-customer-select"><option value="">Customer umum / isi manual</option>@foreach ($customers as $customer)<option value="{{ $customer->id }}" data-name="{{ $customer->name }}" data-phone="{{ $customer->phone }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-default-price-source="{{ $customer->default_price_source ?: 'hj1' }}" data-search="{{ strtolower(($customer->code ?? '').' '.($customer->name ?? '').' '.($customer->phone ?? '')) }}" @selected((string) old('customer_id', $draft?->customer_id) === (string) $customer->id)>{{ $customer->code ? $customer->code.' · ' : '' }}{{ $customer->name }}{{ $customer->phone ? ' · '.$customer->phone : '' }}</option>@endforeach</select></div>
+                    <div class="form-field customer-price-source-field"><label for="sale-price-source">Harga default barang baru</label><select id="sale-price-source" name="price_source" data-testid="sale-price-source">@foreach ($priceSourceOptions as $option)<option value="{{ $option['value'] }}" @selected($option['value'] === $priceSource)>{{ $option['label'] }}</option>@endforeach</select><span class="field-hint" id="sale-price-source-hint">HJ bernilai 0 memakai harga umum; bisa diubah per barang.</span></div>
+                    <div class="form-field customer-notes-field"><label for="saleNotes">Catatan transaksi</label><textarea id="saleNotes" name="notes" rows="2" maxlength="1000" placeholder="Keluhan, pekerjaan, atau catatan tambahan">{{ old('notes', $draft?->notes) }}</textarea></div>
                 </div></div></section>
                 <section class="panel"><div class="panel-head sale-items-head"><div class="panel-title">Rincian Jasa &amp; Sparepart <span id="itemCount" class="field-hint">{{ $draft?->items->count() ?? 0 }} item</span></div><div class="code-entry"><input id="itemCode" type="text" autocomplete="off" aria-label="Cari nama, SKU, atau kode jasa" placeholder="Cari nama jasa, sparepart, atau scan barcode..."><button class="btn btn-primary" id="findItem" type="button">Cari master</button></div></div><div class="panel-body">
                     <div class="search-hint" id="itemCodeMessage" role="status">Ketik kode lalu tekan Enter, atau cari barang dan jasa di master.</div>
@@ -80,7 +82,7 @@
     </div>
 </main>
 <dialog class="catalog-dialog" id="catalogDialog">
-    <div class="panel-head"><div class="panel-title">Cari master jasa atau barang</div><button class="remove-btn" id="closeCatalog" type="button" aria-label="Tutup">×</button></div>
+    <div class="panel-head"><div class="panel-title">Cari / pilih barang atau jasa</div><button class="btn" id="closeCatalog" type="button" aria-label="Tutup">Tutup</button></div>
     <div class="panel-body">
         <div class="catalog-filters">
             <div class="form-field"><label for="catalogType">Jenis item</label><select id="catalogType"><option value="all">Semua</option><option value="service">Jasa</option><option value="part">Spare part</option></select></div>
@@ -88,7 +90,7 @@
         </div>
         <div class="results" id="searchResults" role="listbox"></div>
     </div>
-    <div class="modal-foot"><button class="btn" id="cancelCatalog" type="button">Tutup</button></div>
+    <div class="modal-foot"><div class="catalog-page-controls"><button class="btn" id="catalogPrevious" type="button" disabled>Sebelumnya</button><span class="catalog-page-status" id="catalogPageStatus" role="status">Halaman 1</span><button class="btn" id="catalogNext" type="button" disabled>Berikutnya</button></div></div>
 </dialog>
 <script>
     document.querySelectorAll('.nav-group-toggle').forEach((toggle) => {
@@ -101,6 +103,9 @@
     const searchInput = document.getElementById('catalogSearch');
     const catalogType = document.getElementById('catalogType');
     const results = document.getElementById('searchResults');
+    const catalogPrevious = document.getElementById('catalogPrevious');
+    const catalogNext = document.getElementById('catalogNext');
+    const catalogPageStatus = document.getElementById('catalogPageStatus');
     const catalogDialog = document.getElementById('catalogDialog');
     const itemCodeInput = document.getElementById('itemCode');
     const itemCodeMessage = document.getElementById('itemCodeMessage');
@@ -126,10 +131,11 @@
     });
     const priceSourceSelect = document.getElementById('sale-price-source');
     let previousPriceSource = priceSourceSelect.value;
-    const customerPriceLists = @json($customerPriceLists);
     const hjLabels = @json($hjNames);
     let searchTimer;
     let requestController;
+    let catalogPage = 1;
+    let catalogHasMore = false;
     let draftId = document.getElementById('saleForm').dataset.draftId || null;
     let saveTimer;
     let saving = false;
@@ -177,12 +183,16 @@
         cell.append(error);
     };
     const priceSourceLabels = () => {
-        const listName = customerPriceLists[customerSelect.value];
         const options = [];
-        if (listName) options.push({ value: 'customer', label: `Harga Khusus - ${listName}` });
-        ['hj1', 'hj2', 'hj3', 'hj4'].forEach((key) => options.push({ value: key, label: hjLabels[key] || key.toUpperCase() }));
+        ['hj1', 'hj2', 'hj3', 'hj4', 'hj5'].forEach((key) => options.push({ value: key, label: hjLabels[key] || key.toUpperCase() }));
         return options;
     };
+    function priceFallbackNote(item) {
+        const source = item.price_source;
+        if (item.type !== 'part' || item.configured_prices?.[source] !== false) return '';
+        if (source === 'hj4') return 'HJ4 belum diisi (0); POS memakai HJ1 + biaya pasang.';
+        return `${hjLabels[source] || source.toUpperCase()} belum diisi (0); POS memakai harga jual umum.`;
+    }
     const displayPrice = (item) => item.type === 'part' && item.price_source === 'hj4'
         ? Number(item.price) + Number(item.installation_unit_price || 0)
         : Number(item.price);
@@ -252,6 +262,8 @@
                 const meta = document.createElement('span');
                 meta.className = 'result-meta';
                 meta.textContent = item.type === 'part' ? `Stok sistem: ${item.stock} ${item.unit} · stok & layer FIFO harus cukup saat transaksi selesai` : 'Layanan bengkel';
+                const fallbackNote = priceFallbackNote(item);
+                if (fallbackNote) meta.textContent += ` · ${fallbackNote}`;
                 details.append(code, document.createElement('br'), name, document.createElement('br'), meta);
                 const price = document.createElement('span');
                 price.className = 'result-price';
@@ -271,11 +283,17 @@
         }
     }
 
-    async function searchCatalogItems() {
+    async function searchCatalogItems(page = catalogPage) {
+        const previousPage = catalogPage;
+        catalogPage = page;
         if (requestController) requestController.abort();
         requestController = new AbortController();
+        catalogPrevious.disabled = true;
+        catalogNext.disabled = true;
+        results.replaceChildren();
         const query = searchInput.value.trim();
         const params = new URLSearchParams({ type: catalogType.value, price_source: priceSourceSelect.value });
+        params.set('page', String(catalogPage));
         if (customerSelect.value) params.set('customer_id', customerSelect.value);
         if (query) params.set('q', query);
         results.replaceChildren();
@@ -290,9 +308,18 @@
                 signal: requestController.signal,
             });
             if (!response.ok) throw new Error('Pencarian katalog gagal.');
-            renderResults(await response.json());
+            const matches = await response.json();
+            catalogHasMore = response.headers.get('X-Has-More') === '1';
+            catalogPrevious.disabled = catalogPage <= 1;
+            catalogNext.disabled = !catalogHasMore;
+            catalogPageStatus.textContent = `Halaman ${catalogPage}`;
+            renderResults(matches);
         } catch (error) {
             if (error.name !== 'AbortError') {
+                catalogPage = previousPage;
+                catalogPrevious.disabled = catalogPage <= 1;
+                catalogNext.disabled = !catalogHasMore;
+                catalogPageStatus.textContent = `Halaman ${catalogPage}`;
                 results.replaceChildren();
                 const message = document.createElement('div');
                 message.className = 'no-results';
@@ -303,18 +330,43 @@
     }
 
     function openCatalog(type) {
+        catalogPage = 1;
+        catalogHasMore = false;
+        catalogPrevious.disabled = true;
+        catalogNext.disabled = true;
+        catalogPageStatus.textContent = 'Halaman 1';
         catalogType.value = type;
         searchInput.value = itemCodeInput.value.trim();
         catalogDialog.showModal();
-        searchCatalogItems();
+        searchCatalogItems(1);
         searchInput.focus();
     }
 
     searchInput.addEventListener('input', () => {
+        catalogPage = 1;
+        catalogHasMore = false;
+        catalogPrevious.disabled = true;
+        catalogNext.disabled = true;
+        catalogPageStatus.textContent = 'Halaman 1';
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(searchCatalogItems, 220);
+        searchTimer = setTimeout(() => searchCatalogItems(1), 220);
     });
-    catalogType.addEventListener('change', searchCatalogItems);
+    catalogType.addEventListener('change', () => {
+        catalogPage = 1;
+        catalogHasMore = false;
+        catalogPrevious.disabled = true;
+        catalogNext.disabled = true;
+        catalogPageStatus.textContent = 'Halaman 1';
+        searchCatalogItems(1);
+    });
+    catalogNext.addEventListener('click', () => {
+        if (catalogHasMore) {
+            searchCatalogItems(catalogPage + 1);
+        }
+    });
+    catalogPrevious.addEventListener('click', () => {
+        if (catalogPage > 1) searchCatalogItems(catalogPage - 1);
+    });
     async function lookupItemByCode() {
         const code = itemCodeInput.value.trim();
         if (!code || findItemButton.disabled) {
@@ -364,7 +416,6 @@
         itemCodeMessage.textContent = 'Tekan Enter untuk mencari kode, atau gunakan Cari master.';
     });
     document.getElementById('closeCatalog').addEventListener('click', () => catalogDialog.close());
-    document.getElementById('cancelCatalog').addEventListener('click', () => catalogDialog.close());
     catalogDialog.addEventListener('close', () => {
         clearTimeout(searchTimer);
         if (requestController) requestController.abort();
@@ -626,6 +677,13 @@
                     renderLines();
                 });
                 identity.append(sourceSelect);
+                const fallbackNote = priceFallbackNote(item);
+                if (fallbackNote) {
+                    const note = document.createElement('small');
+                    note.className = 'price-source-note';
+                    note.textContent = fallbackNote;
+                    identity.append(note);
+                }
             }
             const typeCell = document.createElement('td');
             const type = document.createElement('span');
@@ -958,26 +1016,19 @@
         }
     });
     function syncPriceSourceOptions() {
-        const listName = customerPriceLists[customerSelect.value];
         priceSourceSelect.replaceChildren();
-        if (listName) {
-            const option = document.createElement('option');
-            option.value = 'customer';
-            option.textContent = `Harga Khusus - ${listName}`;
-            priceSourceSelect.append(option);
-        }
-        ['hj1', 'hj2', 'hj3', 'hj4'].forEach((key) => {
+        ['hj1', 'hj2', 'hj3', 'hj4', 'hj5'].forEach((key) => {
             const option = document.createElement('option');
             option.value = key;
             option.textContent = hjLabels[key] || key.toUpperCase();
             priceSourceSelect.append(option);
         });
-        const target = listName ? 'customer' : 'hj1';
+        const target = customerSelect.value
+            ? (customerSelect.selectedOptions[0]?.dataset.defaultPriceSource || 'hj1')
+            : 'hj1';
         const available = [...priceSourceSelect.options].some((option) => option.value === target);
         priceSourceSelect.value = available ? target : 'hj1';
-        document.getElementById('sale-price-source-hint').textContent = listName
-            ? `Default barang baru: daftar ${listName}. Tiap barang bisa diganti sendiri di tabel rincian.`
-            : 'Default barang baru: HJ1. Tiap barang bisa diganti sendiri di tabel rincian.';
+        document.getElementById('sale-price-source-hint').textContent = 'HJ bernilai 0 memakai harga jual umum; harga per barang tetap bisa diubah.';
         document.getElementById('draftPriceSource').textContent = `Sumber harga default: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
         previousPriceSource = priceSourceSelect.value;
     }
@@ -996,12 +1047,15 @@
     priceSourceSelect.addEventListener('change', () => {
         const next = priceSourceSelect.value;
         previousPriceSource = next;
+        document.getElementById('sale-price-source-hint').textContent = 'HJ bernilai 0 memakai harga jual umum; harga per barang tetap bisa diubah.';
         document.getElementById('draftPriceSource').textContent = `Sumber harga default: ${priceSourceSelect.selectedOptions[0]?.textContent || '-'}`;
         scheduleDraftSave();
     });
     ['customerName', 'customerPhone'].forEach((id) => {
         document.getElementById(id).addEventListener('input', () => {
+            const hadMasterCustomer = Boolean(customerSelect.value);
             customerSelect.value = '';
+            if (hadMasterCustomer) syncPriceSourceOptions();
             scheduleDraftSave();
         });
     });

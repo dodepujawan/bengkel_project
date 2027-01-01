@@ -11,6 +11,7 @@ class Customer extends Model
 {
     protected $fillable = [
         'code', 'name', 'address', 'phone', 'email', 'vehicle_plate', 'vehicle_color', 'vehicle_year', 'price_list_id',
+        'default_price_source',
     ];
 
     public function sales(): HasMany

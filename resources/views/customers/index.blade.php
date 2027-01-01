@@ -43,7 +43,7 @@
                 <div class="form-field"><label for="customer-name">Nama customer *</label><input id="customer-name" name="name" maxlength="160" value="{{ old('name') }}" required></div>
                 <div class="form-field"><label for="customer-phone">Nomor HP</label><input id="customer-phone" name="phone" maxlength="40" value="{{ old('phone') }}"></div>
                 <div class="form-field"><label for="customer-email">Email</label><input id="customer-email" name="email" type="email" maxlength="160" value="{{ old('email') }}"></div>
-                <div class="form-field"><label for="customer-price-list">Daftar harga</label><select id="customer-price-list" name="price_list_id"><option value="">Harga umum (tanpa daftar khusus)</option>@foreach($priceLists as $priceList)<option value="{{ $priceList->id }}">{{ $priceList->name }}</option>@endforeach</select></div>
+                <div class="form-field"><label for="customer-default-price-source">Harga default penjualan</label><select id="customer-default-price-source" name="default_price_source" required>@foreach ($hjNames as $source => $label)<option value="{{ $source }}" @selected(old('default_price_source', 'hj1') === $source)>{{ $label }}</option>@endforeach</select></div>
                 <div class="form-field full"><label for="customer-address">Alamat</label><textarea id="customer-address" name="address" maxlength="1000">{{ old('address') }}</textarea></div>
                 <div class="form-field"><label for="customer-vehicle-plate">Plat motor (opsional)</label><input id="customer-vehicle-plate" name="vehicle_plate" maxlength="24" value="{{ old('vehicle_plate') }}" placeholder="B 1234 XYZ"></div>
                 <div class="form-field"><label for="customer-vehicle-color">Warna motor (opsional)</label><input id="customer-vehicle-color" name="vehicle_color" maxlength="40" value="{{ old('vehicle_color') }}"></div>
@@ -60,9 +60,9 @@
                     <td><strong>{{ $customer->code ?: '—' }}</strong></td>
                     <td><strong>{{ $customer->name }}</strong><div class="sub">{{ $customer->address ?: 'Alamat belum diisi' }}</div></td>
                     <td>{{ $customer->phone ?: '—' }}<div class="sub">{{ $customer->email ?: 'Email belum diisi' }}</div></td>
-                    <td>{{ $customer->vehicle_plate ?: '—' }}<div class="sub">{{ collect([$customer->vehicle_color, $customer->vehicle_year])->filter()->implode(' · ') ?: 'Tanpa data kendaraan' }}</div><div class="sub">Harga: {{ $customer->priceList?->name ?? 'Harga Umum' }}</div></td>
+                    <td>{{ $customer->vehicle_plate ?: '—' }}<div class="sub">{{ collect([$customer->vehicle_color, $customer->vehicle_year])->filter()->implode(' · ') ?: 'Tanpa data kendaraan' }}</div><div class="sub">Harga default: {{ $hjNames[$customer->default_price_source] ?? strtoupper($customer->default_price_source ?: 'hj1') }}</div></td>
                     <td><div class="customer-actions">
-                        <button class="btn" type="button" data-edit-customer-id="{{ $customer->id }}" data-update-url="{{ route('customers.update', $customer) }}" data-code="{{ $customer->code }}" data-name="{{ $customer->name }}" data-address="{{ $customer->address }}" data-phone="{{ $customer->phone }}" data-email="{{ $customer->email }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-vehicle-color="{{ $customer->vehicle_color }}" data-vehicle-year="{{ $customer->vehicle_year }}" data-price-list-id="{{ $customer->price_list_id }}">Edit</button>
+                        <button class="btn" type="button" data-edit-customer-id="{{ $customer->id }}" data-update-url="{{ route('customers.update', $customer) }}" data-code="{{ $customer->code }}" data-name="{{ $customer->name }}" data-address="{{ $customer->address }}" data-phone="{{ $customer->phone }}" data-email="{{ $customer->email }}" data-vehicle-plate="{{ $customer->vehicle_plate }}" data-vehicle-color="{{ $customer->vehicle_color }}" data-vehicle-year="{{ $customer->vehicle_year }}" data-default-price-source="{{ $customer->default_price_source ?: 'hj1' }}">Edit</button>
                         <form method="POST" action="{{ route('customers.destroy', $customer) }}" onsubmit="return confirm('Hapus customer {{ addslashes($customer->name) }}? Transaksi sebelumnya tetap menyimpan data customer.')">@csrf @method('DELETE')<button class="btn btn-danger" type="submit">Hapus</button></form>
                     </div></td>
                 </tr>
@@ -105,7 +105,7 @@
         document.getElementById('customer-vehicle-plate').value = button.dataset.vehiclePlate || '';
         document.getElementById('customer-vehicle-color').value = button.dataset.vehicleColor || '';
         document.getElementById('customer-vehicle-year').value = button.dataset.vehicleYear || '';
-        document.getElementById('customer-price-list').value = button.dataset.priceListId || '';
+        document.getElementById('customer-default-price-source').value = button.dataset.defaultPriceSource || 'hj1';
         customerDialog.showModal();
     }
 
@@ -136,7 +136,7 @@
                 document.getElementById('customer-vehicle-plate').value = @json(old('vehicle_plate', ''));
                 document.getElementById('customer-vehicle-color').value = @json(old('vehicle_color', ''));
                 document.getElementById('customer-vehicle-year').value = @json(old('vehicle_year', ''));
-                document.getElementById('customer-price-list').value = @json(old('price_list_id', ''));
+                document.getElementById('customer-default-price-source').value = @json(old('default_price_source', 'hj1'));
             } else {
                 customerDialog.showModal();
             }

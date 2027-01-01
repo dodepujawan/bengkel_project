@@ -53,7 +53,7 @@ class SalesPerLinePriceSourceTest extends TestCase
 
     public function test_catalog_returns_prices_map_for_every_source(): void
     {
-        $part = $this->part();
+        $part = $this->part(['hj5' => 41000]);
         $list = PriceList::create(['code' => 'BENGKEL', 'name' => 'Bengkel', 'is_active' => true, 'is_default' => false]);
         PriceListItem::create(['price_list_id' => $list->id, 'item_type' => 'part', 'spare_part_id' => $part->id, 'price' => 42000]);
         $customer = Customer::create(['name' => 'Pelanggan', 'price_list_id' => $list->id]);
@@ -66,7 +66,48 @@ class SalesPerLinePriceSourceTest extends TestCase
             ->assertJsonPath('0.prices.hj2', 48000)
             ->assertJsonPath('0.prices.hj3', 45000)
             ->assertJsonPath('0.prices.hj4', 50000)
+            ->assertJsonPath('0.prices.hj5', 41000)
             ->assertJsonPath('0.installation_unit_price', 10000);
+    }
+
+    public function test_hj5_can_be_selected_and_saved_as_the_sale_price_source(): void
+    {
+        $part = $this->part(['hj5' => 41000]);
+
+        $this->getJson(route('sales.catalog.search', [
+            'q' => $part->sku,
+            'type' => 'part',
+            'price_source' => 'hj5',
+        ]))->assertOk()
+            ->assertJsonPath('0.price_source', 'hj5')
+            ->assertJsonPath('0.price', 41000);
+
+        $this->postJson('/sales/drafts', [
+            'price_source' => 'hj1',
+            'items' => [[
+                'type' => 'part',
+                'id' => $part->id,
+                'quantity' => 1,
+                'discount_percent' => 0,
+                'price_source' => 'hj5',
+            ]],
+        ])->assertOk()->assertJsonPath('total', 41000);
+
+        $this->assertSame('hj5', Sale::firstOrFail()->items()->firstOrFail()->price_source);
+    }
+
+    public function test_unset_hj5_falls_back_to_selling_price_and_is_marked_unconfigured(): void
+    {
+        $part = $this->part(['hj5' => 0, 'selling_price' => 13000]);
+
+        $this->getJson(route('sales.catalog.search', [
+            'q' => $part->sku,
+            'type' => 'part',
+            'price_source' => 'hj5',
+        ]))->assertOk()
+            ->assertJsonPath('0.price', 13000)
+            ->assertJsonPath('0.prices.hj5', 13000)
+            ->assertJsonPath('0.configured_prices.hj5', false);
     }
 
     public function test_oil_hj4_and_tire_hj1_coexist_in_one_invoice(): void
@@ -185,33 +226,38 @@ class SalesPerLinePriceSourceTest extends TestCase
         $this->assertNull($sale->items()->where('spare_part_id', $oil->id)->firstOrFail()->installation_quantity);
     }
 
-    public function test_customer_special_price_is_default_but_each_line_can_choose_another_source(): void
+    public function test_customer_default_hj_price_is_used_and_each_line_can_override_it(): void
     {
         $part = $this->part(['hj1' => 50000, 'hj4' => 60000, 'service_price' => 10000]);
         $list = PriceList::create(['code' => 'SPESIAL', 'name' => 'Spesial', 'is_active' => true, 'is_default' => false]);
         PriceListItem::create(['price_list_id' => $list->id, 'item_type' => 'part', 'spare_part_id' => $part->id, 'price' => 42000]);
-        $customer = Customer::create(['name' => 'Bambang', 'price_list_id' => $list->id]);
+        $customer = Customer::create([
+            'name' => 'Bambang',
+            'price_list_id' => $list->id,
+            'default_price_source' => 'hj3',
+        ]);
 
         $this->get('/sales/create')->assertOk()
-            ->assertSee('Default sumber harga barang baru', false)
+            ->assertSee('Harga default barang baru', false)
+            ->assertSee('data-default-price-source="hj3"', false)
             ->assertSee((string) $customer->id, false);
 
         $this->postJson('/sales/drafts', [
             'customer_id' => $customer->id,
-            'price_source' => 'customer',
+            'price_source' => 'hj3',
             'items' => [
-                ['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0, 'price_source' => 'customer'],
+                ['type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0],
                 [
                     'type' => 'part', 'id' => $part->id, 'quantity' => 1, 'discount_percent' => 0,
                     'price_source' => 'hj4',
                     'installation' => ['quantity' => 1, 'discount_percent' => 0, 'is_manual_price' => false],
                 ],
             ],
-        ])->assertOk()->assertJsonPath('total', 102000);
+        ])->assertOk()->assertJsonPath('total', 105000);
 
         $sale = Sale::firstOrFail();
         $sources = $sale->items()->whereNull('parent_sale_item_id')->pluck('price_source')->all();
-        $this->assertContains('customer', $sources);
+        $this->assertContains('hj3', $sources);
         $this->assertContains('hj4', $sources);
     }
 
@@ -222,6 +268,9 @@ class SalesPerLinePriceSourceTest extends TestCase
             ->assertSee('id="amountPaid" name="paid" type="text" inputmode="decimal"', false)
             ->assertSee('parseDecimal', false)
             ->assertSee('sale-line-price-source-', false)
+            ->assertSee('priceFallbackNote', false)
+            ->assertSee('harga jual umum', false)
+            ->assertSee('value="hj5"', false)
             ->assertSee('formatMoneyInput', false)
             ->assertSee('parseMoneyInput', false)
             ->assertSee('Subtotal pemasangan', false)
