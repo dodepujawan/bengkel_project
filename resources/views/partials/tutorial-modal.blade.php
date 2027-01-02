@@ -235,6 +235,192 @@
                 'Gunakan tombol pada tiap baris untuk mengubah atau menonaktifkan jasa tanpa menghapus riwayat transaksi.',
             ],
         ],
+        'inventory.opname' => [
+            'title' => 'Stok opname',
+            'subtitle' => 'Masukkan stok fisik; sistem menghitung selisih dari stok komputer.',
+            'target' => '.page-head > .actions',
+            'steps' => [
+                'Cari barang pada kolom pencarian, lalu isi "Stok fisik" sesuai hasil hitung lapangan.',
+                'Sistem menampilkan selisih terhadap stok komputer; klik "Simpan opname" untuk merekonsiliasi lapisan FIFO dan jurnal.',
+                'Draft opname belum mengubah stok sampai disimpan.',
+            ],
+        ],
+        'accounting.opening-stock' => [
+            'title' => 'Saldo awal barang',
+            'subtitle' => 'Siapkan batch stok awal sebelum pembukuan aktif.',
+            'target' => '.accounting-content > h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Cari barang lalu tambahkan ke batch dengan qty, nilai persediaan, dan biaya FIFO; simpan sebagai draft bila belum siap.',
+                'Draft batch belum mengubah stok, FIFO, jurnal, atau nomor transaksi.',
+                'Setelah pembukuan aktif, klik "Proses" pada batch draft untuk mencatat stok awal, lapisan FIFO, dan jurnal persediaan.',
+            ],
+        ],
+        'accounting.opening-corrections.index' => [
+            'title' => 'Koreksi saldo awal barang',
+            'subtitle' => 'Perbaiki batch stok awal yang sudah diproses.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Pilih batch stok yang sudah diproses lalu buat koreksi untuk menyesuaikan qty atau nilai FIFO.',
+                'Periksa ringkasan perubahan sebelum menyimpan agar jurnal dan lapisan stok tetap seimbang.',
+                'Gunakan tombol batal/unpost bila perlu mengembalikan batch ke draft.',
+            ],
+        ],
+        'accounting.index' => [
+            'title' => 'Bagan akun (COA)',
+            'subtitle' => 'Kelola akun induk dan akun detail dalam struktur bertingkat.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Klik tombol "+" untuk menambah akun induk atau akun detail; pilih jenis akun induk dan saldo normal yang sesuai.',
+                'Gunakan "Ubah" pada tiap akun untuk mengganti nama, induk, atau saldo normal; akun sistem hanya bisa diubah induknya bila belum punya jurnal.',
+                'Akun detail otomatis mengikuti jenis akun induknya dan dipakai saat mencatat transaksi.',
+            ],
+        ],
+        'accounting.expenses' => [
+            'title' => 'Biaya operasional',
+            'subtitle' => 'Catat pengeluaran rutin bengkel: listrik, gaji, sewa, dan lainnya.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Isi tanggal, jumlah (Rp), pilih akun beban, dan sumber pembayaran (kas / bank), lalu klik "Simpan biaya".',
+                'Biaya tercatat di jurnal dan langsung memengaruhi Laporan Laba Rugi.',
+            ],
+        ],
+        'accounting.adjustments' => [
+            'title' => 'Jurnal penyesuaian',
+            'subtitle' => 'Daftar bukti jurnal penyesuaian dan status posting.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Klik "+ Tambah jurnal" untuk membuat bukti penyesuaian baru (akrual, koreksi, penyusutan, dll).',
+                'Bukti berstatus Draft belum memengaruhi saldo akun sampai diposting; gunakan "Posting" pada baris draft.',
+                'Gunakan "Edit" atau "Hapus" untuk mengubah atau membuang bukti yang belum diposting.',
+            ],
+        ],
+        'accounting.adjustments.create' => [
+            'title' => 'Tambah jurnal penyesuaian',
+            'subtitle' => 'Buat jurnal manual dengan debit dan kredit yang seimbang.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Isi tanggal, nomor/keterangan, lalu tambahkan baris akun dengan nilai debit atau kredit.',
+                'Pastikan total debit sama dengan total kredit sebelum menyimpan.',
+                'Pilih "Simpan Draft" bila belum siap, atau "Posting" untuk langsung menerapkan ke buku besar.',
+            ],
+        ],
+        'accounting.adjustments.edit' => [
+            'title' => 'Edit jurnal penyesuaian',
+            'subtitle' => 'Perbarui bukti jurnal penyesuaian yang belum diposting.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Ubah tanggal, keterangan, atau baris debit/kredit sesuai kebutuhan.',
+                'Pastikan total debit dan kredit seimbang sebelum menyimpan.',
+                'Pilih "Simpan Draft" atau "Posting" untuk menerapkan perubahan.',
+            ],
+        ],
+        'accounting.profit-loss' => [
+            'title' => 'Laporan Laba Rugi',
+            'subtitle' => 'Ringkasan pendapatan, beban, dan laba/rugi pada periode terpilih.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Atur rentang tanggal lalu klik "Tampilkan" untuk memperbarui laporan.',
+                'Periksa bagian pendapatan, beban, hingga laba/rugi bersih yang dihitung dari jurnal posting.',
+            ],
+        ],
+        'accounting.balance-sheet' => [
+            'title' => 'Neraca',
+            'subtitle' => 'Posisi aset, liabilitas, dan ekuitas per tanggal tertentu.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Pilih tanggal lalu klik "Tampilkan" untuk melihat posisi saldo akun pada tanggal tersebut.',
+                'Pastikan total aset seimbang dengan total liabilitas ditambah ekuitas; laba/rugi berjalan ikut diperhitungkan.',
+            ],
+        ],
+        'accounting.ledger' => [
+            'title' => 'Buku besar',
+            'subtitle' => 'Mutasi debit, kredit, dan saldo berjalan per akun.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Pilih akun dan rentang tanggal lalu klik "Tampilkan" untuk melihat mutasi akun.',
+                'Saldo berjalan dihitung dari saldo awal ditambah mutasi debit/kredit dalam periode terpilih.',
+            ],
+        ],
+        'accounting.trial-balance' => [
+            'title' => 'Neraca saldo',
+            'subtitle' => 'Saldo awal, mutasi, dan saldo akhir tiap akun detail.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Atur rentang tanggal lalu klik "Tampilkan" untuk menampilkan saldo awal, mutasi, dan saldo akhir akun.',
+                'Periksa total debit dan kredit di baris TOTAL; keduanya harus seimbang.',
+            ],
+        ],
+        'accounting.setup' => [
+            'title' => 'Saldo awal kas dan saldo umum',
+            'subtitle' => 'Atur tanggal mulai, kas, bank, piutang, dan utang sebelum pembukuan aktif.',
+            'target' => '.accounting-content h1',
+            'mode' => 'heading',
+            'steps' => [
+                'Isi tanggal mulai pembukuan dan saldo awal kas, bank, piutang, serta utang pada formulir.',
+                'Simpan draft bila belum siap; draft belum mengaktifkan pembukuan.',
+                'Klik "Aktifkan pembukuan" / "Simpan saldo awal" untuk memulai akuntansi; saldo awal barang dikelola terpisah.',
+            ],
+        ],
+        'sales.show' => [
+            'title' => 'Invoice penjualan',
+            'subtitle' => 'Detail nota penjualan, pembayaran, dan riwayat retur.',
+            'target' => '.actions',
+            'steps' => [
+                'Periksa rincian item, total, pembayaran, kembalian atau sisa piutang, serta riwayat retur pada nota ini.',
+                'Gunakan "Cetak nota (PDF)" untuk cetak biasa, atau "Cetak Dot Matrix (QZ)" untuk printer thermal/dot matrix; atur printer default lewat "Pilih/ganti printer".',
+                'Klik "Retur penjualan" bila tersedia untuk mengembalikan barang dari nota yang sudah diposting.',
+            ],
+        ],
+        'purchases.show' => [
+            'title' => 'Invoice pembelian',
+            'subtitle' => 'Detail pembelian, pembayaran, dan koreksi.',
+            'target' => '.actions',
+            'steps' => [
+                'Periksa rincian barang, total, metode pembayaran, serta peringatan koreksi atau piutang pengembalian supplier bila ada.',
+                'Gunakan "Cetak invoice" untuk mencetak bukti pembelian.',
+                'Klik "Koreksi pembelian" atau "Retur pembelian" bila tersedia untuk menyesuaikan invoice yang sudah diposting.',
+            ],
+        ],
+        'purchases.corrections.create' => [
+            'title' => 'Koreksi pembelian',
+            'subtitle' => 'Sesuaikan qty atau harga beli invoice yang sudah diposting.',
+            'target' => '.head',
+            'mode' => 'append',
+            'steps' => [
+                'Ubah qty atau harga beli pada barang yang dikoreksi; sistem menghitung selisih nilai dan pengaruh PPN otomatis.',
+                'Periksa dampaknya terhadap lapisan FIFO, stok, dan saldo utang supplier sebelum menyimpan.',
+                'Klik "Simpan koreksi" untuk menerapkan; koreksi tidak tersedia bila lapisan FIFO sudah terpakai oleh penjualan atau retur.',
+            ],
+        ],
+        'debts.suppliers.show' => [
+            'title' => 'Kartu hutang supplier',
+            'subtitle' => 'Riwayat pembelian, pembayaran, dan retur per supplier.',
+            'target' => '.page-head > .actions',
+            'steps' => [
+                'Lihat saldo awal, pembelian, bayar, retur, dan saldo akhir supplier pada periode terpilih.',
+                'Gunakan "Cetak Kartu Hutang" untuk mencetak rekap, atau "Kembali" untuk memilih supplier lain.',
+            ],
+        ],
+        'receivables.customers.show' => [
+            'title' => 'Kartu piutang customer',
+            'subtitle' => 'Riwayat nota, pembayaran, dan retur per customer.',
+            'target' => '.page-head > .actions',
+            'steps' => [
+                'Lihat saldo awal, piutang, bayar, retur, dan saldo akhir customer pada periode terpilih.',
+                'Gunakan "Cetak Kartu Piutang" untuk mencetak rekap, atau "Kembali" untuk memilih customer lain.',
+            ],
+        ],
     ];
 
     $tutorialRoute = request()->route()?->getName();
@@ -249,6 +435,7 @@
         .tutorial-trigger svg{width:18px;height:18px}
         .tutorial-trigger--floating{position:fixed;right:22px;bottom:22px;z-index:900;width:46px;height:46px;border-radius:50%;box-shadow:0 10px 26px rgba(37,99,235,.32)}
         .tutorial-trigger--floating:hover{transform:translateY(-2px)}
+        .tutorial-heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
         .tutorial-dialog,.tutorial-dialog *{box-sizing:border-box}
         .tutorial-dialog{padding:0;border:0;border-radius:12px;width:min(460px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;background:#fff;color:var(--ink,#172522);box-shadow:0 24px 60px rgba(20,40,33,.28);font:15px 'DM Sans',sans-serif}
         .tutorial-dialog::backdrop{background:rgba(18,34,29,.55);backdrop-filter:blur(2px)}
@@ -314,7 +501,12 @@
             if (target) {
                 if (mode === 'before') target.before(trigger);
                 else if (mode === 'append') target.append(trigger);
-                else target.prepend(trigger);
+                else if (mode === 'heading') {
+                    const heading = document.createElement('div');
+                    heading.className = 'tutorial-heading';
+                    target.replaceWith(heading);
+                    heading.append(target, trigger);
+                } else target.prepend(trigger);
             } else {
                 trigger.classList.add('tutorial-trigger--floating');
             }

@@ -804,4 +804,5 @@
     renumberLines();
 </script>
 @endif
+@include('partials.tutorial-modal')
 </body></html>

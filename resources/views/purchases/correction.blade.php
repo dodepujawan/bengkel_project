@@ -73,5 +73,6 @@
     });
     recalculate();
 </script>
+@include('partials.tutorial-modal')
 </body>
 </html>

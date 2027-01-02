@@ -54,5 +54,6 @@
     </section>
     @if ($purchase->notes)<div class="notes"><strong>Catatan pembelian</strong><br>{{ $purchase->notes }}</div>@endif
 </main>
+@include('partials.tutorial-modal')
 </body>
 </html>

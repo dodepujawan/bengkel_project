@@ -428,6 +428,7 @@
     });
 </script>
 @include('partials.menu-icons')
+@include('partials.tutorial-modal')
 <style>
     @media screen and (max-width:560px){.draft-item>div:last-child{flex-wrap:wrap;justify-content:flex-end}}
 </style>

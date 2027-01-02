@@ -33,4 +33,5 @@
         </section>
         @endif
     </main>
+@include('partials.tutorial-modal')
 </body></html>

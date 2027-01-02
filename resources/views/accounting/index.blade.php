@@ -221,4 +221,5 @@
         document.getElementById('account-row-{{ session('updatedAccountId') }}')?.scrollIntoView({behavior: 'smooth', block: 'center'});
     @endif
 </script>
+@include('partials.tutorial-modal')
 </body></html>

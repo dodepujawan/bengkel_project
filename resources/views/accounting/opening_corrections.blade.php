@@ -265,4 +265,5 @@
             applyBatchSelection(batchInput.value, chosen ? chosen.getAttribute('data-pick-label') : '');
         }
     </script>
+@include('partials.tutorial-modal')
 </body></html>

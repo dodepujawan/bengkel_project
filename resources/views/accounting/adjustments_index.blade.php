@@ -22,5 +22,6 @@
         @empty<tr><td colspan="7">Belum ada bukti jurnal penyesuaian.</td></tr>@endforelse
     </tbody></table></div>{{ $adjustments->links() }}</section>
 </main>
+@include('partials.tutorial-modal')
 </body>
 </html>

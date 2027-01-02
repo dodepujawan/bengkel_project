@@ -27,27 +27,24 @@ Infrastruktur: `resources/views/partials/tutorial-modal.blade.php` (daftar konte
 - [x] **Master — Pemasok** (`suppliers.index`) → tombol di `.page-head` (append)
 - [x] **Master — Customer** (`customers.index`) → tombol sebelum `.page-head > .btn`
 - [x] **Master — Jasa** (`services.index`) → tombol di `.page-head` (append)
+- [x] **Stok opname** (`inventory.opname`) → tombol di `.page-head > .actions`
+- [x] **Saldo awal barang** (`accounting.opening-stock`) → tombol di samping `<h1>` (`.accounting-content > h1`)
+- [x] **Koreksi saldo awal barang** (`accounting.opening-corrections.index`) → tombol di samping `<h1>`
+
+- [x] **Akuntansi — Master COA** (`accounting.index`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Biaya operasional** (`accounting.expenses`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Jurnal penyesuaian daftar** (`accounting.adjustments`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Jurnal penyesuaian tambah/edit** (`accounting.adjustments.create`, `accounting.adjustments.edit`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Laba rugi** (`accounting.profit-loss`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Neraca** (`accounting.balance-sheet`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Buku besar** (`accounting.ledger`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Neraca saldo** (`accounting.trial-balance`) → tombol di samping `<h1>`
+- [x] **Akuntansi — Saldo awal kas** (`accounting.setup`) → tombol di samping `<h1>`
+- [x] **Detail — Invoice penjualan** (`sales.show`) → tombol di `.actions`
+- [x] **Detail — Invoice pembelian** (`purchases.show`) → tombol di `.actions`
+- [x] **Detail — Koreksi pembelian** (`purchases.corrections.create`) → tombol di `.head`
+- [x] **Detail — Kartu hutang supplier** (`debts.suppliers.show`) → tombol di `.page-head > .actions`
+- [x] **Detail — Kartu piutang customer** (`receivables.customers.show`) → tombol di `.page-head > .actions`
 
 ## Berikutnya (belum)
-### Transaksi lain
-- [ ] Stok opname (`inventory.opname`)
-- [ ] Saldo awal barang (`accounting.opening-stock`)
-- [ ] Koreksi saldo awal barang (`accounting.opening-corrections.index`)
-
-### Akuntansi
-- [ ] Master COA (`accounting.index`)
-- [ ] Biaya operasional (`accounting.expenses`)
-- [ ] Jurnal penyesuaian — daftar (`accounting.adjustments`)
-- [ ] Jurnal penyesuaian — tambah/edit (`accounting.adjustments.create`, `accounting.adjustments.edit`)
-- [ ] Laba rugi (`accounting.profit-loss`)
-- [ ] Neraca (`accounting.balance-sheet`)
-- [ ] Buku besar (`accounting.ledger`)
-- [ ] Neraca saldo (`accounting.trial-balance`)
-- [ ] Saldo awal kas (`accounting.setup`)
-
-### Halaman detail
-- [ ] Invoice penjualan (`sales.show`)
-- [ ] Invoice pembelian (`purchases.show`)
-- [ ] Koreksi pembelian (`purchases.corrections.create`)
-- [ ] Kartu hutang supplier (`debts.suppliers.show`)
-- [ ] Kartu piutang customer (`receivables.customers.show`)
+- Tidak ada — semua halaman selesai.

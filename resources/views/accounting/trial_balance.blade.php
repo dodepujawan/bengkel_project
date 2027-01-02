@@ -51,5 +51,6 @@
             </table>
         </section>
     </main>
+@include('partials.tutorial-modal')
 </body>
 </html>

@@ -68,5 +68,6 @@
             <section class="panel">Perhatian: neraca belum seimbang dengan selisih {{ number_format(abs($difference) / 100, 0, ',', '.') }}.</section>
         @endif
     </main>
+@include('partials.tutorial-modal')
 </body>
 </html>
