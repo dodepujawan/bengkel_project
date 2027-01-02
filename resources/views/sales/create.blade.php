@@ -1070,5 +1070,6 @@
     }
 </script>
 @include('partials.menu-icons')
+@include('partials.tutorial-modal')
 </body>
 </html>

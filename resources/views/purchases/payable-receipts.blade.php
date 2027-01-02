@@ -172,5 +172,6 @@
     document.querySelector('.amount-input')?.focus();
 </script>
 @include('partials.menu-icons')
+@include('partials.tutorial-modal')
 </body>
 </html>

@@ -88,5 +88,6 @@
     document.getElementById('cancelEditDialog').addEventListener('click', () => editDialog.close());
 </script>
 @include('partials.menu-icons')
+@include('partials.tutorial-modal')
 </body>
 </html>

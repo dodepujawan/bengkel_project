@@ -603,6 +603,7 @@
 </script>
 @include('inventory.save-in-place')
 @include('partials.menu-icons')
+@include('partials.tutorial-modal')
 <style>
     .hj-group {
         display: grid;
