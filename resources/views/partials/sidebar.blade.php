@@ -72,8 +72,9 @@
             </div>
         </section>
         <section>
-            <button class="nav-group-toggle" type="button" aria-expanded="false" aria-controls="menu-utility"><span>Utility</span><span>⌄</span></button>
-            <div class="nav-submenu" id="menu-utility" hidden>
+            <button class="nav-group-toggle" type="button" aria-expanded="{{ request()->routeIs('printer.setup') ? 'true' : 'false' }}" aria-controls="menu-utility"><span>Utility</span><span>⌄</span></button>
+            <div class="nav-submenu" id="menu-utility" @unless (request()->routeIs('printer.setup')) hidden @endunless>
+                <a class="nav-link {{ request()->routeIs('printer.setup') ? 'active' : '' }}" href="{{ route('printer.setup') }}">Printer</a>
                 <form method="POST" action="{{ route('logout') }}">@csrf<button class="nav-link" type="submit">Keluar</button></form>
             </div>
         </section>

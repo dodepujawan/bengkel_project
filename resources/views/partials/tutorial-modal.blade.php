@@ -421,6 +421,17 @@
                 'Gunakan "Cetak Kartu Piutang" untuk mencetak rekap, atau "Kembali" untuk memilih customer lain.',
             ],
         ],
+        'printer.setup' => [
+            'title' => 'Setup & panduan printer',
+            'subtitle' => 'Pasang QZ Tray, daftarkan sertifikat, lalu cetak nota dot-matrix.',
+            'target' => '.page-head',
+            'mode' => 'append',
+            'steps' => [
+                'Unduh dan install QZ Tray, lalu unduh private-key.pem dan digital-certificate.txt ke folder Downloads.',
+                'Klik ikon QZ Tray di system tray → Advanced → Site Manager → Allowed → Browse... lalu pilih berkas yang diunduh tadi dan tekan Close.',
+                'Di halaman Transaksi baru klik "Simpan & Cetak Invoice", lalu di halaman invoice pilih "Pilih/ganti printer", simpan printer, dan klik "Cetak Dot Matrix (QZ)".',
+            ],
+        ],
     ];
 
     $tutorialRoute = request()->route()?->getName();

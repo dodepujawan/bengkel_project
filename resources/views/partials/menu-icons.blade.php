@@ -17,6 +17,7 @@
     .sidebar-menus .nav-icon-opname{background:#0e7490;color:#cffafe}
     .sidebar-menus .nav-icon-return{background:#9a3412;color:#ffedd5}
     .sidebar-menus .nav-icon-logout{background:#3f3f46;color:#f4f4f5}
+    .sidebar-menus .nav-icon-printer{background:#0f766e;color:#ccfbf1}
     .sidebar-menus .nav-icon-coa{background:#1e3a8a;color:#dbeafe}
     .sidebar-menus .nav-icon-expense{background:#9f1239;color:#ffe4e6}
     .sidebar-menus .nav-icon-journal{background:#6b21a8;color:#f3e8ff}
@@ -134,11 +135,13 @@
             opname: '<path d="M9 3h6a1 1 0 0 1 1 1v1h2a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h2V4a1 1 0 0 1 1-1Zm-1 8 2.2 2.2L14 9.5l1.2 1.2-4.2 4.3L6.8 12 8 11Z"/>',
             return: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
             logout: '<path d="M4 3h9a2 2 0 0 1 2 2v4h-2V5H4v14h9v-4h2v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm12 5 5 4-5 4v-3H9v-2h7V8Z"/>',
+            printer: '<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6zM18 12h.01"/></g>',
         };
         const iconFor = (link) => {
             const href = link.getAttribute('href') || '';
             const label = link.textContent.trim().toLocaleLowerCase();
             if (label.includes('keluar')) return 'logout';
+            if (label.includes('printer') || href.includes('/printer')) return 'printer';
             if (label.includes('master coa')) return 'coa';
             if (label.includes('biaya operasional')) return 'expense';
             if (label.includes('jurnal penyesuaian')) return 'journal';

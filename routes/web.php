@@ -7,6 +7,7 @@ use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PayableController;
 use App\Http\Controllers\PriceListController;
+use App\Http\Controllers\PrinterController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\PurchaseCorrectionController;
 use App\Http\Controllers\ReturnController;
@@ -127,6 +128,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/qz/printer-preference', [SalesController::class, 'saveDefaultPrinter'])->name('qz.printer-preference.update');
     Route::get('/qz/certificate', [SalesController::class, 'qzCertificate'])->name('qz.certificate');
     Route::post('/qz/signature', [SalesController::class, 'qzSignature'])->middleware('throttle:60,1')->name('qz.signature');
+    Route::get('/printer', [PrinterController::class, 'index'])->name('printer.setup');
+    Route::get('/printer/private-key', [PrinterController::class, 'downloadPrivateKey'])->name('printer.private-key');
+    Route::get('/printer/certificate', [PrinterController::class, 'downloadCertificate'])->name('printer.certificate');
     Route::get('/sales/{sale}/edit', [SalesController::class, 'editDraft'])->name('sales.edit');
     Route::get('/sales/{sale}/returns/create', [ReturnController::class, 'createSale'])->name('sales.returns.create');
     Route::post('/sales/{sale}/returns', [ReturnController::class, 'storeSale'])->name('sales.returns.store');
